@@ -4,31 +4,35 @@ import { FINISH_PROGRESS, type EnginePlayer, type PlayerColor } from '@/game-eng
 
 const COLOR_BADGE: Record<
   PlayerColor,
-  { dot: string; activeWrap: string; bar: string }
+  { dot: string; activeWrap: string; bar: string; pill: string }
 > = {
   red: {
-    dot: 'bg-red-500',
+    dot: 'bg-[#FF3B4E]',
     activeWrap:
-      'bg-gradient-to-r from-red-600/55 via-rose-700/45 to-[#2D105E]/90 border-red-400/80 shadow-[0_8px_28px_rgba(239,68,68,0.35)]',
-    bar: 'bg-gradient-to-r from-red-400 to-rose-500',
+      'bg-gradient-to-r from-[#8E1B3A]/80 via-[#5B1647]/70 to-[#22114F]/92 border-rose-400/75 shadow-[0_0_28px_-4px_rgba(244,63,94,0.52)]',
+    bar: 'bg-gradient-to-r from-rose-400 via-red-400 to-amber-300',
+    pill: 'bg-rose-600 border-rose-300/60 shadow-[0_4px_12px_rgba(225,29,72,0.65)]',
   },
   green: {
-    dot: 'bg-emerald-500',
+    dot: 'bg-[#16C759]',
     activeWrap:
-      'bg-gradient-to-r from-emerald-600/50 via-teal-700/40 to-[#2D105E]/90 border-emerald-400/80 shadow-[0_8px_28px_rgba(34,197,94,0.32)]',
-    bar: 'bg-gradient-to-r from-emerald-400 to-green-500',
+      'bg-gradient-to-r from-emerald-700/75 via-teal-800/65 to-[#22114F]/92 border-emerald-400/75 shadow-[0_0_28px_-4px_rgba(34,197,94,0.48)]',
+    bar: 'bg-gradient-to-r from-emerald-400 via-green-400 to-lime-300',
+    pill: 'bg-emerald-600 border-emerald-300/60 shadow-[0_4px_12px_rgba(22,163,74,0.65)]',
   },
   yellow: {
-    dot: 'bg-amber-400',
+    dot: 'bg-[#FBBF24]',
     activeWrap:
-      'bg-gradient-to-r from-amber-500/50 via-orange-700/40 to-[#2D105E]/90 border-amber-400/80 shadow-[0_8px_28px_rgba(245,158,11,0.35)]',
-    bar: 'bg-gradient-to-r from-yellow-300 to-amber-500',
+      'bg-gradient-to-r from-amber-700/75 via-orange-800/65 to-[#22114F]/92 border-amber-400/80 shadow-[0_0_28px_-4px_rgba(245,158,11,0.5)]',
+    bar: 'bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400',
+    pill: 'bg-amber-600 border-amber-200/70 shadow-[0_4px_12px_rgba(217,119,6,0.65)]',
   },
   blue: {
-    dot: 'bg-blue-500',
+    dot: 'bg-[#38BDF8]',
     activeWrap:
-      'bg-gradient-to-r from-blue-600/50 via-indigo-700/40 to-[#2D105E]/90 border-sky-400/80 shadow-[0_8px_28px_rgba(59,130,246,0.35)]',
-    bar: 'bg-gradient-to-r from-sky-400 to-blue-500',
+      'bg-gradient-to-r from-blue-700/75 via-indigo-800/70 to-[#22114F]/92 border-sky-400/75 shadow-[0_0_28px_-4px_rgba(59,130,246,0.52)]',
+    bar: 'bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400',
+    pill: 'bg-blue-600 border-sky-300/60 shadow-[0_4px_12px_rgba(37,99,235,0.65)]',
   },
 };
 
@@ -65,31 +69,42 @@ export function PlayerHudCard({
 
   return (
     <div
-      className={`relative rounded-xl sm:rounded-2xl p-2 sm:p-3 border transition-all min-w-0 ${
+      className={`relative rounded-xl sm:rounded-2xl p-2 sm:p-3.5 border transition-all min-w-0 ${
         isCurrentTurn
-          ? palette.activeWrap
-          : 'bg-[#210D4F]/85 border-violet-400/28 hover:border-violet-400/50'
+          ? `${palette.activeWrap} sm:mb-1.5`
+          : 'bg-[#1B1044]/82 border-indigo-300/20 hover:border-indigo-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Avatar name={player.displayName} preset={player.avatarPreset} size="sm" />
+      <div className="flex items-start sm:items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+          <div className="hidden sm:block shrink-0">
+            <Avatar
+              name={player.displayName}
+              preset={player.avatarPreset}
+              size="sm"
+              isOnline={!player.isBot ? player.isConnected : undefined}
+            />
+          </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className={`h-2 w-2 rounded-full shrink-0 ${palette.dot}`} />
-              <p className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
+              {isCurrentTurn ? (
+                <Crown className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+              ) : (
+                <span className={`h-2 w-2 rounded-full shrink-0 ${palette.dot}`} />
+              )}
+              <p className="text-xs sm:text-sm font-bold text-white whitespace-nowrap truncate min-w-0">
                 {player.displayName}
               </p>
             </div>
-            <div className="flex items-center justify-between gap-1.5 mt-1">
-              <div className="flex items-center gap-1" aria-label={`Finished ${finishedCount} of ${tokensToWin}`}>
+            <div className="flex items-center justify-between gap-1.5 mt-1 sm:mt-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5" aria-label={`Finished ${finishedCount} of ${tokensToWin}`}>
                 {Array.from({ length: tokensToWin }, (_, i) => (
                   <span
                     key={i}
-                    className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full border ${
+                    className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full border transition-colors ${
                       i < finishedCount
-                        ? `${palette.dot} border-white shadow-sm`
-                        : 'bg-[#12052C]/70 border-violet-400/45'
+                        ? `${palette.dot} border-white shadow-[0_0_6px_rgba(255,255,255,0.65)]`
+                        : `${palette.dot}/30 border-white/25 opacity-60`
                     }`}
                   />
                 ))}
@@ -107,46 +122,52 @@ export function PlayerHudCard({
         <div className="flex flex-col items-end gap-1 shrink-0">
           <div className="flex items-center gap-1">
             {isCurrentTurn ? (
-              <Crown className="h-3.5 w-3.5 text-amber-300 animate-pulse" aria-hidden="true" />
+              <Crown className="hidden sm:block h-4 w-4 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.75)]" aria-hidden="true" />
             ) : !player.isBot && !player.isConnected ? (
-              <WifiOff className="h-3 w-3 text-rose-400" aria-hidden="true" />
+              <WifiOff className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-rose-400" aria-hidden="true" />
             ) : !player.isBot ? (
-              <Wifi className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+              <Wifi className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400" aria-hidden="true" />
             ) : null}
             {rankNumber != null && (
-              <span className="rounded-md bg-[#12052C]/70 border border-violet-400/35 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 leading-none">
+              <span className="rounded-md sm:rounded-lg bg-[#0D0529]/80 border border-indigo-300/30 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200 leading-none">
                 {ordinal(rankNumber)}
               </span>
             )}
+            {player.isBot && (
+              <span className="rounded bg-indigo-500/25 border border-indigo-300/40 px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-indigo-100 leading-none">
+                AI
+              </span>
+            )}
           </div>
-          {player.isBot && (
-            <span className="rounded bg-violet-500/30 border border-violet-300/40 px-1.5 py-0.5 text-[9px] font-extrabold text-white leading-none">
-              AI
-            </span>
-          )}
         </div>
       </div>
 
       {isCurrentTurn && secondsRemaining != null && (
-        <div className="mt-2 flex items-center gap-1.5 sm:gap-2">
-          <span className="rounded-full bg-red-600/90 border border-red-300/50 px-1.5 sm:px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-white uppercase shrink-0">
-            <span className="sm:hidden">TURN</span>
-            <span className="hidden sm:inline">ACTIVE TURN</span>
+        <div className="mt-1.5 sm:mt-2 flex items-center gap-1.5 sm:gap-2">
+          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-black tracking-wider text-white uppercase shrink-0 ${palette.pill}`}>
+            ACTIVE TURN
           </span>
-          <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-[#12052C]/75">
+          <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-[#0D0529]/80 border border-white/10">
             <div
               className={`h-full transition-all duration-300 ${palette.bar}`}
               style={{ width: `${pct}%` }}
             />
           </div>
           <span
-            className={`text-[10px] font-mono-code font-bold shrink-0 ${
-              secondsRemaining <= 6 ? 'text-amber-300' : 'text-violet-100'
+            className={`text-[10px] font-mono-code font-extrabold shrink-0 ${
+              secondsRemaining <= 6 ? 'text-amber-300' : 'text-indigo-100'
             }`}
           >
             {secondsRemaining}s
           </span>
         </div>
+      )}
+      {isCurrentTurn && secondsRemaining == null && (
+        <span
+          className={`mt-1.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-black tracking-wider text-white uppercase ${palette.pill}`}
+        >
+          ACTIVE TURN
+        </span>
       )}
     </div>
   );

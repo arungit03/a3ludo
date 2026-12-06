@@ -24,7 +24,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   danger:
     'bg-gradient-to-b from-rose-500 to-red-600 hover:brightness-110 text-white border border-rose-300/50 shadow-sm',
   gold:
-    'gradient-gold-btn text-[#271F10] font-bold border border-amber-100/50',
+    'gradient-gold-btn text-[#1F1206] font-extrabold border border-amber-200/70',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

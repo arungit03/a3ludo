@@ -19,10 +19,10 @@ const COLOR_HEX: Record<
   PlayerColor,
   { fill: string; bright: string; dark: string; light: string }
 > = {
-  red: { fill: '#EF4444', bright: '#F87171', dark: '#991B1B', light: '#FEE2E2' },
-  green: { fill: '#22C55E', bright: '#4ADE80', dark: '#15803D', light: '#DCFCE7' },
-  yellow: { fill: '#F59E0B', bright: '#FCD34D', dark: '#B45309', light: '#FEF3C7' },
-  blue: { fill: '#3B82F6', bright: '#60A5FA', dark: '#1D4ED8', light: '#DBEAFE' },
+  red: { fill: '#EF2B3A', bright: '#FF6370', dark: '#A31220', light: '#FFE4E6' },
+  green: { fill: '#16C759', bright: '#4ADE80', dark: '#0D8539', light: '#DCFCE7' },
+  yellow: { fill: '#FBBF24', bright: '#FDE047', dark: '#B45309', light: '#FEF9C3' },
+  blue: { fill: '#1D8CF8', bright: '#60A5FA', dark: '#1554B8', light: '#DBEAFE' },
 };
 
 const BOARD_SURFACE_THEME: Record<
@@ -398,12 +398,16 @@ export function LudoBoardSVG({
         {/* Central Finishing Arena */}
         <g>
           <rect x={240} y={240} width={120} height={120} fill={surface.centerBg} stroke={surface.trackStroke} strokeWidth={1.5} />
-          <polygon points="240,240 300,300 240,360" fill={COLOR_HEX.red.fill} stroke="#FFFFFF" strokeWidth={1.5} />
-          <polygon points="240,240 360,240 300,300" fill={COLOR_HEX.green.fill} stroke="#FFFFFF" strokeWidth={1.5} />
-          <polygon points="360,240 360,360 300,300" fill={COLOR_HEX.yellow.fill} stroke="#FFFFFF" strokeWidth={1.5} />
-          <polygon points="240,360 360,360 300,300" fill={COLOR_HEX.blue.fill} stroke="#FFFFFF" strokeWidth={1.5} />
-          <circle cx={300} cy={300} r={24} fill={surface.centerCore} stroke="#FBBF24" strokeWidth={3} />
-          <path d="M289 307 L292.5 293 L300 299 L307.5 293 L311 307 Z" fill="#FBBF24" />
+          <polygon points="240,240 300,300 240,360" fill={COLOR_HEX.red.fill} stroke="#FFFFFF" strokeWidth={1.6} />
+          <polygon points="240,240 360,240 300,300" fill={COLOR_HEX.green.fill} stroke="#FFFFFF" strokeWidth={1.6} />
+          <polygon points="360,240 360,360 300,300" fill={COLOR_HEX.yellow.fill} stroke="#FFFFFF" strokeWidth={1.6} />
+          <polygon points="240,360 360,360 300,300" fill={COLOR_HEX.blue.fill} stroke="#FFFFFF" strokeWidth={1.6} />
+          <circle cx={300} cy={300} r={26} fill={surface.centerCore} stroke="#FBBF24" strokeWidth={3.2} />
+          <circle cx={300} cy={300} r={21} fill="none" stroke="#FDE047" strokeOpacity={0.45} strokeWidth={1} />
+          <path d="M288 308 L291.5 292 L300 298.5 L308.5 292 L312 308 Z" fill="#FBBF24" />
+          <circle cx={291.5} cy={291} r={2.2} fill="#FEF08A" />
+          <circle cx={300} cy={297} r={2.4} fill="#FEF08A" />
+          <circle cx={308.5} cy={291} r={2.2} fill="#FEF08A" />
         </g>
 
         {/* Trajectory Connector & Target Reticle on Hover / Focus / Single Move */}
@@ -441,7 +445,7 @@ export function LudoBoardSVG({
           const x = basePos.x + dx;
           const y = basePos.y + dy;
           const palette = COLOR_HEX[token.color];
-          const radius = 14.8 * scale;
+          const radius = 15.6 * scale;
           const isHighlighted = isInteractive && highlightedTokenIdx === token.index;
 
           return (

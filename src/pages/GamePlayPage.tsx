@@ -506,23 +506,23 @@ export default function GamePlayPage() {
           </div>
         )}
 
-        <div className="rounded-xl sm:rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
+        <div className="rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => navigate('/lobby')}
                 aria-label="Back to Lobby"
-                className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
+                className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
-              <div className="h-4 w-px bg-violet-400/30 hidden sm:block" />
+              <div className="h-4 w-px bg-indigo-300/30 hidden sm:block" />
               <div className="min-w-0 flex-1">
                 <p className="font-display text-xs sm:text-sm font-bold text-white capitalize flex items-center gap-1.5 truncate">
                   <span className="truncate">
-                    {mode.replace(/_/g, ' ')} &bull; {matchState.rules.preset}
+                    {mode.replace(/_/g, ' ')} &ndash; {matchState.rules.preset}
                   </span>
                   {isOnline && (
                     <Wifi
@@ -533,13 +533,13 @@ export default function GamePlayPage() {
                     />
                   )}
                 </p>
-                <p className="hidden sm:block text-[11px] text-violet-200 truncate">
+                <p className="hidden sm:block text-[11px] text-indigo-200/85 truncate">
                   Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
                 </p>
               </div>
             </div>
 
-            <span className="sm:hidden game-turn-status inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold text-white whitespace-nowrap shrink-0">
+            <span className="sm:hidden game-turn-status inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-white whitespace-nowrap shrink-0">
               <Zap className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
               <span>
                 {matchState.phase === 'FINISHED'
@@ -551,11 +551,11 @@ export default function GamePlayPage() {
             </span>
 
             <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
-              <p className="sm:hidden text-[11px] text-violet-200 truncate flex-1 min-w-0">
+              <p className="sm:hidden text-[11px] text-indigo-200/85 truncate flex-1 min-w-0">
                 Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
               </p>
 
-              <span className="hidden sm:inline-flex game-turn-status items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-white whitespace-nowrap">
+              <span className="hidden sm:inline-flex game-turn-status items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap">
                 <Zap className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                 <span>
                   {matchState.phase === 'FINISHED'
@@ -566,13 +566,13 @@ export default function GamePlayPage() {
                 </span>
               </span>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={cycleBoardTheme}
                   title={`Switch board theme (${BOARD_THEME_META[boardTheme].label})`}
                   aria-label={`Board theme: ${BOARD_THEME_META[boardTheme].label}`}
-                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 items-center justify-center gap-1 rounded-xl text-xs font-bold cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
                 >
                   <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                   <span className="hidden md:inline">{BOARD_THEME_META[boardTheme].label}</span>
@@ -583,9 +583,9 @@ export default function GamePlayPage() {
                   onClick={() => setAnimationsEnabled(!animationsEnabled)}
                   aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
                   aria-pressed={animationsEnabled}
-                  className="app-icon-button inline-flex h-8 w-8 sm:w-auto sm:h-10 sm:px-3 items-center justify-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-8 w-8 sm:w-auto sm:h-10 sm:px-3.5 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-200" aria-hidden="true" />
                   <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
                 </button>
 
@@ -594,12 +594,12 @@ export default function GamePlayPage() {
                   onClick={toggleSound}
                   aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
                   aria-pressed={soundEnabled}
-                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer shrink-0"
                 >
                   {soundEnabled ? (
-                    <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-200" />
+                    <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
                   ) : (
-                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-300/60" />
+                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-300/60" />
                   )}
                 </button>
 
@@ -608,7 +608,7 @@ export default function GamePlayPage() {
                   onClick={() => setChatOpenMobile((v) => !v)}
                   aria-label="Toggle match chat"
                   aria-expanded={chatOpenMobile}
-                  className="app-icon-button lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-xl cursor-pointer shrink-0"
+                  className="app-icon-button lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer shrink-0"
                 >
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -639,41 +639,55 @@ export default function GamePlayPage() {
               ))}
             </div>
 
-            <div className="hidden lg:block glass-card rounded-2xl p-4 text-center space-y-2 relative overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 h-24 w-44 rounded-full bg-violet-500/40 blur-2xl"
-              />
-              <svg viewBox="0 0 120 68" className="relative mx-auto h-14 w-28 drop-shadow-[0_6px_14px_rgba(139,92,246,0.45)]" aria-hidden="true">
-                {/* Gold Coin Stack */}
-                <ellipse cx="32" cy="54" rx="14" ry="5" fill="#D97706" />
-                <ellipse cx="32" cy="51" rx="14" ry="5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
-                <ellipse cx="46" cy="57" rx="12" ry="4.5" fill="#B45309" />
-                <ellipse cx="46" cy="54" rx="12" ry="4.5" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1" />
-                {/* 3D Tilted Die */}
-                <g transform="translate(52, 8) rotate(-14 22 22)">
-                  <rect x="2" y="2" width="40" height="40" rx="10" fill="#FFFFFF" stroke="#C4B5FD" strokeWidth="2.5" />
-                  <circle cx="13" cy="13" r="3.4" fill="#2E1065" />
-                  <circle cx="31" cy="13" r="3.4" fill="#2E1065" />
-                  <circle cx="22" cy="22" r="3.6" fill="#DC2626" />
-                  <circle cx="13" cy="31" r="3.4" fill="#2E1065" />
-                  <circle cx="31" cy="31" r="3.4" fill="#2E1065" />
-                </g>
-              </svg>
-              <div className="relative flex items-center justify-center gap-2">
-                <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                <span className="font-display text-sm font-black tracking-wider text-white">
-                  LUDO ARENA
-                </span>
+            <div className="hidden lg:block relative pt-1">
+              <div className="relative h-24 flex items-center justify-center overflow-visible pointer-events-none" aria-hidden="true">
+                <div className="absolute bottom-1 h-16 w-48 rounded-full bg-gradient-to-r from-sky-500/35 via-indigo-500/40 to-fuchsia-500/35 blur-2xl" />
+                <svg viewBox="0 0 180 96" className="relative h-24 w-44 drop-shadow-[0_12px_24px_rgba(15,23,42,0.75)]">
+                  <defs>
+                    <linearGradient id="showcaseDie" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="100%" stopColor="#E0E7FF" />
+                    </linearGradient>
+                  </defs>
+                  {/* Stack of shiny gold coins */}
+                  <ellipse cx="42" cy="80" rx="16" ry="5.5" fill="#B45309" />
+                  <ellipse cx="42" cy="76" rx="16" ry="5.5" fill="#F59E0B" stroke="#FDE047" strokeWidth="1" />
+                  <ellipse cx="42" cy="72" rx="16" ry="5.5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
+                  <ellipse cx="64" cy="83" rx="14" ry="5" fill="#B45309" />
+                  <ellipse cx="64" cy="79" rx="14" ry="5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
+                  <ellipse cx="136" cy="81" rx="14" ry="5" fill="#B45309" />
+                  <ellipse cx="136" cy="77" rx="14" ry="5" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1" />
+                  {/* Hero 3D tilted white-violet die */}
+                  <g transform="translate(66, 12) rotate(-14 30 30)">
+                    <rect x="2" y="2" width="56" height="56" rx="14" fill="url(#showcaseDie)" stroke="#A5B4FC" strokeWidth="2.8" />
+                    <circle cx="17" cy="17" r="4.4" fill="#312E81" />
+                    <circle cx="43" cy="17" r="4.4" fill="#312E81" />
+                    <circle cx="30" cy="30" r="4.8" fill="#DC2626" />
+                    <circle cx="17" cy="43" r="4.4" fill="#312E81" />
+                    <circle cx="43" cy="43" r="4.4" fill="#312E81" />
+                  </g>
+                </svg>
               </div>
-              <p className="relative text-[11px] font-medium text-violet-200">
-                The Ultimate Ludo Experience
-              </p>
+              <div className="glass-card rounded-2xl px-4 py-3 text-center space-y-1">
+                <div className="flex items-center justify-center gap-2">
+                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <span className="font-display text-sm font-black tracking-wider text-white">
+                    LUDO ARENA
+                  </span>
+                </div>
+                <p className="text-[11px] font-medium text-indigo-200/85">
+                  The Ultimate Ludo Experience
+                </p>
+              </div>
             </div>
           </div>
 
           {/* Center Interactive Ludo Board */}
-          <div className="lg:col-span-6 flex flex-col items-center gap-4">
+          <div className="lg:col-span-6 relative flex flex-col items-center gap-4">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[82%] w-[88%] rounded-full bg-gradient-to-tr from-sky-500/20 via-indigo-500/22 to-fuchsia-500/20 blur-3xl"
+            />
             <LudoBoardSVG
               matchState={matchState}
               legalMoves={legalMoves}
@@ -689,8 +703,8 @@ export default function GamePlayPage() {
           </div>
 
           {/* Right Dice Vault + Arena Chat */}
-          <div className="lg:col-span-3 space-y-3 sm:space-y-4">
-            <Card variant="glass" padding="sm" className="sm:p-5 flex flex-col items-center gap-3 sm:gap-4">
+          <div className="lg:col-span-3 space-y-3">
+            <Card variant="glass" padding="sm" className="sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3">
               <DiceRoller
                 value={matchState.diceValue}
                 activeColor={activePlayer.color}
@@ -771,7 +785,8 @@ export default function GamePlayPage() {
 
             <Card
               variant="glass"
-              className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex flex-col gap-3`}
+              padding="sm"
+              className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex sm:p-4 flex-col gap-2.5`}
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
@@ -784,14 +799,14 @@ export default function GamePlayPage() {
                 </span>
               </div>
 
-              <div className="h-40 overflow-y-auto space-y-2.5 rounded-xl bg-[#160738]/90 border border-violet-400/25 p-3">
+              <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
                 {chatMessages.map((msg) => (
                   <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
                     <Avatar name={msg.sender} preset="crown" size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="font-bold text-amber-300">{msg.sender}:</p>
-                      <p className="text-violet-100 break-words">{msg.content}</p>
-                      <p className="mt-0.5 text-[10px] text-violet-300/75 text-right">
+                      <p className="text-indigo-50 break-words">{msg.content}</p>
+                      <p className="mt-0.5 text-[10px] text-indigo-300/70 text-right">
                         {msg.timestamp}
                       </p>
                     </div>
@@ -800,16 +815,22 @@ export default function GamePlayPage() {
               </div>
 
               <form onSubmit={handleSendChat} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Type a message..."
-                  maxLength={240}
-                  aria-label="Chat message"
-                  className="flex-1 min-h-[40px] rounded-xl bg-[#160738]/90 border border-violet-400/35 px-3 text-xs text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none"
-                />
-                <Button type="submit" size="sm" variant="primary" aria-label="Send message">
+                <div className="relative flex-1 min-w-0">
+                  <Smile
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-indigo-300/75"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Type a message..."
+                    maxLength={240}
+                    aria-label="Chat message"
+                    className="w-full min-h-[42px] rounded-full bg-[#110833]/92 border border-indigo-300/30 pl-9 pr-3.5 text-xs text-white placeholder:text-indigo-200/60 focus:border-indigo-300 focus:outline-none"
+                  />
+                </div>
+                <Button type="submit" size="sm" variant="primary" className="rounded-xl px-3.5" aria-label="Send message">
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </form>
@@ -820,7 +841,7 @@ export default function GamePlayPage() {
                     key={label}
                     type="button"
                     onClick={() => void handleQuickReaction(phrase)}
-                    className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-violet-400/30 bg-[#230E52]/90 px-2.5 py-1.5 text-[11px] font-bold text-white hover:border-violet-300/65 hover:bg-[#31176D] cursor-pointer transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-indigo-300/25 bg-[#1D0F4A]/90 px-2.5 py-2 text-[11px] font-bold text-white hover:border-indigo-300/60 hover:bg-[#2B1768] cursor-pointer transition-colors"
                   >
                     <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
                     <span>{label}</span>
