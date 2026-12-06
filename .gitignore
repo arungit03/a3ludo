@@ -26,3 +26,14 @@ android/*.jks
 .DS_Store
 Thumbs.db
 *.log
+
+# Firebase / Cloud Functions local artifacts & secrets
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*-debug.log*
+functions/lib/
+functions/node_modules/
+*firebase-adminsdk*.json
+service-account*.json

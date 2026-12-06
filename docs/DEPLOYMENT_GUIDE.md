@@ -1,96 +1,92 @@
-# LUDO ARENA — Production Deployment Guide
+# LUDO ARENA — Firebase Production Deployment Guide
 
 ## 1. Prerequisites
 
-- A [Supabase](https://supabase.com) project (PostgreSQL 15+, Auth, Realtime, Edge Functions, Storage).
-- Supabase CLI (`npm install -g supabase` or `npx supabase`) authenticated via `supabase login`.
-- A static/edge web host (Vercel, Netlify, or Cloudflare Pages) for the Vite frontend (`dist/`).
+- Firebase Project **`a3ludo`** on the **Blaze (pay-as-you-go)** billing plan (required for Cloud Functions v2 / Cloud Run).
+- Enabled Firebase services in the Console for project `a3ludo`:
+  - **Authentication** (Email/Password + Google providers)
+  - **Cloud Firestore** (Standard Edition)
+  - **Realtime Database** (for live online presence + `.info/connected`)
+  - **Cloud Storage** (default bucket `a3ludo.firebasestorage.app` for `avatars/`)
+  - **Firebase Hosting**
+- Firebase CLI (`npm install -g firebase-tools` or `npx firebase-tools@latest`) logged into the **owner/editor Google account for `a3ludo`** via `npx firebase-tools login`.
+- **Node.js 22+** for Cloud Functions v2.
 
 ---
 
-## 2. Database Migrations & Security Setup
-
-Link your Supabase project and push the ordered SQL migrations:
+## 2. Install & Build Backend Functions
 
 ```bash
-npx supabase link --project-ref <YOUR_PROJECT_REF>
-npx supabase db push
+npm --prefix functions install
+npm --prefix functions run build
 ```
 
-The migrations apply:
-1. `202612050001_core_profiles_and_social.sql` — Profiles (with column-protection trigger), Statistics, Friendships, Requests, Blocked Users, Notifications, Reports.
-2. `202612050002_rooms_matches_and_realtime.sql` — Rooms, Matches, Idempotent/Concurrent Actions, Moderated Chat, Matchmaking Queue.
-3. `202612050003_economy_tournaments_and_admin.sql` — Inventory, Immutable Coin Ledger, Achievements, Leaderboards, Tournaments, Admin Audit Logs, Platform Settings.
-4. `202612050004_rls_and_atomic_rpcs.sql` — Row Level Security on every table, Storage `avatars` bucket RLS, and `SECURITY DEFINER` atomic RPCs (`credit_user_coins_and_xp`, `claim_daily_login_reward`, `claim_achievement_reward`, `accept_friend_request_atomic`, `settle_completed_match`).
-5. `202612050005_seed_achievements_and_settings.sql` — Initial achievements, default reward config, and `supabase_realtime` publication.
+Exported TypeScript Cloud Functions v2 (`functions/src/index.ts`):
+- `bootstrapProfile` — Creates initial `profiles/{uid}`, `playerStatistics/{uid}`, `usernames/{handle}`, and signup bonus ledger entry.
+- `updateProfileHandle` — Atomically renames handles with unique username lock.
+- `respondFriendRequest` — Atomically accepts/rejects friend requests and creates bidirectional `friendships`.
+- `createRoom` / `joinRoom` / `startMatch` — Creates rooms, fills AI seats, creates matches.
+- `rollDice` / `processGameAction` — CSPRNG (`node:crypto` `randomInt(1, 7)`) dice, move validation, turn timeout, forfeit, rematch voting, and idempotent match settlement (`settleCompletedMatch`).
+- `matchmakingAction` — Quick Match queue & skill-rated matching.
+- `claimReward` — Server-validated daily streaks, bonus gifts, and achievement claims.
+- `tournamentAction` — Single-elimination bracket join & match progression.
+- `submitReport` / `adminAction` — Moderation reports, user bans, announcements, reward config, and **Mobile OTA `appUpdate` publishing**.
 
 ---
 
-## 3. Deploy Edge Functions & Secrets
-
-Set server-only secrets (never put `SUPABASE_SERVICE_ROLE_KEY` in `.env` or frontend bundles):
+## 3. Deploy Security Rules & Cloud Functions
 
 ```bash
-npx supabase secrets set ALLOWED_ORIGINS=https://your-production-domain.com,http://localhost:5173,capacitor://localhost,http://localhost
+npx firebase-tools use a3ludo
+npx firebase-tools deploy --only firestore,database,storage,functions
 ```
 
-Deploy all 10 Edge Functions:
-
-```bash
-npx supabase functions deploy create-room
-npx supabase functions deploy join-room
-npx supabase functions deploy start-match
-npx supabase functions deploy roll-dice
-npx supabase functions deploy process-game-action
-npx supabase functions deploy matchmaking
-npx supabase functions deploy claim-reward
-npx supabase functions deploy submit-report
-npx supabase functions deploy tournament-action
-npx supabase functions deploy admin-action
-```
+This deploys:
+- `firestore.rules` & `firestore.indexes.json`
+- `database.rules.json` (RTDB `presence/{uid}` rules)
+- `storage.rules` (`avatars/{uid}/...` max 2MB image upload rules)
+- All 13 Cloud Functions v2
 
 ---
 
-## 4. Configure Authentication Providers
+## 4. Configure Authentication Providers & Deep Links
 
-In Supabase Dashboard → **Authentication → URL Configuration**:
-- Set **Site URL** to `https://your-production-domain.com`
-- Add **Redirect URLs**:
-  - `https://your-production-domain.com/auth/callback`
-  - `https://your-production-domain.com/auth/reset-password`
-  - `http://localhost:5173/auth/callback`
-  - `http://localhost:5173/auth/reset-password`
-  - `ludoarena://auth/callback` (optional native callback)
-
-Enable **Email** provider (with email confirmation enabled) and **Google OAuth** provider with your Google Cloud OAuth Client ID & Secret.
+In Firebase Console (`a3ludo`) → **Authentication**:
+1. **Sign-in method**: Enable **Email/Password** and **Google**.
+2. **Settings → Authorized domains**: Ensure `localhost`, `a3ludo.firebaseapp.com`, `a3ludo.web.app`, and any custom production domain are listed.
+3. **Email templates**: Optionally customize Email Verification and Password Reset action URLs to point to `https://a3ludo.web.app/auth/callback`.
 
 ---
 
 ## 5. Promote an Initial Admin Account
 
-After signing up your admin user via the app UI, promote their role directly in the Supabase SQL Editor:
-
-```sql
-SELECT set_config('app.bypass_profile_guard', 'true', true);
-UPDATE public.profiles SET role = 'admin' WHERE username = 'your_admin_username';
-```
+After signing up your admin user via the app UI:
+1. Open Firebase Console → **Firestore Database** → `profiles/{uid}`.
+2. Set the document field `role` to `"admin"` (Cloud Functions enforce this server-side).
 
 ---
 
-## 6. Build & Deploy Web / PWA Frontend
+## 6. Build & Deploy Web / PWA + Mobile OTA Bundle
 
-Set environment variables in your hosting provider (or `.env`):
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+Set environment variables in `.env` (already seeded for `a3ludo`):
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+- `VITE_FIREBASE_MEASUREMENT_ID`
+- `VITE_FIREBASE_DATABASE_URL` (optional; falls back cleanly when omitted)
 - `VITE_APP_URL`
 
-Build and publish `dist/`:
+Run full checks, build `dist/`, package the signed/zipped mobile OTA bundle (`dist/ota/bundle.zip` + `dist/version.json`), and deploy to Firebase Hosting:
 
 ```bash
 npm run typecheck
 npm run lint
+npm --prefix functions run build
 npm test
-npm run build
+npm run deploy:firebase
 ```
 
-Configure SPA rewrite fallback (`/* -> /index.html`, HTTP 200) on your web host so deep links (`/room/CODE`, `/auth/callback`, `/tournaments/:id`) resolve properly.
+After deploying updated web bundles, open **Admin Console → Mobile OTA Updates** (or update `platformSettings/appUpdate` in Firestore) with the new `latestVersion` / `latestBuildId` / `otaBundleUrl` (`https://a3ludo.web.app/ota/bundle.zip`) so all installed Android APKs prompt users to download and apply the live update seamlessly.

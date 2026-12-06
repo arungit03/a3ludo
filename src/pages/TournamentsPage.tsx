@@ -7,7 +7,7 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
-import { isSupabaseConfigured } from '@/services/supabase';
+import { isFirebaseConfigured } from '@/services/firebase';
 import {
   fetchTournamentDetails,
   fetchTournamentsList,
@@ -31,7 +31,7 @@ export default function TournamentsPage() {
   const [busy, setBusy] = useState(false);
 
   const loadTournaments = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
+    if (!isFirebaseConfigured) return;
     const list = await fetchTournamentsList();
     setTournaments(list);
     if (!selectedId && list[0]) {
@@ -40,7 +40,7 @@ export default function TournamentsPage() {
   }, [selectedId]);
 
   const loadSelectedDetails = useCallback(async (id: string) => {
-    if (!isSupabaseConfigured) return;
+    if (!isFirebaseConfigured) return;
     const detail = await fetchTournamentDetails(id);
     setEntrants(detail.players);
     setBracketMatches(detail.matches);
@@ -69,7 +69,7 @@ export default function TournamentsPage() {
 
   const handleRegister = async () => {
     if (!activeTournament) return;
-    if (!profile || profile.isGuest || !isSupabaseConfigured) {
+    if (!profile || profile.isGuest || !isFirebaseConfigured) {
       pushToast({
         title: 'Sign in required for Tournaments',
         description: 'Registered Arena accounts can join free-entry tournaments.',
@@ -113,7 +113,7 @@ export default function TournamentsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Badge tone="amber">Free-Entry Competitive Brackets</Badge>
@@ -138,9 +138,9 @@ export default function TournamentsPage() {
                   Upcoming Arena Brackets
                 </h2>
                 <p className="text-xs text-violet-200 leading-relaxed">
-                  {isSupabaseConfigured
+                  {isFirebaseConfigured
                     ? 'No active tournaments scheduled yet. Admins can launch free-entry 4, 8, 16, or 32-player brackets from the Admin Console.'
-                    : 'Connect Supabase to browse live free-entry tournaments, register seats, and compete across single-elimination brackets.'}
+                    : 'Connect Firebase to browse live free-entry tournaments, register seats, and compete across single-elimination brackets.'}
                 </p>
               </Card>
             ) : (

@@ -24,7 +24,7 @@ const features = [
   {
     title: 'Authoritative Real-Time Sync',
     description:
-      'Server-validated CSPRNG dice rolls, optimistic version locks, and Supabase Realtime channels prevent desyncs or tampering.',
+      'Server-validated CSPRNG dice rolls, optimistic version locks, and Cloud Firestore realtime listeners prevent desyncs or tampering.',
     Icon: Shield,
   },
   {
@@ -103,26 +103,26 @@ export default function LandingPage() {
   return (
     <AppShell showFooter hideMobileNav>
       {/* Hero Section */}
-      <section className="arena-landing-hero relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[calc(100svh_-_80px)] lg:py-12">
-        <div className="relative mx-auto max-w-7xl grid items-center gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/10 px-3.5 py-1.5 text-xs font-bold text-violet-100">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+      <section className="arena-landing-hero relative overflow-hidden px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[calc(100svh_-_80px)] lg:py-12">
+        <div className="relative mx-auto max-w-7xl grid items-center gap-8 sm:gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-6 space-y-5 sm:space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/10 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-violet-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
               <span>SEASON 1 ARENA &bull; WEB, PWA &amp; ANDROID</span>
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06] text-white">
               <span className="block gradient-arena-text">LUDO ARENA</span>
-              <span className="mt-3 block text-2xl sm:text-3xl lg:text-4xl font-semibold text-white">
+              <span className="mt-2 sm:mt-3 block text-2xl sm:text-3xl lg:text-4xl font-semibold text-white">
                 Outplay everyone.
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-violet-200 leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-lg text-violet-200 leading-relaxed max-w-xl">
               Quick matches, private rooms, clever bots, and tournaments. Pick your game and take the next turn.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 pt-1 sm:pt-2">
               <Button
                 variant="primary"
                 size="lg"
@@ -154,14 +154,14 @@ export default function LandingPage() {
               transition={{ duration: 0.55 }}
               className="arena-bezel rounded-[28px] p-4 sm:p-6 relative overflow-hidden"
             >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-display text-xs font-bold text-white tracking-wider">
-                    ARENA SHOWCASE &bull; 4-PLAYER CLASSIC
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span className="font-display text-[11px] sm:text-xs font-bold text-white tracking-wider truncate">
+                    ARENA SHOWCASE &bull; 4P CLASSIC
                   </span>
                 </div>
-                <Badge tone="amber">
+                <Badge tone="amber" className="shrink-0">
                   <Crown className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>+150 Win Bonus</span>
                 </Badge>
@@ -336,7 +336,7 @@ export default function LandingPage() {
                 Play Seamlessly on Web, PWA &amp; Android
               </h2>
               <p className="text-sm sm:text-base text-violet-200 leading-relaxed">
-                Install straight from Chrome/Edge as a standalone PWA or build our Capacitor Android APK (`com.ludoarena.app`). One unified Supabase account syncs your coins, XP, friends, and live rooms across devices.
+                Install straight from Chrome/Edge as a standalone PWA or build our Capacitor Android APK (`com.ludoarena.app`). One unified Firebase account syncs your coins, XP, friends, live rooms, and OTA updates across devices.
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
                 <Button
@@ -371,7 +371,7 @@ export default function LandingPage() {
               </div>
               <div className="rounded-2xl bg-[#19083E]/85 border border-sky-400/35 p-4">
                 <p className="text-xs font-bold text-sky-300 uppercase">Security</p>
-                <p className="mt-1 font-display text-lg font-extrabold text-white">RLS + JWT</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-white">Firebase Auth + Rules</p>
                 <p className="mt-1 text-xs text-violet-200">Authoritative server validation everywhere</p>
               </div>
             </div>

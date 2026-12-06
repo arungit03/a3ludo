@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AppRouter } from '@/app/AppRouter';
+import { AppUpdateModal } from '@/components/common/AppUpdateModal';
 import { ToastContainer } from '@/components/common/ToastContainer';
 import { PwaInstallPrompt } from '@/components/common/PwaInstallPrompt';
 import { useAuthStore } from '@/stores/authStore';
@@ -32,6 +33,7 @@ export function App() {
     <MotionConfig skipAnimations={!animationsEnabled} reducedMotion={animationsEnabled ? 'user' : 'always'}>
       <>
         <AppRouter />
+        <AppUpdateModal />
         <PwaInstallPrompt />
         <ToastContainer />
       </>

@@ -71,7 +71,7 @@ describe('Phase 1 — Landing, Auth, and Dashboard UI', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: /roll bold/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /ludo arena/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /play now/i }).length).toBeGreaterThan(0);
     expect(screen.getByText(/play seamlessly on web, pwa & android/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /terms of service/i })).toBeInTheDocument();

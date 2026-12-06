@@ -6,7 +6,7 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
-import { isSupabaseConfigured } from '@/services/supabase';
+import { isFirebaseConfigured } from '@/services/firebase';
 import {
   claimAchievementReward,
   claimDailyLoginReward,
@@ -36,7 +36,7 @@ export default function RewardsPage() {
   const [claimingKey, setClaimingKey] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!profile || profile.isGuest || !isSupabaseConfigured) return;
+    if (!profile || profile.isGuest || !isFirebaseConfigured) return;
     const res = await fetchRewardsData(profile.id);
     setTransactions(res.transactions);
     setAchievements(res.achievements);
@@ -55,11 +55,11 @@ export default function RewardsPage() {
   );
 
   const handleDailyClaim = async () => {
-    if (profile.isGuest || !isSupabaseConfigured) {
+    if (profile.isGuest || !isFirebaseConfigured) {
       pushToast({
         title: 'Account required for Coin Ledger',
         description:
-          'Sign in with an Arena account configured with Supabase to earn and claim virtual coins.',
+          'Sign in with an Arena account configured with Firebase to earn and claim virtual coins.',
         variant: 'warning',
       });
       return;
@@ -106,7 +106,7 @@ export default function RewardsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Badge tone="amber">Virtual Gameplay Economy</Badge>
@@ -177,17 +177,17 @@ export default function RewardsPage() {
             </span>
             <Badge tone="slate">Resets 00:00 UTC</Badge>
           </div>
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
             {DAILY_MILESTONES.map((m, idx) => (
               <div
                 key={m.day}
-                className={`rounded-xl p-2.5 text-center border text-xs ${
+                className={`rounded-xl p-2 sm:p-2.5 text-center border text-xs ${
                   idx === 0 && claimedDailyToday
                     ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
                     : 'border-violet-400/25 bg-[#19083E]/85 text-violet-200'
                 }`}
               >
-                <p className="text-[10px] font-bold uppercase">{m.day}</p>
+                <p className="text-[10px] font-bold uppercase whitespace-nowrap">{m.day}</p>
                 <p className="mt-1 font-display font-extrabold text-amber-300">{m.reward}</p>
               </div>
             ))}
@@ -203,7 +203,7 @@ export default function RewardsPage() {
 
             {achievements.length === 0 ? (
               <p className="text-xs text-violet-200">
-                Sign in with Supabase configured to track and claim server-verified achievements.
+                Sign in with Firebase configured to track and claim server-verified achievements.
               </p>
             ) : (
               <div className="space-y-3">

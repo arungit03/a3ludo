@@ -12,6 +12,7 @@ import {
   LogOut,
   Megaphone,
   Music,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -25,9 +26,11 @@ import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Footer } from '@/components/layout/Footer';
+import { collection, doc, getDocs, limit, orderBy, query, updateDoc, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { CURRENT_APP_VERSION } from '@/services/appUpdater';
+import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { formatCoins } from '@/utils/xp';
 import type { NotificationItem } from '@/types/domain';
 
@@ -75,28 +78,37 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !isSupabaseConfigured || !profile || profile.isGuest) return;
+    const services = getFirebaseServices();
+    if (!services || !isFirebaseConfigured || !profile || profile.isGuest) return;
     let active = true;
     (async () => {
-      const { data } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false })
-        .limit(8);
-      if (active && Array.isArray(data)) {
-        setNotifications(
-          data.map((n) => ({
-            id: String(n.id),
-            title: String(n.title),
-            body: String(n.body),
-            kind: n.kind as NotificationItem['kind'],
-            isRead: Boolean(n.is_read),
-            actionUrl: n.action_url ? String(n.action_url) : undefined,
-            createdAt: String(n.created_at),
-          }))
+      try {
+        const snap = await getDocs(
+          query(
+            collection(services.db, 'notifications'),
+            where('userId', '==', profile.id),
+            orderBy('createdAt', 'desc'),
+            limit(8)
+          )
         );
+        if (active) {
+          setNotifications(
+            snap.docs.map((d) => {
+              const n = d.data();
+              return {
+                id: d.id,
+                title: String(n.title),
+                body: String(n.body),
+                kind: n.kind as NotificationItem['kind'],
+                isRead: Boolean(n.isRead),
+                actionUrl: n.actionUrl ? String(n.actionUrl) : undefined,
+                createdAt: String(n.createdAt),
+              };
+            })
+          );
+        }
+      } catch {
+        // Notifications optional if Firestore permissions/index aren't provisioned yet
       }
     })();
     return () => {
@@ -107,14 +119,18 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const markNotificationsRead = async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !profile || profile.isGuest || unreadCount === 0) return;
-    await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('user_id', profile.id)
-      .eq('is_read', false);
+    const services = getFirebaseServices();
+    if (!services || !profile || profile.isGuest || unreadCount === 0) return;
+    const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    await Promise.all(
+      unreadIds.map((nid) =>
+        updateDoc(doc(services.db, 'notifications', nid), {
+          isRead: true,
+          updatedAt: new Date().toISOString(),
+        }).catch(() => {})
+      )
+    );
   };
 
   return (
@@ -123,7 +139,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
         Skip to main content
       </a>
       <header className="app-header sticky top-0 z-40 safe-pt">
-        <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-[60px] sm:h-[66px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2.5 sm:px-6">
           <BrandLogo size="sm" to={profile ? '/dashboard' : '/'} />
 
           <nav
@@ -172,16 +188,16 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {profile && (
               <Link
                 to="/rewards"
-                className="app-coins-link hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all min-h-[42px]"
+                className="app-coins-link inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 text-xs font-bold transition-all h-11 shrink-0"
                 title="Coins & Daily Rewards"
               >
-                <Coins className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 shrink-0" aria-hidden="true" />
                 <span>{formatCoins(profile.coins)}</span>
-                <span className="text-amber-300 font-black ml-0.5">+</span>
+                <span className="hidden sm:inline text-amber-300 font-black ml-0.5">+</span>
               </Link>
             )}
 
@@ -193,7 +209,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   void markNotificationsRead();
                 }}
                 aria-label="Open notifications"
-                className="app-icon-button relative inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+                className="app-icon-button relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 && (
@@ -208,7 +224,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Audio and arena settings"
-              className="app-icon-button inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+              className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -217,7 +233,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               <>
                 <Link
                   to="/profile"
-                  className="app-profile-link inline-flex items-center gap-2 rounded-xl pl-1.5 pr-3 py-1 transition-colors min-h-[42px]"
+                  aria-label={`${profile.displayName} profile`}
+                  className="app-profile-link inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-1.5 lg:pr-3 transition-colors"
                 >
                   <Avatar
                     name={profile.displayName}
@@ -244,36 +261,52 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   }}
                   aria-label="Sign out"
                   title="Sign out"
-                  className="app-icon-button hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+                  className="app-icon-button hidden sm:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
               </>
             ) : (
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={() => navigate('/auth')}>
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="whitespace-nowrap !px-2 sm:!px-3.5 text-xs sm:text-sm"
+                  onClick={() => navigate('/auth')}
+                >
                   Sign In
                 </Button>
-                <Button variant="primary" size="sm" onClick={() => navigate('/lobby')}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="whitespace-nowrap !px-2.5 sm:!px-4 text-xs sm:text-sm"
+                  onClick={() => navigate('/lobby')}
+                >
                   Play Now
                 </Button>
               </div>
             )}
           </div>
         </div>
+      </header>
 
-        {profile?.isGuest && (
-          <div className="px-4 sm:px-6 pb-2.5">
-            <div className="guest-banner mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2 text-xs text-violet-100">
-              <span className="flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`app-content flex-1 ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}
+      >
+        {profile?.isGuest && !isGameScreen && (
+          <div className="px-3 sm:px-6 pt-3">
+            <div className="guest-banner mx-auto flex max-w-[1400px] flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-xs text-violet-100">
+              <span className="flex items-start sm:items-center gap-2 leading-snug">
+                <Megaphone className="h-4 w-4 text-amber-300 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                 <span>
                   Guest Mode active: Pass &amp; Play and Computer Bots unlocked. Create a free account for online multiplayer, coins, friends, and tournaments.
                 </span>
               </span>
               <Link
                 to="/auth?mode=register"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-violet-200/25 bg-violet-600 px-3.5 py-1 text-xs font-bold text-white transition-colors hover:bg-violet-500"
+                className="inline-flex min-h-[38px] shrink-0 self-start sm:self-auto items-center justify-center gap-1.5 rounded-lg border border-violet-200/25 bg-violet-600 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-violet-500 whitespace-nowrap"
               >
                 <Crown className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Create Account</span>
@@ -281,9 +314,6 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </div>
           </div>
         )}
-      </header>
-
-      <main id="main-content" tabIndex={-1} className={`app-content flex-1 ${!hideMobileNav && !isGameScreen ? 'pb-24 lg:pb-0' : ''}`}>
         {children}
       </main>
 
@@ -294,7 +324,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
           aria-label="Mobile bottom navigation"
           className="app-mobile-nav fixed bottom-0 inset-x-0 z-40 lg:hidden safe-pb"
         >
-          <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-6' : 'grid-cols-5'} px-1.5 py-1`}>
+          <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-6' : 'grid-cols-5'} gap-1 px-2 py-1.5`}>
             {navItems.map(({ to, label, Icon }) => {
               const mobileLabel =
                 label === 'Dashboard' ? 'Home' : label === 'Tournaments' ? 'Events' : label === 'Social' ? 'Friends' : label;
@@ -303,10 +333,10 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   key={to}
                   to={to}
                   className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold min-h-[54px] transition-all ${
+                    `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all ${
                       isActive
                         ? 'app-mobile-nav-active text-white'
-                        : 'text-violet-200/70 hover:text-white'
+                        : 'text-violet-200/75 hover:text-white'
                     }`
                   }
                 >
@@ -319,8 +349,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               <NavLink
                 to="/admin"
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold min-h-[54px] transition-all ${
-                    isActive ? 'app-mobile-nav-active text-white' : 'text-violet-200/70 hover:text-white'
+                  `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all ${
+                    isActive ? 'app-mobile-nav-active text-white' : 'text-violet-200/75 hover:text-white'
                   }`
                 }
               >
@@ -422,6 +452,24 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               <span>Haptics</span>
               <span>{hapticsEnabled ? 'ON' : 'OFF'}</span>
             </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs">
+            <div>
+              <p className="font-bold text-white">App Version v{CURRENT_APP_VERSION}</p>
+              <p className="text-[11px] text-violet-300">Sync website changes to mobile</p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSettingsOpen(false);
+                window.dispatchEvent(new Event('ludo:check-app-update'));
+              }}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Check Updates
+            </Button>
           </div>
         </div>
       </Modal>

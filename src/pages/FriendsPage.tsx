@@ -17,9 +17,10 @@ import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Avatar } from '@/components/common/Avatar';
+import { addDoc, collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
-import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { createOnlineRoom } from '@/services/multiplayer';
 import {
   acceptFriendRequest,
@@ -87,116 +88,93 @@ export default function FriendsPage() {
   const [mmStatusText, setMmStatusText] = useState('');
 
   const loadSocialLists = useCallback(async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !profile || profile.isGuest) return;
+    const services = getFirebaseServices();
+    if (!services || !profile || profile.isGuest) return;
 
-    const [{ data: friendRows }, { data: reqRows }, { data: blockRows }, { data: recentRows }] =
-      await Promise.all([
-        supabase
-          .from('friendships')
-          .select(
-            'friend:profiles!friendships_friend_id_fkey(id, username, display_name, avatar_preset, avatar_url, level)'
-          )
-          .eq('user_id', profile.id),
-        supabase
-          .from('friend_requests')
-          .select(
-            'id, sender_id, receiver_id, status, sender:profiles!friend_requests_sender_id_fkey(username, display_name, avatar_preset)'
-          )
-          .eq('receiver_id', profile.id)
-          .eq('status', 'pending'),
-        supabase
-          .from('blocked_users')
-          .select(
-            'blocked:profiles!blocked_users_blocked_id_fkey(id, username, display_name, avatar_preset, avatar_url, level)'
-          )
-          .eq('blocker_id', profile.id),
-        supabase
-          .from('match_players')
-          .select('user_id, display_name')
-          .neq('user_id', profile.id)
-          .not('user_id', 'is', null)
-          .order('created_at', { ascending: false })
-          .limit(8),
-      ]);
+    const [friendSnap, reqSnap, blockSnap, recentSnap] = await Promise.all([
+      getDocs(query(collection(services.db, 'friendships'), where('userId', '==', profile.id))),
+      getDocs(
+        query(
+          collection(services.db, 'friendRequests'),
+          where('receiverId', '==', profile.id),
+          where('status', '==', 'pending'),
+          orderBy('createdAt', 'desc')
+        )
+      ),
+      getDocs(query(collection(services.db, 'blockedUsers'), where('blockerId', '==', profile.id))),
+      getDocs(
+        query(
+          collection(services.db, 'matchPlayers'),
+          where('isBot', '==', false),
+          limit(12)
+        )
+      ),
+    ]);
 
-    if (Array.isArray(friendRows)) {
-      setFriends(
-        friendRows
-          .map((r) => {
-            const f = (r as Record<string, unknown>).friend as Record<string, unknown> | null;
-            if (!f) return null;
-            return {
-              id: String(f.id),
-              username: String(f.username),
-              displayName: String(f.display_name),
-              avatarPreset: String(f.avatar_preset ?? 'crown'),
-              avatarUrl: f.avatar_url ? String(f.avatar_url) : null,
-              level: Number(f.level ?? 1),
-            };
-          })
-          .filter((x): x is FriendItem => x !== null)
-      );
+    setFriends(
+      friendSnap.docs.map((d) => {
+        const f = d.data();
+        return {
+          id: String(f.friendId),
+          username: String(f.friendUsername ?? 'player'),
+          displayName: String(f.friendDisplayName ?? 'Arena Friend'),
+          avatarPreset: String(f.friendAvatarPreset ?? 'crown'),
+          avatarUrl: f.friendAvatarUrl ? String(f.friendAvatarUrl) : null,
+          level: Number(f.friendLevel ?? 1),
+        };
+      })
+    );
+
+    setIncomingRequests(
+      reqSnap.docs.map((d) => {
+        const r = d.data();
+        return {
+          id: d.id,
+          senderId: String(r.senderId),
+          receiverId: String(r.receiverId),
+          status: String(r.status),
+          peerName: String(r.senderName ?? 'Challenger'),
+          peerUsername: String(r.senderUsername ?? 'player'),
+          peerAvatar: String(r.senderAvatarPreset ?? 'crown'),
+        };
+      })
+    );
+
+    setBlockedUsers(
+      blockSnap.docs.map((d) => {
+        const b = d.data();
+        return {
+          id: String(b.blockedId),
+          username: String(b.blockedUsername ?? 'player'),
+          displayName: String(b.blockedDisplayName ?? 'Blocked User'),
+          avatarPreset: String(b.blockedAvatarPreset ?? 'crown'),
+          avatarUrl: b.blockedAvatarUrl ? String(b.blockedAvatarUrl) : null,
+          level: Number(b.blockedLevel ?? 1),
+        };
+      })
+    );
+
+    const seen = new Set<string>();
+    const recentList: FriendItem[] = [];
+    for (const d of recentSnap.docs) {
+      const r = d.data();
+      const uid = r.userId ? String(r.userId) : '';
+      if (!uid || uid === profile.id || seen.has(uid)) continue;
+      seen.add(uid);
+      recentList.push({
+        id: uid,
+        username: 'recent_player',
+        displayName: String(r.displayName ?? 'Arena Player'),
+        avatarPreset: String(r.avatarPreset ?? 'shield'),
+        avatarUrl: null,
+        level: 1,
+      });
     }
-
-    if (Array.isArray(reqRows)) {
-      setIncomingRequests(
-        reqRows.map((r) => {
-          const s = (r as Record<string, unknown>).sender as Record<string, unknown> | null;
-          return {
-            id: String(r.id),
-            senderId: String(r.sender_id),
-            receiverId: String(r.receiver_id),
-            status: String(r.status),
-            peerName: String(s?.display_name ?? 'Challenger'),
-            peerUsername: String(s?.username ?? 'player'),
-            peerAvatar: String(s?.avatar_preset ?? 'crown'),
-          };
-        })
-      );
-    }
-
-    if (Array.isArray(blockRows)) {
-      setBlockedUsers(
-        blockRows
-          .map((r) => {
-            const b = (r as Record<string, unknown>).blocked as Record<string, unknown> | null;
-            if (!b) return null;
-            return {
-              id: String(b.id),
-              username: String(b.username),
-              displayName: String(b.display_name),
-              avatarPreset: String(b.avatar_preset ?? 'crown'),
-              avatarUrl: b.avatar_url ? String(b.avatar_url) : null,
-              level: Number(b.level ?? 1),
-            };
-          })
-          .filter((x): x is FriendItem => x !== null)
-      );
-    }
-
-    if (Array.isArray(recentRows)) {
-      const seen = new Set<string>();
-      const list: FriendItem[] = [];
-      for (const r of recentRows) {
-        const uid = r.user_id ? String(r.user_id) : '';
-        if (!uid || seen.has(uid)) continue;
-        seen.add(uid);
-        list.push({
-          id: uid,
-          username: 'recent_player',
-          displayName: String(r.display_name ?? 'Arena Player'),
-          avatarPreset: 'shield',
-          avatarUrl: null,
-          level: 1,
-        });
-      }
-      setRecentPlayers(list);
-    }
+    setRecentPlayers(recentList);
   }, [profile]);
 
   useEffect(() => {
-    if (!profile || profile.isGuest || !isSupabaseConfigured) return;
+    if (!profile || profile.isGuest || !isFirebaseConfigured) return;
     void Promise.resolve().then(() => loadSocialLists());
     return subscribeGlobalPresence(profile.id, (ids) => setOnlineIds(ids));
   }, [profile, loadSocialLists]);
@@ -206,10 +184,10 @@ export default function FriendsPage() {
     const interval = window.setInterval(async () => {
       try {
         const res = await pollMatchmakingQueue();
-        if (res.ticket?.status === 'matched' && res.ticket.game_rooms?.match_id) {
+        if (res.ticket?.status === 'matched' && res.ticket.gameRooms?.matchId) {
           setMmSearching(false);
           pushToast({ title: 'Match found! Entering arena...', variant: 'success' });
-          navigate(`/play/${res.ticket.game_rooms.match_id}`);
+          navigate(`/play/${res.ticket.gameRooms.matchId}`);
         } else if (res.ticket?.status === 'expired') {
           setMmSearching(false);
           setMmStatusText('Matchmaking request expired. Try again.');
@@ -234,8 +212,8 @@ export default function FriendsPage() {
   };
 
   const handleInviteFriend = async (friend: FriendItem) => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !profile || profile.isGuest) return;
+    const services = getFirebaseServices();
+    if (!services || !profile || profile.isGuest) return;
     try {
       const room = await createOnlineRoom({
         mode: 'play_with_friends',
@@ -243,19 +221,24 @@ export default function FriendsPage() {
         rulePreset: 'classic',
         visibility: 'friends',
       });
-      await supabase.from('notifications').insert({
-        user_id: friend.id,
+      const nowIso = new Date().toISOString();
+      await addDoc(collection(services.db, 'notifications'), {
+        userId: friend.id,
         title: 'Private Ludo Room Invite',
-        body: `${profile.displayName} invited you to Room ${room.room_code}!`,
+        body: `${profile.displayName} invited you to Room ${room.roomCode}!`,
         kind: 'room_invite',
-        action_url: `/room/${room.room_code}`,
+        actionUrl: `/room/${room.roomCode}`,
+        metadata: {},
+        isRead: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
       });
       pushToast({
         title: `Invited ${friend.displayName}`,
-        description: `Room ${room.room_code} created.`,
+        description: `Room ${room.roomCode} created.`,
         variant: 'success',
       });
-      navigate(`/room/${room.room_code}`);
+      navigate(`/room/${room.roomCode}`);
     } catch (err) {
       pushToast({
         title: 'Invite failed',
@@ -266,7 +249,7 @@ export default function FriendsPage() {
   };
 
   const handleStartMatchmaking = async () => {
-    if (!profile || profile.isGuest || !isSupabaseConfigured) {
+    if (!profile || profile.isGuest || !isFirebaseConfigured) {
       pushToast({
         title: 'Sign in required for Online Matchmaking',
         description: 'Guest accounts can play Computer Mode and Pass & Play locally.',
@@ -308,7 +291,7 @@ export default function FriendsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Badge tone="indigo">Social &amp; Matchmaking</Badge>
@@ -320,7 +303,7 @@ export default function FriendsPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {[
             { id: 'friends', label: `Friends (${friends.length})`, Icon: Users },
             { id: 'requests', label: `Requests (${incomingRequests.length})`, Icon: UserCheck },
@@ -331,6 +314,7 @@ export default function FriendsPage() {
             <Button
               key={id}
               size="sm"
+              className="justify-center sm:justify-start whitespace-nowrap"
               variant={tab === id ? 'primary' : 'secondary'}
               onClick={() => setTab(id as SocialTab)}
               leftIcon={<Icon className="h-4 w-4" aria-hidden="true" />}
@@ -411,13 +395,13 @@ export default function FriendsPage() {
                 {incomingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3.5 shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3.5 shadow-sm"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <Avatar name={req.peerName} preset={req.peerAvatar} size="md" />
-                      <div>
-                        <p className="text-sm font-bold text-white">{req.peerName}</p>
-                        <p className="text-xs text-violet-300 font-medium">@{req.peerUsername}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white truncate">{req.peerName}</p>
+                        <p className="text-xs text-violet-300 font-medium truncate">@{req.peerUsername}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">

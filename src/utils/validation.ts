@@ -9,7 +9,7 @@ export const usernameSchema = z
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string().min(6, 'Password must be at least 6 characters.'),
 });
 
 export const registerSchema = z.object({
@@ -67,7 +67,7 @@ export const chatMessageSchema = z.object({
 });
 
 export const reportUserSchema = z.object({
-  reportedUserId: z.string().uuid(),
+  reportedUserId: z.string().trim().min(6, 'Invalid player identifier.').max(128),
   reason: z.enum(['harassment', 'cheating', 'spam', 'inappropriate_name', 'other']),
   details: z.string().trim().min(10, 'Please describe the issue (min 10 characters).').max(500),
 });

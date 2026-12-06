@@ -56,16 +56,25 @@ export async function initializeNativeBridge(onDeepLinkPath: (path: string) => v
     try {
       const parsed = new URL(url);
       if (parsed.protocol === 'ludoarena:') {
-        const roomCode = parsed.pathname.replace(/^\/+/, '') || parsed.host;
-        if (parsed.host === 'room' && roomCode) {
-          onDeepLinkPath(`/room/${roomCode.replace(/^room\//, '').toUpperCase()}`);
+        const cleanPath = parsed.pathname.replace(/^\/+/, '');
+        if (parsed.host === 'room') {
+          const code = cleanPath.replace(/^room\//, '').toUpperCase();
+          if (code) {
+            onDeepLinkPath(`/room/${code}`);
+            return;
+          }
+        }
+        if (parsed.host === 'auth') {
+          const authSubPath = cleanPath || 'callback';
+          onDeepLinkPath(`/auth/${authSubPath}${parsed.search}${parsed.hash}`);
           return;
         }
-        onDeepLinkPath(`/${roomCode}`);
+        const fallback = cleanPath || parsed.host || 'dashboard';
+        onDeepLinkPath(`/${fallback}${parsed.search}${parsed.hash}`);
         return;
       }
       if (parsed.pathname) {
-        onDeepLinkPath(`${parsed.pathname}${parsed.search}`);
+        onDeepLinkPath(`${parsed.pathname}${parsed.search}${parsed.hash}`);
       }
     } catch {
       // Ignore malformed deep link URLs

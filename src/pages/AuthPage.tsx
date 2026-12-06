@@ -1,6 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Bot, KeyRound, Mail, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Bot,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -26,12 +36,16 @@ export default function AuthPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [avatarPreset, setAvatarPreset] = useState('crown');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const {
     profile,
@@ -40,9 +54,11 @@ export default function AuthPage() {
     pendingVerificationEmail,
     signInWithEmail,
     signUpWithEmail,
+    reloadVerificationStatus,
     signInWithGoogle,
     sendPasswordReset,
     resendVerificationEmail,
+    clearPendingVerification,
     enterGuestMode,
     updateProfile,
   } = useAuthStore();
@@ -50,9 +66,23 @@ export default function AuthPage() {
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (profile && !profile.isGuest && !needsProfileSetup && !pendingVerificationEmail) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [profile, needsProfileSetup, pendingVerificationEmail, navigate]);
+
+  const switchTab = (next: AuthTab) => {
+    setTab(next);
+    setFieldErrors({});
+    setFormError(null);
+    setResetSent(false);
+  };
+
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setFormError(null);
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const nextErrors: Record<string, string> = {};
@@ -66,6 +96,7 @@ export default function AuthPage() {
 
     const res = await signInWithEmail(parsed.data.email, parsed.data.password);
     if (!res.ok) {
+      setFormError(res.error ?? 'Sign in failed. Please check your credentials.');
       pushToast({ title: 'Sign in failed', description: res.error, variant: 'error' });
       return;
     }
@@ -76,6 +107,7 @@ export default function AuthPage() {
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setFormError(null);
     const parsed = registerSchema.safeParse({ email, password, username, displayName });
     if (!parsed.success) {
       const nextErrors: Record<string, string> = {};
@@ -89,13 +121,14 @@ export default function AuthPage() {
 
     const res = await signUpWithEmail(parsed.data);
     if (!res.ok) {
+      setFormError(res.error ?? 'Registration failed.');
       pushToast({ title: 'Registration failed', description: res.error, variant: 'error' });
       return;
     }
     if (res.needsVerification) {
       pushToast({
         title: 'Verification email sent',
-        description: 'Check your inbox to confirm your email before signing in.',
+        description: 'Open the Firebase confirmation link in your inbox, then tap Check Verification.',
         variant: 'info',
       });
     } else {
@@ -104,9 +137,23 @@ export default function AuthPage() {
     }
   };
 
+  const handleCheckVerified = async () => {
+    setFormError(null);
+    setCheckingVerify(true);
+    const res = await reloadVerificationStatus();
+    setCheckingVerify(false);
+    if (!res.ok || !res.verified) {
+      setFormError(res.error ?? 'Email not verified yet.');
+      return;
+    }
+    pushToast({ title: 'Email verified! Welcome to LUDO ARENA', variant: 'success' });
+    navigate('/dashboard');
+  };
+
   const handleReset = async (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setFormError(null);
     const parsed = resetPasswordRequestSchema.safeParse({ email });
     if (!parsed.success) {
       setFieldErrors({ email: parsed.error.issues[0]?.message ?? 'Invalid email.' });
@@ -115,6 +162,7 @@ export default function AuthPage() {
 
     const res = await sendPasswordReset(parsed.data.email);
     if (!res.ok) {
+      setFormError(res.error ?? 'Reset failed.');
       pushToast({ title: 'Reset failed', description: res.error, variant: 'error' });
       return;
     }
@@ -129,6 +177,7 @@ export default function AuthPage() {
   const handleCompleteProfile = async (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setFormError(null);
     const parsed = profileUpdateSchema.safeParse({
       username: username || profile?.username || '',
       displayName: displayName || profile?.displayName || '',
@@ -147,6 +196,7 @@ export default function AuthPage() {
 
     const res = await updateProfile(parsed.data);
     if (!res.ok) {
+      setFormError(res.error ?? 'Profile update failed.');
       pushToast({ title: 'Profile update failed', description: res.error, variant: 'error' });
       return;
     }
@@ -155,8 +205,10 @@ export default function AuthPage() {
   };
 
   const handleGoogleLogin = async () => {
+    setFormError(null);
     const res = await signInWithGoogle();
     if (!res.ok) {
+      setFormError(res.error ?? 'Google sign-in is unavailable.');
       pushToast({ title: 'Google OAuth unavailable', description: res.error, variant: 'warning' });
     }
   };
@@ -174,8 +226,8 @@ export default function AuthPage() {
   if (profile && needsProfileSetup) {
     return (
       <AppShell hideMobileNav>
-        <div className="mx-auto max-w-lg px-4 py-12">
-          <Card variant="glass" padding="lg" className="space-y-6">
+        <div className="mx-auto max-w-lg px-4 py-6 sm:py-10">
+          <Card variant="glass" padding="lg" className="space-y-5">
             <div>
               <Badge tone="indigo">Step 2 of 2</Badge>
               <h1 className="mt-3 font-display text-2xl font-extrabold text-white">
@@ -185,6 +237,16 @@ export default function AuthPage() {
                 Choose your unique player handle and emblem before entering matches.
               </p>
             </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-400/45 bg-rose-500/15 p-3 text-xs text-rose-100"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-300 mt-0.5" aria-hidden="true" />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleCompleteProfile} className="space-y-4">
               <div>
@@ -225,7 +287,7 @@ export default function AuthPage() {
                 <span className="block text-xs font-bold text-violet-100 mb-2">
                   Select Emblem Avatar
                 </span>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {AVATAR_PRESETS.map(({ id, label, bg, Icon }) => (
                     <button
                       key={id}
@@ -272,26 +334,28 @@ export default function AuthPage() {
 
   return (
     <AppShell hideMobileNav>
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 grid gap-8 lg:grid-cols-12 items-start">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 grid gap-6 lg:grid-cols-12 items-start">
         {/* Left Auth Card */}
-        <Card variant="glass" padding="lg" className="lg:col-span-7 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="font-display text-2xl font-extrabold text-white">
-                {tab === 'login'
-                  ? 'Sign In to LUDO ARENA'
-                  : tab === 'register'
-                    ? 'Create Arena Account'
-                    : 'Reset Your Password'}
-              </h1>
-              <p className="mt-1 text-sm text-violet-200">
-                Sync progress, coins, ranks, and rooms across Web &amp; Android.
-              </p>
-            </div>
+        <Card variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-white">
+              {tab === 'login'
+                ? 'Sign In to LUDO ARENA'
+                : tab === 'register'
+                  ? 'Create Arena Account'
+                  : 'Reset Your Password'}
+            </h1>
+            <p className="mt-1 text-sm text-violet-200">
+              Sync progress, coins, ranks, and rooms across Web &amp; Android.
+            </p>
           </div>
 
           {/* Tabs */}
-          <div role="tablist" aria-label="Authentication modes" className="grid grid-cols-3 gap-1.5 rounded-full bg-[#17063A]/90 p-1.5 border border-violet-400/30">
+          <div
+            role="tablist"
+            aria-label="Authentication modes"
+            className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#17063A]/90 p-1.5 border border-violet-400/30"
+          >
             {[
               { id: 'login', label: 'Sign In' },
               { id: 'register', label: 'Register' },
@@ -302,11 +366,8 @@ export default function AuthPage() {
                 role="tab"
                 type="button"
                 aria-selected={tab === item.id}
-                onClick={() => {
-                  setTab(item.id as AuthTab);
-                  setFieldErrors({});
-                }}
-                className={`min-h-[42px] rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                onClick={() => switchTab(item.id as AuthTab)}
+                className={`min-h-[42px] rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   tab === item.id
                     ? 'gradient-arena-btn text-white shadow-md'
                     : 'text-violet-200 hover:text-white'
@@ -319,28 +380,63 @@ export default function AuthPage() {
 
           {/* Pending Email Verification Banner */}
           {pendingVerificationEmail && (
-            <div className="rounded-2xl border border-violet-400/45 bg-violet-500/20 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Mail className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                <span>Verify your email: {pendingVerificationEmail}</span>
+            <div className="rounded-xl border border-violet-400/45 bg-violet-500/20 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2 text-sm font-bold text-white min-w-0">
+                  <Mail className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="break-all">Verify email: {pendingVerificationEmail}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearPendingVerification}
+                  className="text-xs font-semibold text-violet-200 hover:text-white shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
               </div>
-              <p className="text-xs text-violet-200">
-                Click the confirmation link sent to your inbox, then sign in.
+              <p className="text-xs text-violet-200 leading-relaxed">
+                Click the verification link sent to your email inbox (check spam too), then tap I&apos;ve Verified.
               </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  const res = await resendVerificationEmail(pendingVerificationEmail);
-                  pushToast({
-                    title: res.ok ? 'Verification email resent' : 'Resend failed',
-                    description: res.error,
-                    variant: res.ok ? 'success' : 'error',
-                  });
-                }}
-              >
-                Resend Verification Email
-              </Button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  isLoading={checkingVerify}
+                  onClick={() => void handleCheckVerified()}
+                >
+                  I&apos;ve Verified — Continue
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={resending}
+                  onClick={async () => {
+                    setResending(true);
+                    const res = await resendVerificationEmail(pendingVerificationEmail);
+                    setResending(false);
+                    if (!res.ok) setFormError(res.error ?? 'Could not resend email.');
+                    pushToast({
+                      title: res.ok ? 'Verification email resent' : 'Resend failed',
+                      description: res.error,
+                      variant: res.ok ? 'success' : 'error',
+                    });
+                  }}
+                >
+                  Resend Email
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Inline Error Alert Banner */}
+          {formError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-400/45 bg-rose-500/15 p-3.5 text-xs text-rose-100 leading-relaxed"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-300 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
             </div>
           )}
 
@@ -353,9 +449,13 @@ export default function AuthPage() {
                 <input
                   id="login-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   placeholder="player@ludoarena.app"
                   className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3.5 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
                 />
@@ -363,18 +463,40 @@ export default function AuthPage() {
               </div>
 
               <div>
-                <label htmlFor="login-password" className="block text-xs font-bold text-violet-100 mb-1.5">
-                  Password
-                </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3.5 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="login-password" className="block text-xs font-bold text-violet-100">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('reset')}
+                    className="text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="••••••••"
+                    className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 pl-3.5 pr-11 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-violet-300 hover:text-white cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {fieldErrors.password && (
                   <p className="mt-1 text-xs font-medium text-rose-300">{fieldErrors.password}</p>
                 )}
@@ -439,6 +561,7 @@ export default function AuthPage() {
                 <input
                   id="reg-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -452,15 +575,25 @@ export default function AuthPage() {
                 <label htmlFor="reg-password" className="block text-xs font-bold text-violet-100 mb-1.5">
                   Password (8+ chars, uppercase &amp; number)
                 </label>
-                <input
-                  id="reg-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="StrongPass123"
-                  className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3.5 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                />
+                <div className="relative">
+                  <input
+                    id="reg-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="StrongPass123"
+                    className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 pl-3.5 pr-11 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-violet-300 hover:text-white cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {fieldErrors.password && (
                   <p className="mt-1 text-xs font-medium text-rose-300">{fieldErrors.password}</p>
                 )}
@@ -488,6 +621,7 @@ export default function AuthPage() {
                 <input
                   id="reset-email"
                   type="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="player@ludoarena.app"
@@ -548,7 +682,7 @@ export default function AuthPage() {
               </svg>
             }
           >
-            Continue with Google OAuth
+            Continue with Google
           </Button>
         </Card>
 
@@ -564,11 +698,11 @@ export default function AuthPage() {
             </p>
             <ul className="space-y-2 text-xs text-violet-200">
               <li className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
                 <span>Included: Local Pass &amp; Play + Computer Bots</span>
               </li>
               <li className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-amber-400" />
+                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
                 <span>Restricted: Online Multiplayer, Coins, Friends &amp; Tournaments</span>
               </li>
             </ul>
@@ -585,11 +719,11 @@ export default function AuthPage() {
 
           <Card variant="elevated" padding="md" className="space-y-2">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <ShieldCheck className="h-4 w-4 text-violet-300" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-violet-300 shrink-0" aria-hidden="true" />
               <span>Security &amp; Session Integrity</span>
             </div>
             <p className="text-xs text-violet-200 leading-relaxed">
-              All authenticated sessions persist securely across Web, PWA, and Android. Coin balances, match outcomes, and XP are written exclusively by server-side database transactions.
+              All authenticated sessions persist securely across Web, PWA, and Android via Firebase Auth. Coin balances, match outcomes, and XP are written exclusively by authoritative server Cloud Functions inside Firestore transactions.
             </p>
           </Card>
         </div>

@@ -65,9 +65,9 @@ export function DiceRoller({
   const pips = PIP_LAYOUTS[shownFace] ?? PIP_LAYOUTS[5]!;
 
   return (
-    <div className="flex flex-col items-center gap-3 w-full">
+    <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3.5 w-full">
       <div
-        className={`relative flex items-center justify-center rounded-full p-5 bg-gradient-to-br border-2 transition-all ${COLOR_AURA[activeColor]} ${
+        className={`relative flex items-center justify-center rounded-full p-2.5 sm:p-3.5 lg:p-5 bg-gradient-to-br border-2 transition-all shrink-0 ${COLOR_AURA[activeColor]} ${
           canRoll ? 'ring-4 ring-violet-400/35' : 'opacity-85'
         }`}
       >
@@ -86,7 +86,7 @@ export function DiceRoller({
           }
           transition={{ duration: 0.42 }}
           aria-label={canRoll ? 'Roll dice' : label}
-          className={`relative h-20 w-20 rounded-2xl p-1.5 shadow-[0_14px_30px_rgba(10,2,32,0.65)] transition-transform cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+          className={`relative h-14 w-14 sm:h-16 sm:w-16 lg:h-20 lg:w-20 rounded-xl lg:rounded-2xl p-1 lg:p-1.5 shadow-[0_14px_30px_rgba(10,2,32,0.65)] transition-transform cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
             canRoll ? 'hover:scale-105 active:scale-95' : ''
           }`}
         >
@@ -130,12 +130,12 @@ export function DiceRoller({
         </motion.button>
       </div>
 
-      <div className="text-center space-y-0.5">
-        <p className="font-display text-sm font-black tracking-wider text-white uppercase">
+      <div className="text-left lg:text-center space-y-0.5 flex-1 lg:flex-none min-w-0">
+        <p className="font-display text-sm font-black tracking-wider text-white uppercase truncate">
           {canRoll ? 'ROLL DICE' : label}
         </p>
-        <p className="text-[11px] font-medium text-violet-200">
-          {canRoll ? 'Click dice or press [Space]' : label}
+        <p className="text-[11px] font-medium text-violet-200 leading-snug">
+          {canRoll ? 'Tap die or press [Space] to roll' : label}
         </p>
       </div>
     </div>

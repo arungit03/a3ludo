@@ -83,7 +83,7 @@ export function Modal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[50] flex items-center justify-center p-4 bg-[#090513]/82 backdrop-blur-sm"
+      className="fixed inset-0 z-[50] flex items-center justify-center p-3 sm:p-4 bg-[#090513]/82 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? 'modal-title' : description ? 'modal-description' : undefined}
@@ -100,7 +100,7 @@ export function Modal({
         transition={{ type: 'spring', stiffness: 400, damping: 28 }}
         ref={panelRef}
         tabIndex={-1}
-        className={`w-full ${maxWidthClass} glass-card rounded-2xl p-5 sm:p-6 text-white shadow-xl border border-white/10 outline-none max-h-[90dvh] overflow-y-auto`}
+        className={`w-full ${maxWidthClass} glass-card rounded-2xl p-4 sm:p-6 text-white shadow-xl border border-white/10 outline-none max-h-[calc(100dvh_-_1.5rem)] overflow-y-auto`}
       >
         {title || description ? (
           <div className="flex items-start justify-between gap-4 mb-6">

@@ -42,7 +42,7 @@ const legalContent: Record<
     sections: [
       {
         heading: '1. Account Data',
-        body: 'Authentication credentials are managed exclusively by Supabase Auth. Profile usernames, avatars, friend relationships, and match histories are stored in PostgreSQL protected by Row Level Security.',
+        body: 'Authentication credentials are managed exclusively by Firebase Authentication. Profile usernames, avatars, friend relationships, and match histories are stored in Cloud Firestore protected by Firebase Security Rules.',
       },
       {
         heading: '2. Chat & Moderation',
@@ -56,11 +56,11 @@ const legalContent: Record<
     sections: [
       {
         heading: '1. Authoritative Dice Generation',
-        body: 'In every online match, dice rolls are generated inside server-side Supabase Edge Functions using cryptographic randomness (crypto.getRandomValues) and recorded with sequential action IDs and version numbers.',
+        body: 'In every online match, dice rolls are generated inside server-side Firebase Cloud Functions using Node cryptographic randomness (crypto.randomInt) and recorded with sequential action IDs and version numbers.',
       },
       {
         heading: '2. Deterministic Rules',
-        body: 'Every legal move, safe square check, capture, triple-six forfeit, and win detection runs deterministically on the server before Realtime state updates broadcast to connected clients.',
+        body: 'Every legal move, safe square check, capture, triple-six forfeit, and win detection runs deterministically inside Cloud Firestore transactions before live listeners broadcast updates to connected clients.',
       },
     ],
   },

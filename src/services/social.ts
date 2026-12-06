@@ -1,4 +1,19 @@
-import { getSupabaseClient } from '@/services/supabase';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { onDisconnect, onValue, ref as rtdbRef, set as rtdbSet } from 'firebase/database';
+import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
+import { callBackendFunction, getFirebaseServices } from '@/services/firebase';
 import type { PlayerCount, RulePreset } from '@/types/domain';
 
 export interface PublicProfileCard {
@@ -38,119 +53,123 @@ export interface LeaderboardEntryRow {
   coinsWon: number;
 }
 
-export async function invokeSocialEdge<T>(fnName: string, body: Record<string, unknown>): Promise<T> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase is not configured.');
-  const { data, error } = await supabase.functions.invoke<T & { error?: string }>(fnName, { body });
-  if (error) throw new Error(error.message);
-  if (data && typeof data === 'object' && 'error' in data && data.error) {
-    throw new Error(String(data.error));
-  }
-  return data as T;
+export async function invokeSocialFunction<T>(fnName: string, body: Record<string, unknown>): Promise<T> {
+  return callBackendFunction<Record<string, unknown>, T>(fnName, body);
 }
 
 export async function joinMatchmakingQueue(
   playerCount: PlayerCount,
   rulePreset: Exclude<RulePreset, 'custom'>
 ) {
-  return invokeSocialEdge<{
+  return invokeSocialFunction<{
     status: 'searching' | 'matched';
     queuedCount?: number;
     needed?: number;
     roomCode?: string;
     matchId?: string;
-  }>('matchmaking', { action: 'join', playerCount, rulePreset });
+  }>('matchmakingAction', { action: 'join', playerCount, rulePreset });
 }
 
 export async function pollMatchmakingQueue() {
-  return invokeSocialEdge<{
+  return invokeSocialFunction<{
     ticket: {
       status: 'searching' | 'matched' | 'cancelled' | 'expired';
-      matched_room_id: string | null;
-      game_rooms?: { id: string; room_code: string; match_id: string | null } | null;
+      matchedRoomId: string | null;
+      gameRooms?: { id: string; roomCode: string; matchId: string | null } | null;
     } | null;
-  }>('matchmaking', { action: 'poll' });
+  }>('matchmakingAction', { action: 'poll' });
 }
 
 export async function cancelMatchmakingQueue() {
-  return invokeSocialEdge<{ status: string }>('matchmaking', { action: 'cancel' });
+  return invokeSocialFunction<{ status: string }>('matchmakingAction', { action: 'cancel' });
 }
 
-export async function searchPlayersByHandle(query: string): Promise<PublicProfileCard[]> {
-  const supabase = getSupabaseClient();
-  if (!supabase || !query.trim()) return [];
-  const safe = query.trim().replace(/[%_]/g, '');
-  const { data } = await supabase
-    .from('profiles')
-    .select('id, player_code, username, display_name, avatar_url, avatar_preset, bio, level, xp, skill_rating, created_at')
-    .or(`username.ilike.%${safe}%,display_name.ilike.%${safe}%,player_code.ilike.%${safe}%`)
-    .eq('is_banned', false)
-    .limit(15);
+export async function searchPlayersByHandle(queryText: string): Promise<PublicProfileCard[]> {
+  const services = getFirebaseServices();
+  const clean = queryText.trim().toLowerCase();
+  if (!services || !clean) return [];
 
-  return (data ?? []).map((row) => ({
-    id: String(row.id),
-    playerCode: String(row.player_code),
-    username: String(row.username),
-    displayName: String(row.display_name),
-    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    avatarPreset: String(row.avatar_preset ?? 'crown'),
-    bio: String(row.bio ?? ''),
-    level: Number(row.level ?? 1),
-    xp: Number(row.xp ?? 0),
-    skillRating: Number(row.skill_rating ?? 1000),
-    createdAt: String(row.created_at),
-  }));
+  const snap = await getDocs(
+    query(collection(services.db, 'profiles'), where('isBanned', '==', false), limit(60))
+  );
+
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }) as Record<string, unknown>)
+    .filter((row) => {
+      const u = String(row.username ?? '').toLowerCase();
+      const dn = String(row.displayName ?? '').toLowerCase();
+      const code = String(row.playerCode ?? '').toLowerCase();
+      return u.includes(clean) || dn.includes(clean) || code.includes(clean);
+    })
+    .slice(0, 15)
+    .map((row) => ({
+      id: String(row.id),
+      playerCode: String(row.playerCode ?? ''),
+      username: String(row.username ?? 'player'),
+      displayName: String(row.displayName ?? 'Arena Player'),
+      avatarUrl: row.avatarUrl ? String(row.avatarUrl) : null,
+      avatarPreset: String(row.avatarPreset ?? 'crown'),
+      bio: String(row.bio ?? ''),
+      level: Number(row.level ?? 1),
+      xp: Number(row.xp ?? 0),
+      skillRating: Number(row.skillRating ?? 1000),
+      createdAt: String(row.createdAt ?? ''),
+    }));
 }
 
-export async function sendFriendRequest(senderId: string, receiverId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
-  const { error } = await supabase.from('friend_requests').insert({
-    sender_id: senderId,
-    receiver_id: receiverId,
+export async function sendFriendRequest(
+  senderId: string,
+  receiverId: string,
+  senderMeta?: { displayName: string; username: string; avatarPreset: string }
+): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase unavailable.');
+  if (senderId === receiverId) throw new Error('Cannot send a friend request to yourself.');
+
+  const nowIso = new Date().toISOString();
+  await addDoc(collection(services.db, 'friendRequests'), {
+    senderId,
+    receiverId,
+    senderName: senderMeta?.displayName ?? 'Arena Challenger',
+    senderUsername: senderMeta?.username ?? 'player',
+    senderAvatarPreset: senderMeta?.avatarPreset ?? 'crown',
     status: 'pending',
+    createdAt: nowIso,
+    updatedAt: nowIso,
   });
-  if (error) throw new Error(error.message);
 }
 
 export async function acceptFriendRequest(requestId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
-  const { error } = await supabase.rpc('accept_friend_request_atomic', {
-    p_request_id: requestId,
-  });
-  if (error) throw new Error(error.message);
+  await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'accept' });
 }
 
 export async function rejectFriendRequest(requestId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
-  const { error } = await supabase
-    .from('friend_requests')
-    .update({ status: 'rejected' })
-    .eq('id', requestId);
-  if (error) throw new Error(error.message);
+  await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'reject' });
 }
 
-export async function blockPlayer(blockerId: string, blockedId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
-  const { error } = await supabase.from('blocked_users').upsert({
-    blocker_id: blockerId,
-    blocked_id: blockedId,
+export async function blockPlayer(
+  blockerId: string,
+  blockedId: string,
+  peerMeta?: { username: string; displayName: string; avatarPreset: string; avatarUrl: string | null; level: number }
+): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase unavailable.');
+  await setDoc(doc(services.db, 'blockedUsers', `${blockerId}_${blockedId}`), {
+    blockerId,
+    blockedId,
+    blockedUsername: peerMeta?.username ?? 'player',
+    blockedDisplayName: peerMeta?.displayName ?? 'Blocked Player',
+    blockedAvatarPreset: peerMeta?.avatarPreset ?? 'crown',
+    blockedAvatarUrl: peerMeta?.avatarUrl ?? null,
+    blockedLevel: peerMeta?.level ?? 1,
+    createdAt: new Date().toISOString(),
   });
-  if (error) throw new Error(error.message);
 }
 
 export async function unblockPlayer(blockerId: string, blockedId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
-  const { error } = await supabase
-    .from('blocked_users')
-    .delete()
-    .eq('blocker_id', blockerId)
-    .eq('blocked_id', blockedId);
-  if (error) throw new Error(error.message);
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase unavailable.');
+  await deleteDoc(doc(services.db, 'blockedUsers', `${blockerId}_${blockedId}`));
 }
 
 export async function submitUserReport(params: {
@@ -159,31 +178,23 @@ export async function submitUserReport(params: {
   details: string;
   matchId?: string;
 }) {
-  return invokeSocialEdge('submit-report', params);
+  return invokeSocialFunction('submitReport', params);
 }
 
 export async function uploadProfileAvatar(userId: string, file: File): Promise<string> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase unavailable.');
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase unavailable.');
   if (file.size > 2 * 1024 * 1024) {
     throw new Error('Avatar image must be 2MB or smaller.');
   }
   const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
-  const filePath = `${userId}/avatar_${Date.now()}.${ext}`;
-  const { error: uploadErr } = await supabase.storage
-    .from('avatars')
-    .upload(filePath, file, { upsert: true });
-  if (uploadErr) throw new Error(uploadErr.message);
-
-  const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
-  const publicUrl = urlData.publicUrl;
-
-  const { error: updateErr } = await supabase
-    .from('profiles')
-    .update({ avatar_url: publicUrl })
-    .eq('id', userId);
-  if (updateErr) throw new Error(updateErr.message);
-
+  const fileRef = storageRef(services.storage, `avatars/${userId}/avatar_${Date.now()}.${ext}`);
+  await uploadBytes(fileRef, file, { contentType: file.type || 'image/png' });
+  const publicUrl = await getDownloadURL(fileRef);
+  await updateDoc(doc(services.db, 'profiles', userId), {
+    avatarUrl: publicUrl,
+    updatedAt: new Date().toISOString(),
+  });
   return publicUrl;
 }
 
@@ -194,91 +205,88 @@ export async function fetchPaginatedLeaderboard(params: {
   pageSize: number;
   userId?: string;
 }): Promise<{ entries: LeaderboardEntryRow[]; totalCount: number }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return { entries: [], totalCount: 0 };
+  const services = getFirebaseServices();
+  if (!services) return { entries: [], totalCount: 0 };
 
-  const from = (params.page - 1) * params.pageSize;
-  const to = from + params.pageSize - 1;
+  const sortField = params.sortBy === 'win_rate' ? 'winRate' : params.sortBy;
+  const periodFilter = params.period === 'friends' ? 'global' : params.period;
 
+  let friendIds: Set<string> | null = null;
   if (params.period === 'friends' && params.userId) {
-    const { data: friends } = await supabase
-      .from('friendships')
-      .select('friend_id')
-      .eq('user_id', params.userId);
-    const ids = [params.userId, ...(friends ?? []).map((f) => String(f.friend_id))];
-
-    const { data, count } = await supabase
-      .from('leaderboard_entries')
-      .select(
-        'user_id, wins, matches_played, win_rate, xp, coins_won, profiles!inner(username, display_name, avatar_preset, avatar_url, level)',
-        { count: 'exact' }
-      )
-      .eq('period', 'global')
-      .in('user_id', ids)
-      .order(params.sortBy, { ascending: false })
-      .range(from, to);
-
-    return {
-      entries: mapLeaderboardRows(data ?? []),
-      totalCount: count ?? 0,
-    };
+    const fSnap = await getDocs(
+      query(collection(services.db, 'friendships'), where('userId', '==', params.userId))
+    );
+    friendIds = new Set([params.userId, ...fSnap.docs.map((d) => String(d.data().friendId))]);
   }
 
-  const periodFilter = params.period === 'friends' ? 'global' : params.period;
-  const { data, count } = await supabase
-    .from('leaderboard_entries')
-    .select(
-      'user_id, wins, matches_played, win_rate, xp, coins_won, profiles!inner(username, display_name, avatar_preset, avatar_url, level)',
-      { count: 'exact' }
+  const snap = await getDocs(
+    query(
+      collection(services.db, 'leaderboardEntries'),
+      where('period', '==', periodFilter),
+      orderBy(sortField, 'desc'),
+      limit(100)
     )
-    .eq('period', periodFilter)
-    .order(params.sortBy, { ascending: false })
-    .range(from, to);
+  );
 
-  return {
-    entries: mapLeaderboardRows(data ?? []),
-    totalCount: count ?? 0,
-  };
-}
-
-function mapLeaderboardRows(rows: Array<Record<string, unknown>>): LeaderboardEntryRow[] {
-  return rows.map((row) => {
-    const p = row.profiles as Record<string, unknown>;
-    return {
-      userId: String(row.user_id),
-      username: String(p?.username ?? 'player'),
-      displayName: String(p?.display_name ?? 'Arena Player'),
-      avatarPreset: String(p?.avatar_preset ?? 'crown'),
-      avatarUrl: p?.avatar_url ? String(p.avatar_url) : null,
-      level: Number(p?.level ?? 1),
+  const all = snap.docs
+    .map((d) => d.data() as Record<string, unknown>)
+    .filter((row) => !friendIds || friendIds.has(String(row.userId)))
+    .map((row) => ({
+      userId: String(row.userId),
+      username: String(row.username ?? 'player'),
+      displayName: String(row.displayName ?? 'Arena Player'),
+      avatarPreset: String(row.avatarPreset ?? 'crown'),
+      avatarUrl: row.avatarUrl ? String(row.avatarUrl) : null,
+      level: Number(row.level ?? 1),
       wins: Number(row.wins ?? 0),
-      matchesPlayed: Number(row.matches_played ?? 0),
-      winRate: Number(row.win_rate ?? 0),
+      matchesPlayed: Number(row.matchesPlayed ?? 0),
+      winRate: Number(row.winRate ?? 0),
       xp: Number(row.xp ?? 0),
-      coinsWon: Number(row.coins_won ?? 0),
-    };
-  });
+      coinsWon: Number(row.coinsWon ?? 0),
+    }));
+
+  const from = (params.page - 1) * params.pageSize;
+  return {
+    entries: all.slice(from, from + params.pageSize),
+    totalCount: all.length,
+  };
 }
 
 export function subscribeGlobalPresence(
   userId: string,
   onOnlineIdsChange: (onlineIds: string[]) => void
 ): () => void {
-  const supabase = getSupabaseClient();
-  if (!supabase) return () => {};
+  const services = getFirebaseServices();
+  if (!services?.rtdb) {
+    onOnlineIdsChange([]);
+    return () => {};
+  }
 
-  const channel = supabase
-    .channel('presence:arena', { config: { presence: { key: userId } } })
-    .on('presence', { event: 'sync' }, () => {
-      onOnlineIdsChange(Object.keys(channel.presenceState()));
-    })
-    .subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await channel.track({ user_id: userId, online_at: new Date().toISOString() });
-      }
-    });
+  const rtdb = services.rtdb;
+  const myPresenceRef = rtdbRef(rtdb, `presence/${userId}`);
+  const connectedRef = rtdbRef(rtdb, '.info/connected');
+  const allPresenceRef = rtdbRef(rtdb, 'presence');
+
+  const unsubConnected = onValue(connectedRef, (snap) => {
+    if (snap.val() === true) {
+      void onDisconnect(myPresenceRef)
+        .set({ online: false, lastSeen: Date.now() })
+        .then(() => rtdbSet(myPresenceRef, { online: true, lastSeen: Date.now() }))
+        .catch(() => {});
+    }
+  });
+
+  const unsubList = onValue(allPresenceRef, (snap) => {
+    const val = snap.val() as Record<string, { online?: boolean }> | null;
+    const onlineIds = Object.entries(val ?? {})
+      .filter(([, entry]) => Boolean(entry?.online))
+      .map(([id]) => id);
+    onOnlineIdsChange(onlineIds);
+  });
 
   return () => {
-    void supabase.removeChannel(channel);
+    void rtdbSet(myPresenceRef, { online: false, lastSeen: Date.now() }).catch(() => {});
+    unsubConnected();
+    unsubList();
   };
 }

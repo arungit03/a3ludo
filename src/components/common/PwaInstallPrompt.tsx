@@ -23,7 +23,7 @@ export function PwaInstallPrompt() {
   if (!deferredPrompt || dismissed) return null;
 
   return (
-    <div className="fixed bottom-[calc(5.5rem_+_env(safe-area-inset-bottom))] lg:bottom-5 left-4 z-40 max-w-sm glass-card rounded-2xl p-4 flex items-center gap-3">
+    <div className="fixed bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] lg:bottom-5 left-3 right-3 sm:right-auto z-40 sm:max-w-sm glass-card rounded-2xl p-3.5 sm:p-4 flex items-center gap-3">
       <div className="flex-1 min-w-0">
         <p className="font-display text-xs font-bold text-white">Install LUDO ARENA</p>
         <p className="text-[11px] text-violet-200 mt-0.5">

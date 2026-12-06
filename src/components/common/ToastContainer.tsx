@@ -31,7 +31,7 @@ export function ToastContainer() {
 
   return (
     <div
-      className="fixed top-[calc(5rem_+_env(safe-area-inset-top))] left-4 right-4 z-[70] flex max-w-sm flex-col gap-2.5 pointer-events-none md:top-auto md:bottom-5 md:left-auto md:right-5"
+      className="fixed top-[calc(4.25rem_+_env(safe-area-inset-top))] left-3 right-3 z-[70] flex max-w-sm flex-col gap-2 pointer-events-none md:top-auto md:bottom-5 md:left-auto md:right-5"
       aria-live="polite"
       aria-atomic="true"
     >

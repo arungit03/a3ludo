@@ -118,9 +118,9 @@ export default function GamePlayPage() {
       setChatMessages(
         snapshot.chat.map((c) => ({
           id: c.id,
-          sender: c.sender_name,
+          sender: c.senderName,
           content: c.content,
-          timestamp: new Date(c.created_at).toLocaleTimeString([], {
+          timestamp: new Date(c.createdAt).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
           }),
@@ -164,20 +164,19 @@ export default function GamePlayPage() {
           mySeatIndex: seatIdx >= 0 ? seatIdx : null,
         });
       },
-      onChatMessage: (chat) => {
-        if (cancelled) return;
-        setChatMessages((prev) => [
-          ...prev.slice(-49),
-          {
+      onChatMessages: (chats) => {
+        if (cancelled || chats.length === 0) return;
+        setChatMessages(
+          chats.map((chat) => ({
             id: chat.id,
-            sender: chat.sender_name,
+            sender: chat.senderName,
             content: chat.content,
-            timestamp: new Date(chat.created_at).toLocaleTimeString([], {
+            timestamp: new Date(chat.createdAt).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
             }),
-          },
-        ]);
+          }))
+        );
       },
       onConnectionStatus: (connected) => {
         if (!cancelled) setRealtimeConnected(connected);
@@ -486,56 +485,60 @@ export default function GamePlayPage() {
 
   return (
     <AppShell hideMobileNav>
-      <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 space-y-4">
+      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 sm:py-4 space-y-2.5 sm:space-y-4">
         {isOnline && !realtimeConnected && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-100">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
             <span className="flex items-center gap-2 font-semibold">
-              <WifiOff className="h-4 w-4 text-amber-300" aria-hidden="true" />
-              <span>Connection interrupted — attempting to resynchronize match state...</span>
+              <WifiOff className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+              <span>Connection interrupted — resynchronizing...</span>
             </span>
             <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
-              Resync Now
+              Resync
             </Button>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-panel px-4 py-2.5">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl sm:rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => navigate('/lobby')}
               aria-label="Back to Lobby"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
             <div className="h-5 w-px bg-violet-400/30 hidden sm:block" />
-            <div>
-              <p className="font-display text-sm font-bold text-white capitalize flex items-center gap-2">
-                <span>
+            <div className="min-w-0">
+              <p className="font-display text-xs sm:text-sm font-bold text-white capitalize flex items-center gap-1.5 truncate">
+                <span className="truncate">
                   {mode.replace(/_/g, ' ')} &ndash; {matchState.rules.preset}
                 </span>
                 {isOnline && (
                   <Wifi
-                    className={`h-3.5 w-3.5 ${
+                    className={`h-3.5 w-3.5 shrink-0 ${
                       realtimeConnected ? 'text-emerald-400' : 'text-amber-300'
                     }`}
                     aria-hidden="true"
                   />
                 )}
               </p>
-              <p className="text-[11px] text-violet-200">
+              <p className="text-[11px] text-violet-200 truncate">
                 Turn {matchState.turnNumber} (v{matchState.version}) &bull; {matchState.lastEvent.message}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="game-turn-status inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white">
-              <Zap className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span className="game-turn-status inline-flex items-center gap-1 rounded-xl px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">
+              <Zap className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
               <span>
-                {matchState.phase === 'FINISHED' ? 'Completed' : `${activePlayer.displayName}'s Turn`}
+                {matchState.phase === 'FINISHED'
+                  ? 'Completed'
+                  : activePlayer.displayName === 'You'
+                    ? 'Your Turn'
+                    : `${activePlayer.displayName}'s Turn`}
               </span>
             </span>
 
@@ -544,7 +547,7 @@ export default function GamePlayPage() {
               onClick={() => setAnimationsEnabled(!animationsEnabled)}
               aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
               aria-pressed={animationsEnabled}
-              className="app-icon-button inline-flex h-11 px-3.5 items-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer"
+              className="app-icon-button inline-flex h-10 sm:h-11 px-2.5 sm:px-3.5 items-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
             >
               <Sparkles className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
               <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
@@ -555,7 +558,7 @@ export default function GamePlayPage() {
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
               aria-pressed={soundEnabled}
-              className="app-icon-button inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer"
+              className="app-icon-button inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl cursor-pointer shrink-0"
             >
               {soundEnabled ? (
                 <Volume2 className="h-4 w-4 text-violet-200" />
@@ -569,17 +572,17 @@ export default function GamePlayPage() {
               onClick={() => setChatOpenMobile((v) => !v)}
               aria-label="Toggle match chat"
               aria-expanded={chatOpenMobile}
-              className="app-icon-button lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer"
+              className="app-icon-button lg:hidden inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl cursor-pointer shrink-0"
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-12 items-start">
+        <div className="grid gap-3 sm:gap-5 lg:grid-cols-12 items-start">
           {/* Left Player Stack + Cosmic Showcase Footer */}
-          <div className="lg:col-span-3 space-y-3">
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
+          <div className="lg:col-span-3 space-y-2 sm:space-y-3">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
               {matchState.players.map((player) => (
                 <PlayerHudCard
                   key={player.color}
@@ -643,8 +646,8 @@ export default function GamePlayPage() {
           </div>
 
           {/* Right Dice Vault + Arena Chat */}
-          <div className="lg:col-span-3 space-y-4">
-            <Card variant="glass" className="flex flex-col items-center gap-4">
+          <div className="lg:col-span-3 space-y-3 sm:space-y-4">
+            <Card variant="glass" padding="sm" className="sm:p-5 flex flex-col items-center gap-3 sm:gap-4">
               <DiceRoller
                 value={matchState.diceValue}
                 activeColor={activePlayer.color}

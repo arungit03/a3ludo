@@ -1,21 +1,51 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import path from 'node:path';
+
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(import.meta.dirname, './package.json'), 'utf8')
+) as { version?: string };
+
+const appVersion = pkg.version || '1.0.0';
+const buildId = process.env.VITE_BUILD_ID?.trim() || `${appVersion}-${Date.now()}`;
+
+function emitVersionManifestPlugin() {
+  return {
+    name: 'emit-version-manifest',
+    closeBundle() {
+      const distDir = path.resolve(import.meta.dirname, './dist');
+      if (!fs.existsSync(distDir)) return;
+      const manifest = {
+        version: appVersion,
+        buildId,
+        publishedAt: new Date().toISOString(),
+        bundlePath: '/ota/bundle.zip',
+        releaseNotes: 'Latest LUDO ARENA web improvements, balance updates, and mobile refinements.',
+      };
+      fs.writeFileSync(path.join(distDir, 'version.json'), JSON.stringify(manifest, null, 2));
+    },
+  };
+}
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __APP_BUILD_ID__: JSON.stringify(buildId),
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
         name: 'LUDO ARENA',
         short_name: 'LUDO ARENA',
         description:
-          'Real-time multiplayer Ludo gaming platform with private rooms, matchmaking, tournaments, and AI bots.',
+          'Real-time multiplayer Ludo gaming platform powered by Firebase with private rooms, matchmaking, tournaments, and AI bots.',
         theme_color: '#13052E',
         background_color: '#12052C',
         display: 'standalone',
@@ -44,9 +74,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/, /^\/ota\//],
       },
     }),
+    emitVersionManifestPlugin(),
   ],
   resolve: {
     alias: {
@@ -68,8 +99,8 @@ export default defineConfig({
           if (id.includes('node_modules/framer-motion') || id.includes('node_modules/lucide-react')) {
             return 'vendor-ui';
           }
-          if (id.includes('node_modules/@supabase')) {
-            return 'vendor-supabase';
+          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+            return 'vendor-firebase';
           }
           return undefined;
         },

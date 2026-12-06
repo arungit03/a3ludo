@@ -8,9 +8,10 @@ import { Badge } from '@/components/common/Badge';
 import { Avatar } from '@/components/common/Avatar';
 import { Modal } from '@/components/common/Modal';
 import { AVATAR_PRESETS } from '@/utils/avatars';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
-import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { blockPlayer, sendFriendRequest, submitUserReport, uploadProfileAvatar } from '@/services/social';
 import { profileUpdateSchema, reportUserSchema } from '@/utils/validation';
 import { getLevelProgress } from '@/utils/xp';
@@ -56,55 +57,50 @@ export default function ProfilePage() {
   const targetStats = isOwnProfile ? authStats : viewedStats;
 
   const loadExtendedProfileData = useCallback(async (uid: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !isSupabaseConfigured) return;
+    const services = getFirebaseServices();
+    if (!services || !isFirebaseConfigured) return;
 
-    const [{ data: prof }, { data: stat }, { data: achRows }, { data: histRows }] =
-      await Promise.all([
-        !isOwnProfile
-          ? supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
-          : Promise.resolve({ data: null }),
-        !isOwnProfile
-          ? supabase.from('player_statistics').select('*').eq('user_id', uid).maybeSingle()
-          : Promise.resolve({ data: null }),
-        supabase
-          .from('achievements')
-          .select('id, code, title, description, target_value, player_achievements(progress, unlocked_at)')
-          .order('target_value', { ascending: true }),
-        supabase
-          .from('match_players')
-          .select(
-            'placement, coins_earned, xp_earned, matches(id, mode, status, player_count, winner_user_id, winner_color, ended_at, created_at)'
-          )
-          .eq('user_id', uid)
-          .order('created_at', { ascending: false })
-          .limit(10),
-      ]);
+    const [profSnap, statSnap, achSnap, paSnap, histSnap] = await Promise.all([
+      !isOwnProfile ? getDoc(doc(services.db, 'profiles', uid)) : Promise.resolve(null),
+      !isOwnProfile ? getDoc(doc(services.db, 'playerStatistics', uid)) : Promise.resolve(null),
+      getDocs(query(collection(services.db, 'achievements'), orderBy('targetValue', 'asc'))),
+      getDocs(query(collection(services.db, 'playerAchievements'), where('userId', '==', uid))),
+      getDocs(
+        query(
+          collection(services.db, 'matchPlayers'),
+          where('userId', '==', uid),
+          orderBy('createdAt', 'desc'),
+          limit(10)
+        )
+      ),
+    ]);
 
-    if (!isOwnProfile && prof) {
+    if (!isOwnProfile && profSnap?.exists()) {
+      const prof = profSnap.data();
       setViewedProfile({
-        id: String(prof.id),
-        playerCode: String(prof.player_code),
+        id: profSnap.id,
+        playerCode: String(prof.playerCode),
         username: String(prof.username),
-        displayName: String(prof.display_name),
-        avatarUrl: prof.avatar_url ? String(prof.avatar_url) : null,
-        avatarPreset: String(prof.avatar_preset ?? 'crown'),
+        displayName: String(prof.displayName),
+        avatarUrl: prof.avatarUrl ? String(prof.avatarUrl) : null,
+        avatarPreset: String(prof.avatarPreset ?? 'crown'),
         bio: String(prof.bio ?? ''),
         level: Number(prof.level ?? 1),
         xp: Number(prof.xp ?? 0),
         coins: Number(prof.coins ?? 0),
-        skillRating: Number(prof.skill_rating ?? 1000),
+        skillRating: Number(prof.skillRating ?? 1000),
         role: prof.role,
-        isBanned: Boolean(prof.is_banned),
+        isBanned: Boolean(prof.isBanned),
         isGuest: false,
         emailVerified: true,
         lastDailyClaimAt: null,
-        createdAt: String(prof.created_at),
+        createdAt: String(prof.createdAt),
       });
     }
 
-    if (!isOwnProfile && stat) {
-      const total = Number(stat.total_matches ?? 0);
+    if (!isOwnProfile && statSnap?.exists()) {
+      const stat = statSnap.data();
+      const total = Number(stat.totalMatches ?? 0);
       const wins = Number(stat.wins ?? 0);
       setViewedStats({
         userId: uid,
@@ -112,54 +108,53 @@ export default function ProfilePage() {
         wins,
         losses: Number(stat.losses ?? 0),
         winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
-        currentStreak: Number(stat.current_streak ?? 0),
-        bestStreak: Number(stat.best_streak ?? 0),
-        capturesMade: Number(stat.captures_made ?? 0),
-        tokensFinished: Number(stat.tokens_finished ?? 0),
-        rankPosition: stat.rank_position != null ? Number(stat.rank_position) : null,
+        currentStreak: Number(stat.currentStreak ?? 0),
+        bestStreak: Number(stat.bestStreak ?? 0),
+        capturesMade: Number(stat.capturesMade ?? 0),
+        tokensFinished: Number(stat.tokensFinished ?? 0),
+        rankPosition: stat.rankPosition != null ? Number(stat.rankPosition) : null,
       });
     }
 
-    if (Array.isArray(achRows)) {
-      setAchievements(
-        achRows.map((row) => {
-          const paList = row.player_achievements as Array<Record<string, unknown>> | null;
-          const pa = paList?.[0];
-          return {
-            code: String(row.code),
-            title: String(row.title),
-            description: String(row.description),
-            targetValue: Number(row.target_value),
-            progress: Number(pa?.progress ?? 0),
-            unlockedAt: pa?.unlocked_at ? String(pa.unlocked_at) : null,
-          };
-        })
-      );
+    const paMap = new Map<string, Record<string, unknown>>();
+    for (const d of paSnap.docs) {
+      const data = d.data();
+      paMap.set(String(data.achievementCode), data);
     }
 
-    if (Array.isArray(histRows)) {
-      setMatchHistory(
-        histRows
-          .map((row) => {
-            const m = (row as Record<string, unknown>).matches as Record<string, unknown> | null;
-            if (!m) return null;
-            return {
-              id: String(m.id),
-              mode: m.mode as MatchSummary['mode'],
-              status: m.status as MatchSummary['status'],
-              playerCount: (Number(m.player_count) || 4) as MatchSummary['playerCount'],
-              winnerUserId: m.winner_user_id ? String(m.winner_user_id) : null,
-              winnerColor: (m.winner_color as MatchSummary['winnerColor']) ?? null,
-              placement: row.placement != null ? Number(row.placement) : null,
-              coinsEarned: Number(row.coins_earned ?? 0),
-              xpEarned: Number(row.xp_earned ?? 0),
-              endedAt: m.ended_at ? String(m.ended_at) : null,
-              createdAt: String(m.created_at),
-            };
-          })
-          .filter((x): x is MatchSummary => x !== null)
-      );
-    }
+    setAchievements(
+      achSnap.docs.map((d) => {
+        const row = d.data();
+        const pa = paMap.get(String(row.code));
+        return {
+          code: String(row.code),
+          title: String(row.title),
+          description: String(row.description),
+          targetValue: Number(row.targetValue),
+          progress: Number(pa?.progress ?? 0),
+          unlockedAt: pa?.unlockedAt ? String(pa.unlockedAt) : null,
+        };
+      })
+    );
+
+    setMatchHistory(
+      histSnap.docs.map((d) => {
+        const row = d.data();
+        return {
+          id: String(row.matchId ?? d.id),
+          mode: row.mode as MatchSummary['mode'],
+          status: row.status as MatchSummary['status'],
+          playerCount: (Number(row.playerCount) || 4) as MatchSummary['playerCount'],
+          winnerUserId: row.winnerUserId ? String(row.winnerUserId) : null,
+          winnerColor: (row.winnerColor as MatchSummary['winnerColor']) ?? null,
+          placement: row.placement != null ? Number(row.placement) : null,
+          coinsEarned: Number(row.coinsEarned ?? 0),
+          xpEarned: Number(row.xpEarned ?? 0),
+          endedAt: row.endedAt ? String(row.endedAt) : null,
+          createdAt: String(row.createdAt ?? new Date().toISOString()),
+        };
+      })
+    );
   }, [isOwnProfile]);
 
   useEffect(() => {
@@ -261,9 +256,9 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
-        <Card variant="glass" padding="lg" className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex flex-wrap items-center gap-5">
+      <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
+        <Card variant="glass" padding="lg" className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <Avatar
               name={targetProfile.displayName}
               preset={targetProfile.avatarPreset}
@@ -271,7 +266,7 @@ export default function ProfilePage() {
               size="xl"
               isOnline={!targetProfile.isGuest}
             />
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
                   {targetProfile.displayName}
@@ -284,10 +279,10 @@ export default function ProfilePage() {
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-violet-200">
+              <p className="text-xs text-violet-200 break-words">
                 @{targetProfile.username} &bull; Player ID:{' '}
                 <span className="font-mono-code font-semibold text-amber-300">{targetProfile.playerCode}</span>
-                &bull; SR {targetProfile.skillRating}
+                {' '}&bull; SR {targetProfile.skillRating}
               </p>
               {targetProfile.bio && (
                 <p className="text-sm text-violet-200 max-w-xl">{targetProfile.bio}</p>
@@ -498,7 +493,7 @@ export default function ProfilePage() {
 
           <div>
             <span className="block text-xs font-bold text-violet-100 mb-1.5">Avatar Emblem</span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {AVATAR_PRESETS.map(({ id, label, bg, Icon }) => (
                 <button
                   key={id}

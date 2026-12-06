@@ -8,7 +8,7 @@ import { Badge } from '@/components/common/Badge';
 import { Avatar } from '@/components/common/Avatar';
 import { Skeleton } from '@/components/common/Skeleton';
 import { useAuthStore } from '@/stores/authStore';
-import { isSupabaseConfigured } from '@/services/supabase';
+import { isFirebaseConfigured } from '@/services/firebase';
 import { fetchPaginatedLeaderboard, type LeaderboardEntryRow } from '@/services/social';
 
 type PeriodTab = 'global' | 'weekly' | 'monthly' | 'friends';
@@ -26,10 +26,10 @@ export default function LeaderboardPage() {
   const [loadedKey, setLoadedKey] = useState<string>('');
 
   const queryKey = `${period}:${sortBy}:${page}:${profile?.id ?? 'anon'}`;
-  const isLoading = isSupabaseConfigured && loadedKey !== queryKey;
+  const isLoading = isFirebaseConfigured && loadedKey !== queryKey;
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!isFirebaseConfigured) return;
     let cancelled = false;
     const key = queryKey;
 
@@ -61,7 +61,7 @@ export default function LeaderboardPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Badge tone="amber">
@@ -73,15 +73,16 @@ export default function LeaderboardPage() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
             {[
               { id: 'xp', label: 'Highest XP' },
               { id: 'wins', label: 'Most Wins' },
-              { id: 'win_rate', label: 'Highest Win Rate' },
+              { id: 'win_rate', label: 'Win Rate' },
             ].map((s) => (
               <Button
                 key={s.id}
                 size="sm"
+                className="justify-center whitespace-nowrap !px-2 sm:!px-3.5"
                 variant={sortBy === s.id ? 'primary' : 'secondary'}
                 onClick={() => {
                   setSortBy(s.id as SortTab);
@@ -95,7 +96,7 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Period Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5 sm:gap-2">
           {[
             { id: 'global', label: 'Global' },
             { id: 'weekly', label: 'Weekly' },
@@ -167,9 +168,9 @@ export default function LeaderboardPage() {
         )}
 
         <Card variant="glass" padding="none" className="overflow-hidden">
-          {!isSupabaseConfigured ? (
+          {!isFirebaseConfigured ? (
             <div className="p-8 text-center text-sm text-violet-200">
-              Connect Supabase in <code className="font-mono-code font-semibold text-amber-300">.env</code> to stream live global, weekly, monthly, and friend leaderboards.
+              Connect Firebase in <code className="font-mono-code font-semibold text-amber-300">.env</code> to stream live global, weekly, monthly, and friend leaderboards.
             </div>
           ) : isLoading ? (
             <div className="p-6 space-y-3">

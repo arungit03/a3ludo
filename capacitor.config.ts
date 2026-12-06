@@ -22,6 +22,12 @@ const config: CapacitorConfig = {
       resize: 'body',
       resizeOnFullScreen: true,
     },
+    CapacitorUpdater: {
+      autoUpdate: false,
+      resetWhenUpdate: false,
+      directUpdate: false,
+      statsUrl: '',
+    },
   },
 };
 

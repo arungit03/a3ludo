@@ -1,6 +1,6 @@
-# LUDO ARENA — Android APK & Google Play AAB Build Guide
+# LUDO ARENA — Android APK, Google Play AAB & Live OTA Update Guide
 
-LUDO ARENA uses **Capacitor 8** (`com.ludoarena.app`) to package the exact same React + TypeScript + Supabase web bundle into a native Android app.
+LUDO ARENA uses **Capacitor 8** (`com.ludoarena.app`) to package the React + TypeScript + Firebase web bundle into a native Android app, paired with `@capgo/capacitor-updater` so website updates can be delivered directly to installed mobile apps without rebuilding the APK.
 
 ---
 
@@ -21,7 +21,7 @@ Whenever you update `src/` or `.env`:
 npm run cap:sync
 ```
 
-This builds `dist/` (`tsc -b && vite build`) and runs `npx cap sync android`.
+This builds `dist/` (`tsc -b && vite build`, emitting `dist/version.json`) and runs `npx cap sync android`.
 
 ---
 
@@ -73,7 +73,7 @@ android {
             signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
@@ -92,17 +92,13 @@ For a signed standalone release APK instead of AAB, run `gradlew.bat assembleRel
 
 ---
 
-## 5. Deep Links & Push Notifications
+## 5. Deep Links & Live Website-to-Mobile OTA Updates
 
-- **Custom Scheme Deep Links:** `AndroidManifest.xml` already registers `ludoarena://room/<CODE>`, routing directly to `/room/<CODE>` via `src/services/nativeBridge.ts`.
-- **Firebase Cloud Messaging (Optional Push):** Place your Firebase `google-services.json` into `android/app/google-services.json` and sync; `android/app/build.gradle` automatically enables the `com.google.gms.google-services` plugin when present.
-
----
-
-## 6. Google Play Console Checklist
-
-1. Create app **LUDO ARENA** in Google Play Console.
-2. Upload `app-release.aab` to **Internal Testing** track first.
-3. Complete **Data Safety** (Auth email, profile display name, gameplay telemetry; zero real-money gambling).
-4. Add Privacy Policy & Terms URLs matching `/legal/privacy` and `/legal/terms`.
-5. Promote to Production after testing on physical Android devices across small (`360dp`) and tablet screens.
+- **Custom Scheme Deep Links:** `AndroidManifest.xml` registers both `ludoarena://room/<CODE>` and `ludoarena://auth/...`, routed inside the app by `src/services/nativeBridge.ts` and `AuthCallbackPage`.
+- **Over-The-Air (OTA) App Updates:**
+  1. Every `npm run build` outputs `dist/version.json` with `{ version, buildId, builtAt }`.
+  2. `npm run ota:bundle` packages `dist/` into `dist/ota/bundle.zip`.
+  3. On launch or when tapping **Check Updates** in Settings, `src/services/appUpdater.ts` checks Firestore `platformSettings/appUpdate` and `/version.json`.
+  4. When a newer web bundle is detected:
+     - **Android native app**: downloads `otaBundleUrl` via `@capgo/capacitor-updater`, applies it cleanly (or prompts if optional), and reloads the updated UI immediately — falling back to an APK download prompt only when `nativeMinimumVersion` increases.
+     - **PWA / Web**: prompts the user via `AppUpdateModal` and reloads the updated Workbox Service Worker.

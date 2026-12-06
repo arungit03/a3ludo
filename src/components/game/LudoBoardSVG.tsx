@@ -201,10 +201,10 @@ export function LudoBoardSVG({
   };
 
   return (
-    <div className="relative w-full max-w-[590px] mx-auto aspect-square select-none p-2 sm:p-3 rounded-[28px] arena-bezel">
+    <div className="relative w-full max-w-[min(92vw,344px)] sm:max-w-[480px] lg:max-w-[590px] mx-auto aspect-square select-none p-1.5 sm:p-3 rounded-[22px] sm:rounded-[28px] arena-bezel">
       <svg
         viewBox="0 0 600 600"
-        className="w-full h-full rounded-[20px] bg-white shadow-[0_0_32px_rgba(167,139,250,0.38)]"
+        className="w-full h-full rounded-[16px] sm:rounded-[20px] bg-white shadow-[0_0_32px_rgba(167,139,250,0.38)]"
         role="img"
         aria-label="LUDO ARENA Interactive 15 by 15 Game Board"
       >

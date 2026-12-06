@@ -1,80 +1,71 @@
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { onValue, ref as rtdbRef } from 'firebase/database';
 import type { EngineMatchState } from '@/game-engine';
-import { getSupabaseClient } from '@/services/supabase';
+import { callBackendFunction, getFirebaseServices } from '@/services/firebase';
 import type { GameMode, GameRulesConfig, PlayerCount, RulePreset } from '@/types/domain';
 
 export interface RoomRecord {
   id: string;
-  room_code: string;
-  host_user_id: string;
+  roomCode: string;
+  hostUserId: string;
   mode: GameMode;
   visibility: 'public' | 'private' | 'friends';
   status: 'waiting' | 'starting' | 'in_progress' | 'completed' | 'expired' | 'cancelled';
-  max_players: PlayerCount;
-  rule_preset: RulePreset;
-  rules_config: Partial<GameRulesConfig>;
-  match_id: string | null;
-  expires_at: string;
+  maxPlayers: PlayerCount;
+  rulePreset: RulePreset;
+  rulesConfig: Partial<GameRulesConfig>;
+  matchId: string | null;
+  expiresAt: string;
 }
 
 export interface RoomPlayerRecord {
   id: string;
-  room_id: string;
-  user_id: string | null;
-  seat_index: number;
+  roomId: string;
+  userId: string | null;
+  seatIndex: number;
   color: 'red' | 'green' | 'yellow' | 'blue';
-  display_name: string;
-  avatar_preset: string;
-  is_ready: boolean;
-  is_bot: boolean;
-  is_connected: boolean;
+  displayName: string;
+  avatarPreset: string;
+  isReady: boolean;
+  isBot: boolean;
+  isConnected: boolean;
 }
 
 export interface ChatRecord {
   id: string;
-  room_id: string | null;
-  match_id: string | null;
-  sender_id: string;
-  sender_name: string;
-  message_type: 'text' | 'reaction' | 'system';
+  roomId: string | null;
+  matchId: string | null;
+  senderId: string;
+  senderName: string;
+  messageType: 'text' | 'reaction' | 'system';
   content: string;
-  is_flagged: boolean;
-  created_at: string;
+  isFlagged: boolean;
+  createdAt: string;
 }
 
 export interface MatchRecord {
   id: string;
-  room_id: string | null;
+  roomId: string | null;
   mode: GameMode;
   status: 'in_progress' | 'completed' | 'abandoned';
-  player_count: PlayerCount;
+  playerCount: PlayerCount;
   state: EngineMatchState;
   version: number;
-  current_turn_seat: number;
-  winner_user_id: string | null;
-  winner_color: 'red' | 'green' | 'yellow' | 'blue' | null;
-}
-
-async function invokeEdge<T>(fnName: string, body: Record<string, unknown>): Promise<T> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    throw new Error('Supabase client is not configured.');
-  }
-
-  const { data, error } = await supabase.functions.invoke<T & { error?: string }>(fnName, {
-    body,
-  });
-
-  if (error) {
-    throw new Error(error.message || `Edge function ${fnName} failed.`);
-  }
-  if (data && typeof data === 'object' && 'error' in data && data.error) {
-    throw new Error(String(data.error));
-  }
-  if (!data) {
-    throw new Error(`Empty response from ${fnName}.`);
-  }
-  return data;
+  currentTurnSeat: number;
+  winnerUserId: string | null;
+  winnerColor: 'red' | 'green' | 'yellow' | 'blue' | null;
 }
 
 export function createActionId(prefix: string): string {
@@ -92,7 +83,7 @@ export async function createOnlineRoom(params: {
   visibility?: 'public' | 'private' | 'friends';
   rulesConfig?: Partial<GameRulesConfig>;
 }): Promise<RoomRecord> {
-  const res = await invokeEdge<{ room: RoomRecord }>('create-room', params);
+  const res = await callBackendFunction<typeof params, { room: RoomRecord }>('createRoom', params);
   return res.room;
 }
 
@@ -101,51 +92,51 @@ export async function joinOnlineRoom(roomCode: string): Promise<{
   seat: RoomPlayerRecord;
   rejoined: boolean;
 }> {
-  return invokeEdge('join-room', { roomCode: roomCode.trim().toUpperCase() });
+  return callBackendFunction('joinRoom', { roomCode: roomCode.trim().toUpperCase() });
 }
 
 export async function fetchRoomSnapshot(roomCode: string): Promise<{
   room: RoomRecord;
   players: RoomPlayerRecord[];
 } | null> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
+  const services = getFirebaseServices();
+  if (!services) return null;
 
-  const { data: room, error } = await supabase
-    .from('game_rooms')
-    .select('*')
-    .eq('room_code', roomCode.trim().toUpperCase())
-    .maybeSingle();
+  const cleanCode = roomCode.trim().toUpperCase();
+  const roomSnap = await getDocs(
+    query(collection(services.db, 'gameRooms'), where('roomCode', '==', cleanCode), limit(1))
+  );
+  if (roomSnap.empty) return null;
 
-  if (error || !room) return null;
-
-  const { data: players } = await supabase
-    .from('room_players')
-    .select('*')
-    .eq('room_id', room.id)
-    .order('seat_index', { ascending: true });
+  const roomDoc = roomSnap.docs[0]!;
+  const playersSnap = await getDocs(
+    query(collection(services.db, 'gameRooms', roomDoc.id, 'players'), orderBy('seatIndex', 'asc'))
+  );
 
   return {
-    room: room as RoomRecord,
-    players: (players ?? []) as RoomPlayerRecord[],
+    room: { id: roomDoc.id, ...roomDoc.data() } as RoomRecord,
+    players: playersSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as RoomPlayerRecord),
   };
 }
 
-export async function toggleRoomReady(roomPlayerId: string, isReady: boolean): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase not configured.');
-  const { error } = await supabase
-    .from('room_players')
-    .update({ is_ready: isReady })
-    .eq('id', roomPlayerId);
-  if (error) throw new Error(error.message);
+export async function toggleRoomReady(
+  roomId: string,
+  seatDocId: string,
+  isReady: boolean
+): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase not configured.');
+  await updateDoc(doc(services.db, 'gameRooms', roomId, 'players', seatDocId), { isReady });
 }
 
 export async function startOnlineMatch(
   roomId: string,
   fillWithBots = false
 ): Promise<MatchRecord> {
-  const res = await invokeEdge<{ match: MatchRecord }>('start-match', {
+  const res = await callBackendFunction<
+    { roomId: string; fillWithBots: boolean },
+    { match: MatchRecord }
+  >('startMatch', {
     roomId,
     fillWithBots,
   });
@@ -157,7 +148,7 @@ export async function rollOnlineDice(
   expectedVersion: number,
   actionId = createActionId('roll')
 ): Promise<{ diceValue: number; match: MatchRecord }> {
-  return invokeEdge('roll-dice', {
+  return callBackendFunction('rollDice', {
     matchId,
     expectedVersion,
     actionId,
@@ -170,7 +161,7 @@ export async function moveOnlineToken(
   tokenIndex: number,
   actionId = createActionId('move')
 ): Promise<{ match: MatchRecord }> {
-  return invokeEdge('process-game-action', {
+  return callBackendFunction('processGameAction', {
     matchId,
     expectedVersion,
     actionType: 'move_token',
@@ -184,7 +175,7 @@ export async function timeoutOnlineTurn(
   expectedVersion: number,
   actionId = createActionId('timeout')
 ): Promise<{ match: MatchRecord }> {
-  return invokeEdge('process-game-action', {
+  return callBackendFunction('processGameAction', {
     matchId,
     expectedVersion,
     actionType: 'turn_timeout',
@@ -196,24 +187,25 @@ export async function fetchMatchSnapshot(matchId: string): Promise<{
   match: MatchRecord;
   chat: ChatRecord[];
 } | null> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
+  const services = getFirebaseServices();
+  if (!services) return null;
 
-  const [{ data: match }, { data: chat }] = await Promise.all([
-    supabase.from('matches').select('*').eq('id', matchId).maybeSingle(),
-    supabase
-      .from('game_chat')
-      .select('*')
-      .eq('match_id', matchId)
-      .order('created_at', { ascending: true })
-      .limit(50),
+  const [matchSnap, chatSnap] = await Promise.all([
+    getDoc(doc(services.db, 'matches', matchId)),
+    getDocs(
+      query(
+        collection(services.db, 'matches', matchId, 'chat'),
+        orderBy('createdAt', 'asc'),
+        limit(50)
+      )
+    ),
   ]);
 
-  if (!match) return null;
+  if (!matchSnap.exists()) return null;
 
   return {
-    match: match as MatchRecord,
-    chat: (chat ?? []) as ChatRecord[],
+    match: { id: matchSnap.id, ...matchSnap.data() } as MatchRecord,
+    chat: chatSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChatRecord),
   };
 }
 
@@ -224,101 +216,116 @@ export async function sendMatchChat(params: {
   content: string;
   messageType?: 'text' | 'reaction';
 }): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase not configured.');
-  const { error } = await supabase.from('game_chat').insert({
-    match_id: params.matchId,
-    sender_id: params.senderId,
-    sender_name: params.senderName,
-    message_type: params.messageType ?? 'text',
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase not configured.');
+  await addDoc(collection(services.db, 'matches', params.matchId, 'chat'), {
+    roomId: null,
+    matchId: params.matchId,
+    senderId: params.senderId,
+    senderName: params.senderName,
+    messageType: params.messageType ?? 'text',
     content: params.content,
+    isFlagged: false,
+    createdAt: new Date().toISOString(),
   });
-  if (error) throw new Error(error.message);
 }
 
 export function subscribeRoomChannel(
   roomId: string,
-  userId: string,
+  _userId: string,
   callbacks: {
     onRoomUpdate: (room: RoomRecord) => void;
-    onPlayersChange: () => void;
+    onPlayersChange: (players: RoomPlayerRecord[]) => void;
     onPresenceSync: (onlineUserIds: string[]) => void;
   }
 ): () => void {
-  const supabase = getSupabaseClient();
-  if (!supabase) return () => {};
+  const services = getFirebaseServices();
+  if (!services) return () => {};
 
-  const channel: RealtimeChannel = supabase
-    .channel(`room:${roomId}`, { config: { presence: { key: userId } } })
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'game_rooms', filter: `id=eq.${roomId}` },
-      (payload) => {
-        callbacks.onRoomUpdate(payload.new as RoomRecord);
-      }
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'room_players', filter: `room_id=eq.${roomId}` },
-      () => {
-        callbacks.onPlayersChange();
-      }
-    )
-    .on('presence', { event: 'sync' }, () => {
-      const state = channel.presenceState();
-      callbacks.onPresenceSync(Object.keys(state));
-    })
-    .subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await channel.track({ user_id: userId, online_at: new Date().toISOString() });
-      }
+  const unsubRoom = onSnapshot(doc(services.db, 'gameRooms', roomId), (snap) => {
+    if (snap.exists()) {
+      callbacks.onRoomUpdate({ id: snap.id, ...snap.data() } as RoomRecord);
+    }
+  });
+
+  const unsubPlayers = onSnapshot(
+    query(collection(services.db, 'gameRooms', roomId, 'players'), orderBy('seatIndex', 'asc')),
+    (snap) => {
+      callbacks.onPlayersChange(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() }) as RoomPlayerRecord)
+      );
+    }
+  );
+
+  let unsubPresence = () => {};
+  if (services.rtdb) {
+    unsubPresence = onValue(rtdbRef(services.rtdb, 'presence'), (snap) => {
+      const val = snap.val() as Record<string, { online?: boolean }> | null;
+      const onlineIds = Object.entries(val ?? {})
+        .filter(([, entry]) => Boolean(entry?.online))
+        .map(([id]) => id);
+      callbacks.onPresenceSync(onlineIds);
     });
+  }
 
   return () => {
-    void supabase.removeChannel(channel);
+    unsubRoom();
+    unsubPlayers();
+    unsubPresence();
   };
 }
 
 export function subscribeMatchChannel(
   matchId: string,
-  userId: string,
+  _userId: string,
   callbacks: {
     onMatchUpdate: (match: MatchRecord) => void;
-    onChatMessage: (chat: ChatRecord) => void;
+    onChatMessages: (chat: ChatRecord[]) => void;
     onConnectionStatus: (connected: boolean) => void;
     onResyncRequired: () => void;
   }
 ): () => void {
-  const supabase = getSupabaseClient();
-  if (!supabase) return () => {};
+  const services = getFirebaseServices();
+  if (!services) return () => {};
 
-  const channel: RealtimeChannel = supabase
-    .channel(`match:${matchId}`, { config: { presence: { key: userId } } })
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` },
-      (payload) => {
-        callbacks.onMatchUpdate(payload.new as MatchRecord);
+  const unsubMatch = onSnapshot(
+    doc(services.db, 'matches', matchId),
+    (snap) => {
+      callbacks.onConnectionStatus(true);
+      if (snap.exists()) {
+        callbacks.onMatchUpdate({ id: snap.id, ...snap.data() } as MatchRecord);
       }
-    )
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'game_chat', filter: `match_id=eq.${matchId}` },
-      (payload) => {
-        callbacks.onChatMessage(payload.new as ChatRecord);
-      }
-    )
-    .subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        callbacks.onConnectionStatus(true);
-        await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+    },
+    () => {
+      callbacks.onConnectionStatus(false);
+    }
+  );
+
+  const unsubChat = onSnapshot(
+    query(
+      collection(services.db, 'matches', matchId, 'chat'),
+      orderBy('createdAt', 'asc'),
+      limit(50)
+    ),
+    (snap) => {
+      callbacks.onChatMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChatRecord));
+    }
+  );
+
+  let unsubConn = () => {};
+  if (services.rtdb) {
+    unsubConn = onValue(rtdbRef(services.rtdb, '.info/connected'), (snap) => {
+      const connected = Boolean(snap.val());
+      callbacks.onConnectionStatus(connected);
+      if (connected) {
         callbacks.onResyncRequired();
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-        callbacks.onConnectionStatus(false);
       }
     });
+  }
 
   return () => {
-    void supabase.removeChannel(channel);
+    unsubMatch();
+    unsubChat();
+    unsubConn();
   };
 }

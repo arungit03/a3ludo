@@ -1,10 +1,35 @@
+import { Capacitor } from '@capacitor/core';
 import { create } from 'zustand';
-import type { Session } from '@supabase/supabase-js';
+import {
+  applyActionCode,
+  confirmPasswordReset,
+  createUserWithEmailAndPassword,
+  getRedirectResult,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as firebaseSignOut,
+  updatePassword as firebaseUpdatePassword,
+  updateProfile as firebaseUpdateProfile,
+  verifyPasswordResetCode,
+  type User,
+} from 'firebase/auth';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import type { PlayerStats, UserProfile } from '@/types/domain';
-import { getAppOriginUrl, getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import {
+  callBackendFunction,
+  getAuthRedirectUrl,
+  getFirebaseServices,
+  isFirebaseConfigured,
+} from '@/services/firebase';
 
 interface AuthState {
-  session: Session | null;
+  session: User | null;
   profile: UserProfile | null;
   stats: PlayerStats | null;
   isInitialized: boolean;
@@ -20,10 +45,15 @@ interface AuthState {
     username: string;
     displayName: string;
   }) => Promise<{ ok: boolean; needsVerification?: boolean; error?: string }>;
+  applyEmailActionCode: (oobCode: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyResetActionCode: (oobCode: string) => Promise<{ ok: boolean; email?: string; error?: string }>;
+  confirmResetWithCode: (oobCode: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  reloadVerificationStatus: () => Promise<{ ok: boolean; verified: boolean; error?: string }>;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
-  resendVerificationEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  resendVerificationEmail: (email?: string) => Promise<{ ok: boolean; error?: string }>;
+  clearPendingVerification: () => void;
   enterGuestMode: (displayName?: string) => void;
   updateProfile: (updates: {
     username: string;
@@ -37,6 +67,48 @@ interface AuthState {
 }
 
 const GUEST_STORAGE_KEY = 'ludo-arena-guest-session';
+
+export function formatAuthErrorMessage(rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes('auth/email-already-in-use') || lower.includes('already in use')) {
+    return 'An account with this email already exists. Try signing in or resetting your password.';
+  }
+  if (
+    lower.includes('auth/invalid-credential') ||
+    lower.includes('auth/wrong-password') ||
+    lower.includes('auth/user-not-found')
+  ) {
+    return 'Invalid email or password. Double-check your credentials or use Reset to recover your password.';
+  }
+  if (lower.includes('auth/invalid-email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (lower.includes('auth/weak-password')) {
+    return 'Password is too weak. Use at least 8 characters with uppercase and numbers.';
+  }
+  if (lower.includes('auth/too-many-requests') || lower.includes('rate limit')) {
+    return 'Too many requests in a short time. Please wait a minute and try again.';
+  }
+  if (lower.includes('auth/expired-action-code') || lower.includes('auth/invalid-action-code')) {
+    return 'That verification or recovery link has expired or was already used. Request a fresh email.';
+  }
+  if (lower.includes('auth/unauthorized-domain')) {
+    return 'This domain is not in Firebase Auth Authorized Domains yet. Add it in Firebase Console -> Authentication -> Settings.';
+  }
+  if (lower.includes('auth/operation-not-allowed')) {
+    return 'This sign-in provider is not enabled in Firebase Authentication yet. Enable it in Firebase Console.';
+  }
+  if (lower.includes('auth/popup-closed-by-user')) {
+    return 'Google sign-in popup was closed before completing authentication.';
+  }
+  if (lower.includes('auth/network-request-failed')) {
+    return 'Network error while reaching Firebase Auth. Check your internet connection.';
+  }
+  if (lower.includes('already-exists') || lower.includes('username is already taken')) {
+    return 'That username is already taken. Choose another player handle.';
+  }
+  return rawMessage.replace(/^Firebase:\s*/i, '').replace(/\s*\(auth\/[^)]+\)\.?$/i, '').trim() || rawMessage;
+}
 
 function createGuestProfile(displayName = 'Guest Challenger'): UserProfile {
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -61,30 +133,34 @@ function createGuestProfile(displayName = 'Guest Challenger'): UserProfile {
   };
 }
 
-function mapDbProfile(row: Record<string, unknown>, emailVerified: boolean): UserProfile {
+function mapDocProfile(
+  uid: string,
+  row: Record<string, unknown>,
+  emailVerified: boolean
+): UserProfile {
   return {
-    id: String(row.id),
-    playerCode: String(row.player_code ?? `LA-${String(row.id).slice(0, 6).toUpperCase()}`),
+    id: uid,
+    playerCode: String(row.playerCode ?? `LA-${uid.slice(0, 8).toUpperCase()}`),
     username: String(row.username ?? 'player'),
-    displayName: String(row.display_name ?? row.username ?? 'Arena Player'),
-    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    avatarPreset: String(row.avatar_preset ?? 'crown'),
+    displayName: String(row.displayName ?? row.username ?? 'Arena Player'),
+    avatarUrl: row.avatarUrl ? String(row.avatarUrl) : null,
+    avatarPreset: String(row.avatarPreset ?? 'crown'),
     bio: String(row.bio ?? ''),
     level: Number(row.level ?? 1),
     xp: Number(row.xp ?? 0),
     coins: Number(row.coins ?? 0),
-    skillRating: Number(row.skill_rating ?? 1000),
+    skillRating: Number(row.skillRating ?? 1000),
     role: (row.role as UserProfile['role']) ?? 'player',
-    isBanned: Boolean(row.is_banned ?? false),
+    isBanned: Boolean(row.isBanned ?? false),
     isGuest: false,
     emailVerified,
-    lastDailyClaimAt: row.last_daily_claim_at ? String(row.last_daily_claim_at) : null,
-    createdAt: String(row.created_at ?? new Date().toISOString()),
+    lastDailyClaimAt: row.lastDailyClaimAt ? String(row.lastDailyClaimAt) : null,
+    createdAt: String(row.createdAt ?? new Date().toISOString()),
   };
 }
 
-function mapDbStats(row: Record<string, unknown>, userId: string): PlayerStats {
-  const total = Number(row.total_matches ?? 0);
+function mapDocStats(row: Record<string, unknown>, userId: string): PlayerStats {
+  const total = Number(row.totalMatches ?? 0);
   const wins = Number(row.wins ?? 0);
   return {
     userId,
@@ -92,15 +168,31 @@ function mapDbStats(row: Record<string, unknown>, userId: string): PlayerStats {
     wins,
     losses: Number(row.losses ?? Math.max(0, total - wins)),
     winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
-    currentStreak: Number(row.current_streak ?? 0),
-    bestStreak: Number(row.best_streak ?? 0),
-    capturesMade: Number(row.captures_made ?? 0),
-    tokensFinished: Number(row.tokens_finished ?? 0),
-    rankPosition: row.rank_position != null ? Number(row.rank_position) : null,
+    currentStreak: Number(row.currentStreak ?? 0),
+    bestStreak: Number(row.bestStreak ?? 0),
+    capturesMade: Number(row.capturesMade ?? 0),
+    tokensFinished: Number(row.tokensFinished ?? 0),
+    rankPosition: row.rankPosition != null ? Number(row.rankPosition) : null,
   };
 }
 
-let authSubscriptionCleanup: (() => void) | null = null;
+function emptyStats(userId: string): PlayerStats {
+  return {
+    userId,
+    totalMatches: 0,
+    wins: 0,
+    losses: 0,
+    winRate: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    capturesMade: 0,
+    tokensFinished: 0,
+    rankPosition: null,
+  };
+}
+
+let authUnsubscribe: (() => void) | null = null;
+let inFlightInitPromise: Promise<void> | null = null;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
@@ -114,138 +206,138 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   initialize: async () => {
     if (get().isInitialized) return;
-    set({ isLoading: true, error: null });
-
-    const supabase = getSupabaseClient();
-    if (!supabase || !isSupabaseConfigured) {
-      const savedGuest =
-        typeof window !== 'undefined' ? window.localStorage.getItem(GUEST_STORAGE_KEY) : null;
-      if (savedGuest) {
-        try {
-          const guestProfile = JSON.parse(savedGuest) as UserProfile;
-          set({
-            profile: guestProfile,
-            stats: {
-              userId: guestProfile.id,
-              totalMatches: 0,
-              wins: 0,
-              losses: 0,
-              winRate: 0,
-              currentStreak: 0,
-              bestStreak: 0,
-              capturesMade: 0,
-              tokensFinished: 0,
-              rankPosition: null,
-            },
-            isInitialized: true,
-            isLoading: false,
-          });
-          return;
-        } catch {
-          window.localStorage.removeItem(GUEST_STORAGE_KEY);
-        }
-      }
-      set({ isInitialized: true, isLoading: false });
+    if (inFlightInitPromise) {
+      await inFlightInitPromise;
       return;
     }
 
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        set({ error: error.message, isInitialized: true, isLoading: false });
-        return;
-      }
+    inFlightInitPromise = (async () => {
+      set({ isLoading: true, error: null });
 
-      if (data.session) {
-        set({ session: data.session });
-        await get().refreshProfile();
-      } else if (typeof window !== 'undefined') {
-        const savedGuest = window.localStorage.getItem(GUEST_STORAGE_KEY);
+      const services = getFirebaseServices();
+      if (!services || !isFirebaseConfigured) {
+        const savedGuest =
+          typeof window !== 'undefined' ? window.localStorage.getItem(GUEST_STORAGE_KEY) : null;
         if (savedGuest) {
           try {
             const guestProfile = JSON.parse(savedGuest) as UserProfile;
-            set({ profile: guestProfile });
+            set({
+              profile: guestProfile,
+              stats: emptyStats(guestProfile.id),
+              isInitialized: true,
+              isLoading: false,
+            });
+            return;
           } catch {
             window.localStorage.removeItem(GUEST_STORAGE_KEY);
           }
         }
+        set({ isInitialized: true, isLoading: false });
+        return;
       }
 
-      if (!authSubscriptionCleanup) {
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-          set({ session: nextSession });
-          if (nextSession) {
-            if (typeof window !== 'undefined') {
-              window.localStorage.removeItem(GUEST_STORAGE_KEY);
-            }
-            void get().refreshProfile();
+      try {
+        // Resolve mobile Google OAuth redirect result if present
+        await getRedirectResult(services.auth).catch(() => null);
+
+        await new Promise<void>((resolve) => {
+          let resolved = false;
+          if (!authUnsubscribe) {
+            authUnsubscribe = onAuthStateChanged(services.auth, async (user) => {
+              set({ session: user });
+              if (user) {
+                if (typeof window !== 'undefined') {
+                  window.localStorage.removeItem(GUEST_STORAGE_KEY);
+                }
+                if (!user.emailVerified && user.email) {
+                  set({ pendingVerificationEmail: user.email });
+                } else {
+                  set({ pendingVerificationEmail: null });
+                }
+                await get().refreshProfile();
+              } else {
+                const current = get().profile;
+                if (current && !current.isGuest) {
+                  set({ profile: null, stats: null, needsProfileSetup: false });
+                } else if (!current && typeof window !== 'undefined') {
+                  const savedGuest = window.localStorage.getItem(GUEST_STORAGE_KEY);
+                  if (savedGuest) {
+                    try {
+                      const guestProfile = JSON.parse(savedGuest) as UserProfile;
+                      set({ profile: guestProfile, stats: emptyStats(guestProfile.id) });
+                    } catch {
+                      window.localStorage.removeItem(GUEST_STORAGE_KEY);
+                    }
+                  }
+                }
+              }
+              if (!resolved) {
+                resolved = true;
+                resolve();
+              }
+            });
           } else {
-            const current = get().profile;
-            if (current && !current.isGuest) {
-              set({ profile: null, stats: null, needsProfileSetup: false });
-            }
+            resolve();
           }
         });
-        authSubscriptionCleanup = () => subscription.unsubscribe();
+      } finally {
+        set({ isInitialized: true, isLoading: false });
+        inFlightInitPromise = null;
       }
-    } finally {
-      set({ isInitialized: true, isLoading: false });
-    }
+    })();
+
+    await inFlightInitPromise;
   },
 
   refreshProfile: async () => {
-    const supabase = getSupabaseClient();
-    const session = get().session;
-    if (!supabase || !session?.user) return;
+    const services = getFirebaseServices();
+    if (!services) return;
 
-    const { data: profileRow, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', session.user.id)
-      .maybeSingle();
-
-    if (profileError) {
-      set({ error: profileError.message });
-      return;
+    const user = get().session ?? services.auth.currentUser;
+    if (!user) return;
+    if (!get().session) {
+      set({ session: user });
     }
 
-    const emailVerified = Boolean(session.user.email_confirmed_at);
+    try {
+      const profRef = doc(services.db, 'profiles', user.uid);
+      let profSnap = await getDoc(profRef);
 
-    if (!profileRow) {
-      const metadata = session.user.user_metadata ?? {};
-      const fallbackUsername =
-        typeof metadata.username === 'string' && metadata.username.length >= 3
-          ? metadata.username
-          : `player_${session.user.id.slice(0, 6)}`;
-      const fallbackDisplay =
-        typeof metadata.full_name === 'string'
-          ? metadata.full_name
-          : typeof metadata.display_name === 'string'
-            ? metadata.display_name
-            : fallbackUsername;
+      if (!profSnap.exists()) {
+        try {
+          const bootstrapped = await callBackendFunction<
+            { username?: string; displayName?: string; avatarUrl?: string | null },
+            { profile?: Record<string, unknown>; stats?: Record<string, unknown> | null }
+          >('bootstrapProfile', {
+            username: user.email?.split('@')[0],
+            displayName: user.displayName ?? undefined,
+            avatarUrl: user.photoURL ?? null,
+          });
+          if (bootstrapped.profile) {
+            const mapped = mapDocProfile(user.uid, bootstrapped.profile, user.emailVerified);
+            set({
+              profile: mapped,
+              stats: bootstrapped.stats ? mapDocStats(bootstrapped.stats, user.uid) : emptyStats(user.uid),
+              needsProfileSetup: !mapped.username || mapped.username.startsWith('player_'),
+            });
+            return;
+          }
+        } catch {
+          // Fallback read in case Cloud Function isn't deployed yet
+        }
+        profSnap = await getDoc(profRef);
+      }
 
-      const { data: created, error: insertError } = await supabase
-        .from('profiles')
-        .insert({
-          id: session.user.id,
-          username: fallbackUsername,
-          display_name: fallbackDisplay,
-          avatar_preset: 'crown',
-        })
-        .select('*')
-        .single();
-
-      if (insertError) {
+      if (!profSnap.exists()) {
+        const fallbackUsername = `player_${user.uid.slice(0, 6)}`;
         set({
           needsProfileSetup: true,
           profile: {
-            id: session.user.id,
-            playerCode: `LA-${session.user.id.slice(0, 6).toUpperCase()}`,
+            id: user.uid,
+            playerCode: `LA-${user.uid.slice(0, 8).toUpperCase()}`,
             username: fallbackUsername,
-            displayName: fallbackDisplay,
-            avatarUrl: null,
+            displayName: user.displayName || fallbackUsername,
+            avatarUrl: user.photoURL ?? null,
             avatarPreset: 'crown',
             bio: '',
             level: 1,
@@ -255,192 +347,313 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             role: 'player',
             isBanned: false,
             isGuest: false,
-            emailVerified,
+            emailVerified: user.emailVerified,
             lastDailyClaimAt: null,
             createdAt: new Date().toISOString(),
           },
+          stats: emptyStats(user.uid),
         });
         return;
       }
 
-      set({
-        profile: mapDbProfile(created as Record<string, unknown>, emailVerified),
-        needsProfileSetup: false,
-      });
-    } else {
-      const mapped = mapDbProfile(profileRow as Record<string, unknown>, emailVerified);
+      const mapped = mapDocProfile(
+        user.uid,
+        profSnap.data() as Record<string, unknown>,
+        user.emailVerified
+      );
       set({
         profile: mapped,
-        needsProfileSetup: !mapped.username || mapped.username.startsWith('user_'),
+        needsProfileSetup: !mapped.username,
       });
-    }
 
-    const { data: statsRow } = await supabase
-      .from('player_statistics')
-      .select('*')
-      .eq('user_id', session.user.id)
-      .maybeSingle();
-
-    if (statsRow) {
-      set({ stats: mapDbStats(statsRow as Record<string, unknown>, session.user.id) });
-    } else {
-      set({
-        stats: {
-          userId: session.user.id,
-          totalMatches: 0,
-          wins: 0,
-          losses: 0,
-          winRate: 0,
-          currentStreak: 0,
-          bestStreak: 0,
-          capturesMade: 0,
-          tokensFinished: 0,
-          rankPosition: null,
-        },
-      });
+      const statSnap = await getDoc(doc(services.db, 'playerStatistics', user.uid));
+      if (statSnap.exists()) {
+        set({ stats: mapDocStats(statSnap.data() as Record<string, unknown>, user.uid) });
+      } else {
+        set({ stats: emptyStats(user.uid) });
+      }
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not load player profile.' });
     }
   },
 
   signInWithEmail: async (email, password) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const services = getFirebaseServices();
+    if (!services) {
       return {
         ok: false,
-        error: 'Supabase is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env or continue as Guest for local/bot play.',
+        error: 'Firebase is not configured yet. Add VITE_FIREBASE_* keys in .env or continue as Guest for local play.',
       };
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
     set({ isLoading: true, error: null });
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    set({ isLoading: false });
-
-    if (error) {
-      if (error.message.toLowerCase().includes('email not confirmed')) {
-        set({ pendingVerificationEmail: email });
-      }
-      set({ error: error.message });
-      return { ok: false, error: error.message };
-    }
-
-    if (data.session) {
+    try {
+      const cred = await signInWithEmailAndPassword(services.auth, normalizedEmail, password);
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem(GUEST_STORAGE_KEY);
       }
-      set({ session: data.session, pendingVerificationEmail: null });
+      set({
+        session: cred.user,
+        pendingVerificationEmail: cred.user.emailVerified ? null : normalizedEmail,
+        error: null,
+      });
       await get().refreshProfile();
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Sign in failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
-    return { ok: true };
   },
 
   signUpWithEmail: async ({ email, password, username, displayName }) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const services = getFirebaseServices();
+    if (!services) {
       return {
         ok: false,
-        error: 'Supabase is not configured yet. Add your project keys in .env or enter Guest Mode for local play.',
+        error: 'Firebase is not configured yet. Add VITE_FIREBASE_* keys in .env or enter Guest Mode for local play.',
       };
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanUsername = username.trim();
+    const cleanDisplay = displayName.trim();
+
     set({ isLoading: true, error: null });
-    const redirectTo = `${getAppOriginUrl()}/auth/callback`;
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectTo,
-        data: {
-          username,
-          display_name: displayName,
-        },
-      },
-    });
-    set({ isLoading: false });
+    try {
+      // Reserve check on usernames collection cleanly before creating Firebase Auth account
+      const unameSnap = await getDoc(doc(services.db, 'usernames', cleanUsername.toLowerCase())).catch(
+        () => null
+      );
+      if (unameSnap?.exists()) {
+        const takenMsg = 'That username is already taken. Choose another player handle.';
+        set({ error: takenMsg });
+        return { ok: false, error: takenMsg };
+      }
 
-    if (error) {
-      set({ error: error.message });
-      return { ok: false, error: error.message };
-    }
+      const cred = await createUserWithEmailAndPassword(services.auth, normalizedEmail, password);
+      await firebaseUpdateProfile(cred.user, { displayName: cleanDisplay }).catch(() => {});
 
-    if (data.session) {
-      set({ session: data.session, pendingVerificationEmail: null });
+      try {
+        await callBackendFunction('bootstrapProfile', {
+          username: cleanUsername,
+          displayName: cleanDisplay,
+          avatarPreset: 'crown',
+        });
+      } catch {
+        // refreshProfile creates safe fallback if functions are not yet deployed
+      }
+
+      await sendEmailVerification(cred.user, {
+        url: getAuthRedirectUrl('/auth/callback'),
+        handleCodeInApp: false,
+      }).catch(() => {});
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(GUEST_STORAGE_KEY);
+      }
+
+      set({
+        session: cred.user,
+        pendingVerificationEmail: cred.user.emailVerified ? null : normalizedEmail,
+        error: null,
+      });
       await get().refreshProfile();
-      return { ok: true, needsVerification: false };
+      return { ok: true, needsVerification: !cred.user.emailVerified };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Registration failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
+  },
 
-    set({ pendingVerificationEmail: email });
-    return { ok: true, needsVerification: true };
+  applyEmailActionCode: async (oobCode) => {
+    const services = getFirebaseServices();
+    if (!services) {
+      return { ok: false, error: 'Firebase is not configured yet.' };
+    }
+    try {
+      await applyActionCode(services.auth, oobCode);
+      if (services.auth.currentUser) {
+        await reload(services.auth.currentUser);
+        set({
+          session: services.auth.currentUser,
+          pendingVerificationEmail: services.auth.currentUser.emailVerified
+            ? null
+            : services.auth.currentUser.email,
+        });
+        await get().refreshProfile();
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatAuthErrorMessage(err instanceof Error ? err.message : 'Verification link invalid.'),
+      };
+    }
+  },
+
+  verifyResetActionCode: async (oobCode) => {
+    const services = getFirebaseServices();
+    if (!services) {
+      return { ok: false, error: 'Firebase is not configured yet.' };
+    }
+    try {
+      const email = await verifyPasswordResetCode(services.auth, oobCode);
+      return { ok: true, email };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatAuthErrorMessage(err instanceof Error ? err.message : 'Invalid recovery link.'),
+      };
+    }
+  },
+
+  confirmResetWithCode: async (oobCode, newPassword) => {
+    const services = getFirebaseServices();
+    if (!services) {
+      return { ok: false, error: 'Firebase is not configured yet.' };
+    }
+    set({ isLoading: true, error: null });
+    try {
+      await confirmPasswordReset(services.auth, oobCode, newPassword);
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Reset failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  reloadVerificationStatus: async () => {
+    const services = getFirebaseServices();
+    const user = services?.auth.currentUser;
+    if (!services || !user) {
+      return { ok: false, verified: false, error: 'Sign in first to check verification status.' };
+    }
+    try {
+      await reload(user);
+      set({ session: user });
+      if (user.emailVerified) {
+        set({ pendingVerificationEmail: null });
+        await get().refreshProfile();
+        return { ok: true, verified: true };
+      }
+      return {
+        ok: true,
+        verified: false,
+        error: 'Still waiting for email verification. Click the link in your inbox, then tap Check Again.',
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        verified: false,
+        error: formatAuthErrorMessage(err instanceof Error ? err.message : 'Could not refresh status.'),
+      };
+    }
   },
 
   signInWithGoogle: async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const services = getFirebaseServices();
+    if (!services) {
       return {
         ok: false,
-        error: 'Google OAuth requires Supabase credentials in .env.',
+        error: 'Google Sign-In requires Firebase credentials in .env.',
       };
     }
     set({ isLoading: true, error: null });
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${getAppOriginUrl()}/auth/callback`,
-      },
-    });
-    set({ isLoading: false });
-    if (error) {
-      set({ error: error.message });
-      return { ok: false, error: error.message };
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await signInWithRedirect(services.auth, provider);
+        return { ok: true };
+      }
+      const cred = await signInWithPopup(services.auth, provider);
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(GUEST_STORAGE_KEY);
+      }
+      set({ session: cred.user, pendingVerificationEmail: null, error: null });
+      await get().refreshProfile();
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Google sign-in failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
-    return { ok: true };
   },
 
   sendPasswordReset: async (email) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      return { ok: false, error: 'Supabase is not configured yet.' };
+    const services = getFirebaseServices();
+    if (!services) {
+      return { ok: false, error: 'Firebase is not configured yet.' };
     }
     set({ isLoading: true, error: null });
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${getAppOriginUrl()}/auth/reset-password`,
-    });
-    set({ isLoading: false });
-    if (error) {
-      set({ error: error.message });
-      return { ok: false, error: error.message };
+    try {
+      await sendPasswordResetEmail(services.auth, email.trim().toLowerCase(), {
+        url: getAuthRedirectUrl('/auth/reset-password'),
+        handleCodeInApp: false,
+      });
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Reset email failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
-    return { ok: true };
   },
 
   updatePassword: async (newPassword) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      return { ok: false, error: 'Supabase is not configured yet.' };
+    const services = getFirebaseServices();
+    const user = services?.auth.currentUser;
+    if (!services || !user) {
+      return { ok: false, error: 'No active authenticated user for password update.' };
     }
     set({ isLoading: true, error: null });
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    set({ isLoading: false });
-    if (error) {
-      set({ error: error.message });
-      return { ok: false, error: error.message };
+    try {
+      await firebaseUpdatePassword(user, newPassword);
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Password update failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
-    return { ok: true };
   },
 
-  resendVerificationEmail: async (email) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      return { ok: false, error: 'Supabase is not configured yet.' };
+  resendVerificationEmail: async () => {
+    const services = getFirebaseServices();
+    const user = services?.auth.currentUser;
+    if (!services || !user) {
+      return { ok: false, error: 'Sign in first so Firebase can resend your verification link.' };
     }
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email,
-      options: { emailRedirectTo: `${getAppOriginUrl()}/auth/callback` },
-    });
-    if (error) {
-      return { ok: false, error: error.message };
+    try {
+      await sendEmailVerification(user, {
+        url: getAuthRedirectUrl('/auth/callback'),
+        handleCodeInApp: false,
+      });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatAuthErrorMessage(err instanceof Error ? err.message : 'Resend failed.'),
+      };
     }
-    return { ok: true };
   },
+
+  clearPendingVerification: () => set({ pendingVerificationEmail: null }),
 
   enterGuestMode: (displayName) => {
     const guest = createGuestProfile(displayName);
@@ -450,18 +663,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       session: null,
       profile: guest,
-      stats: {
-        userId: guest.id,
-        totalMatches: 0,
-        wins: 0,
-        losses: 0,
-        winRate: 0,
-        currentStreak: 0,
-        bestStreak: 0,
-        capturesMade: 0,
-        tokensFinished: 0,
-        rankPosition: null,
-      },
+      stats: emptyStats(guest.id),
       needsProfileSetup: false,
       error: null,
       isInitialized: true,
@@ -487,42 +689,63 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return { ok: true };
     }
 
-    const supabase = getSupabaseClient();
-    if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+    const services = getFirebaseServices();
+    if (!services) return { ok: false, error: 'Firebase unavailable.' };
 
     set({ isLoading: true, error: null });
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({
-        username: updates.username,
-        display_name: updates.displayName,
-        bio: updates.bio,
-        avatar_preset: updates.avatarPreset,
-      })
-      .eq('id', current.id)
-      .select('*')
-      .single();
-    set({ isLoading: false });
+    try {
+      try {
+        const res = await callBackendFunction<
+          typeof updates,
+          { profile?: Record<string, unknown> }
+        >('updateProfileHandle', updates);
+        if (res.profile) {
+          set({
+            profile: mapDocProfile(current.id, res.profile, current.emailVerified),
+            needsProfileSetup: false,
+          });
+          return { ok: true };
+        }
+      } catch (fnErr) {
+        const errCode = (fnErr as { code?: string })?.code ?? '';
+        if (errCode.includes('already-exists') || errCode.includes('invalid-argument')) {
+          throw fnErr;
+        }
+        // Fallback direct owner update on Firestore non-privileged fields
+        await updateDoc(doc(services.db, 'profiles', current.id), {
+          username: updates.username,
+          usernameLower: updates.username.toLowerCase(),
+          displayName: updates.displayName,
+          bio: updates.bio,
+          avatarPreset: updates.avatarPreset,
+          updatedAt: new Date().toISOString(),
+        });
+      }
 
-    if (error) {
-      set({ error: error.message });
-      return { ok: false, error: error.message };
+      if (services.auth.currentUser) {
+        await firebaseUpdateProfile(services.auth.currentUser, {
+          displayName: updates.displayName,
+        }).catch(() => {});
+      }
+
+      await get().refreshProfile();
+      return { ok: true };
+    } catch (err) {
+      const msg = formatAuthErrorMessage(err instanceof Error ? err.message : 'Profile update failed.');
+      set({ error: msg });
+      return { ok: false, error: msg };
+    } finally {
+      set({ isLoading: false });
     }
-
-    set({
-      profile: mapDbProfile(data as Record<string, unknown>, current.emailVerified),
-      needsProfileSetup: false,
-    });
-    return { ok: true };
   },
 
   signOut: async () => {
-    const supabase = getSupabaseClient();
+    const services = getFirebaseServices();
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(GUEST_STORAGE_KEY);
     }
-    if (supabase && get().session) {
-      await supabase.auth.signOut();
+    if (services?.auth.currentUser) {
+      await firebaseSignOut(services.auth).catch(() => {});
     }
     set({
       session: null,

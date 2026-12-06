@@ -19,9 +19,10 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Avatar } from '@/components/common/Avatar';
 import { Skeleton } from '@/components/common/Skeleton';
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
-import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { formatCoins, getLevelProgress } from '@/utils/xp';
 import { roomCodeSchema } from '@/utils/validation';
 import type { FriendSummary, MatchSummary } from '@/types/domain';
@@ -37,81 +38,69 @@ export default function DashboardPage() {
   const [onlineFriends, setOnlineFriends] = useState<FriendSummary[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
-  const canFetchRemote = Boolean(isSupabaseConfigured && profile && !profile.isGuest);
+  const canFetchRemote = Boolean(isFirebaseConfigured && profile && !profile.isGuest);
   const loadingActivity = Boolean(canFetchRemote && profile && loadedUserId !== profile.id);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !isSupabaseConfigured || !profile || profile.isGuest) return;
+    const services = getFirebaseServices();
+    if (!services || !isFirebaseConfigured || !profile || profile.isGuest) return;
 
     let cancelled = false;
     const currentUserId = profile.id;
 
     void (async () => {
       try {
-        const [matchResponse, friendResponse] = await Promise.all([
-          supabase
-            .from('match_players')
-            .select(
-              'placement, coins_earned, xp_earned, matches(id, mode, status, player_count, winner_user_id, winner_color, ended_at, created_at)',
+        const [matchSnap, friendSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(services.db, 'matchPlayers'),
+              where('userId', '==', currentUserId),
+              orderBy('createdAt', 'desc'),
+              limit(5)
             )
-            .eq('user_id', currentUserId)
-            .order('created_at', { ascending: false })
-            .limit(5),
-          supabase
-            .from('friendships')
-            .select(
-              'friend:profiles!friendships_friend_id_fkey(id, username, display_name, avatar_preset, avatar_url, level)',
+          ),
+          getDocs(
+            query(
+              collection(services.db, 'friendships'),
+              where('userId', '==', currentUserId),
+              limit(6)
             )
-            .eq('user_id', currentUserId)
-            .limit(6),
+          ),
         ]);
 
-        if (matchResponse.error) throw matchResponse.error;
-        if (friendResponse.error) throw friendResponse.error;
         if (cancelled) return;
 
-        if (Array.isArray(matchResponse.data)) {
-          const parsedMatches: MatchSummary[] = matchResponse.data
-            .map((row) => {
-              const match = (row as Record<string, unknown>).matches as Record<string, unknown> | null;
-              if (!match) return null;
-              return {
-                id: String(match.id),
-                mode: match.mode as MatchSummary['mode'],
-                status: match.status as MatchSummary['status'],
-                playerCount: (Number(match.player_count) || 4) as MatchSummary['playerCount'],
-                winnerUserId: match.winner_user_id ? String(match.winner_user_id) : null,
-                winnerColor: (match.winner_color as MatchSummary['winnerColor']) ?? null,
-                placement: row.placement != null ? Number(row.placement) : null,
-                coinsEarned: Number(row.coins_earned ?? 0),
-                xpEarned: Number(row.xp_earned ?? 0),
-                endedAt: match.ended_at ? String(match.ended_at) : null,
-                createdAt: String(match.created_at),
-              };
-            })
-            .filter((item): item is MatchSummary => item !== null);
-          setRecentMatches(parsedMatches);
-        }
+        const parsedMatches: MatchSummary[] = matchSnap.docs.map((d) => {
+          const row = d.data();
+          return {
+            id: String(row.matchId ?? d.id),
+            mode: row.mode as MatchSummary['mode'],
+            status: row.status as MatchSummary['status'],
+            playerCount: (Number(row.playerCount) || 4) as MatchSummary['playerCount'],
+            winnerUserId: row.winnerUserId ? String(row.winnerUserId) : null,
+            winnerColor: (row.winnerColor as MatchSummary['winnerColor']) ?? null,
+            placement: row.placement != null ? Number(row.placement) : null,
+            coinsEarned: Number(row.coinsEarned ?? 0),
+            xpEarned: Number(row.xpEarned ?? 0),
+            endedAt: row.endedAt ? String(row.endedAt) : null,
+            createdAt: String(row.createdAt ?? new Date().toISOString()),
+          };
+        });
+        setRecentMatches(parsedMatches);
 
-        if (Array.isArray(friendResponse.data)) {
-          const parsedFriends: FriendSummary[] = friendResponse.data
-            .map((row) => {
-              const friend = (row as Record<string, unknown>).friend as Record<string, unknown> | null;
-              if (!friend) return null;
-              return {
-                id: String(friend.id),
-                username: String(friend.username),
-                displayName: String(friend.display_name),
-                avatarPreset: String(friend.avatar_preset ?? 'crown'),
-                avatarUrl: friend.avatar_url ? String(friend.avatar_url) : null,
-                level: Number(friend.level ?? 1),
-                isOnline: false,
-              };
-            })
-            .filter((item): item is FriendSummary => item !== null);
-          setOnlineFriends(parsedFriends);
-        }
+        const parsedFriends: FriendSummary[] = friendSnap.docs.map((d) => {
+          const row = d.data();
+          return {
+            id: String(row.friendId),
+            username: String(row.friendUsername ?? 'player'),
+            displayName: String(row.friendDisplayName ?? 'Arena Friend'),
+            avatarPreset: String(row.friendAvatarPreset ?? 'crown'),
+            avatarUrl: row.friendAvatarUrl ? String(row.friendAvatarUrl) : null,
+            level: Number(row.friendLevel ?? 1),
+            isOnline: false,
+          };
+        });
+        setOnlineFriends(parsedFriends);
       } catch (err) {
         if (!cancelled) {
           pushToast({
@@ -150,12 +139,12 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         {/* Commander Hero Banner + Coin Vault */}
-        <div className="grid gap-5 lg:grid-cols-12">
-          <Card variant="bezel" className="lg:col-span-8 flex flex-col justify-between gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
+        <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
+          <Card variant="bezel" className="lg:col-span-8 flex flex-col justify-between gap-5 sm:gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                 <Avatar
                   name={profile.displayName}
                   preset={profile.avatarPreset}
@@ -163,23 +152,23 @@ export default function DashboardPage() {
                   size="lg"
                   isOnline={!profile.isGuest}
                 />
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-2xl sm:text-3xl font-black text-white">
+                    <h1 className="font-display text-xl sm:text-3xl font-black text-white truncate">
                       {profile.displayName}
                     </h1>
                     <Badge tone={profile.isGuest ? 'amber' : 'indigo'}>
                       {profile.isGuest ? 'Guest' : `Lv. ${xpProgress.level}`}
                     </Badge>
                   </div>
-                  <p className="text-xs text-violet-200 mt-1">
+                  <p className="text-xs text-violet-200 mt-1 break-all">
                     @{profile.username} &bull; ID:{' '}
                     <span className="font-mono-code font-semibold text-amber-300">{profile.playerCode}</span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
                 <Button
                   variant="primary"
                   onClick={() => navigate('/lobby')}

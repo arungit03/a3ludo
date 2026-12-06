@@ -17,8 +17,6 @@
     background-image:
       radial-gradient(ellipse 76% 52% at 100% 0%, rgba(126, 72, 224, 0.2) 0%, transparent 72%),
       radial-gradient(ellipse 64% 52% at 0% 100%, rgba(90, 51, 157, 0.14) 0%, transparent 70%);
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
     overflow-x: hidden;
     font-variant-numeric: tabular-nums;
   }
@@ -346,11 +344,11 @@ input[type="radio"] {
 }
 
 .safe-pb {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
 .safe-pt {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
 }
 
 @media (prefers-reduced-motion: reduce) {

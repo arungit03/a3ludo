@@ -11,10 +11,10 @@ import {
   applyServerDiceRoll,
   applyServerTokenMove,
   initializeMatchState,
-} from '../../supabase/functions/_shared/ludo-engine.ts';
+} from '../../functions/src/shared/ludo-engine.ts';
 
-describe('Phase 3 — Server/Client Engine Parity & Security Invariants', () => {
-  it('keeps client engine and Edge Function engine 100% deterministic and synchronized', () => {
+describe('Phase 3 — Firebase Engine Parity & Security Invariants', () => {
+  it('keeps client engine and Cloud Function engine 100% deterministic and synchronized', () => {
     const rules = createRulesConfig('classic', 2);
     const clientState = initializeGame({
       matchId: 'parity-1',
@@ -56,41 +56,46 @@ describe('Phase 3 — Server/Client Engine Parity & Security Invariants', () => 
     expect(sDup.ok).toBe(false);
   });
 
-  it('enables RLS on all core tables and never exposes service role key in src/', () => {
-    const rlsSql = fs.readFileSync(
-      path.resolve(import.meta.dirname, '../../supabase/migrations/202612050004_rls_and_atomic_rpcs.sql'),
-      'utf8'
-    );
+  it('enforces least-privilege Firestore Security Rules and zero Supabase or server-secret leakage', () => {
+    const rulesPath = path.resolve(import.meta.dirname, '../../firestore.rules');
+    const rules = fs.readFileSync(rulesPath, 'utf8');
 
-    const requiredTables = [
+    const requiredCollections = [
       'profiles',
-      'player_statistics',
+      'usernames',
+      'playerStatistics',
+      'matchPlayers',
+      'friendRequests',
       'friendships',
-      'friend_requests',
-      'game_rooms',
-      'room_players',
-      'matches',
-      'match_players',
-      'game_actions',
-      'game_chat',
-      'player_inventory',
-      'coin_transactions',
-      'achievements',
-      'player_achievements',
-      'leaderboard_entries',
-      'tournaments',
-      'tournament_players',
-      'tournament_matches',
-      'user_reports',
+      'blockedUsers',
       'notifications',
-      'admin_audit_logs',
+      'gameRooms',
+      'matches',
+      'matchmakingQueue',
+      'coinTransactions',
+      'playerAchievements',
+      'userReports',
+      'adminAuditLogs',
+      'achievements',
+      'tournaments',
+      'leaderboardEntries',
+      'platformSettings',
     ];
 
-    for (const table of requiredTables) {
-      expect(rlsSql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+    for (const coll of requiredCollections) {
+      expect(rules).toContain(coll);
     }
+    expect(rules).toContain('match /{document=**}');
+    expect(rules).toContain('allow read, write: if false');
 
-    // Verify no frontend file references SUPABASE_SERVICE_ROLE_KEY
+    // Verify Supabase directory and client module are completely removed
+    expect(fs.existsSync(path.resolve(import.meta.dirname, '../../supabase'))).toBe(false);
+    expect(fs.existsSync(path.resolve(import.meta.dirname, '../../src/services/supabase.ts'))).toBe(false);
+
+    const pkgJson = fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8');
+    expect(pkgJson).not.toContain('@supabase/supabase-js');
+
+    // Verify no frontend file references Supabase or Firebase Admin credentials
     const srcRoot = path.resolve(import.meta.dirname, '../../src');
     const walk = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -100,7 +105,8 @@ describe('Phase 3 — Server/Client Engine Parity & Security Invariants', () => 
 
     for (const file of walk(srcRoot)) {
       const content = fs.readFileSync(file, 'utf8');
-      expect(content).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+      expect(content.toLowerCase()).not.toContain('supabase');
+      expect(content).not.toContain('firebase-admin');
     }
   });
 });

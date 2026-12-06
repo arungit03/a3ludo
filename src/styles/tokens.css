@@ -81,13 +81,12 @@
   --glass-blur-light: 8px;
   --glass-blur: 12px;
   --glass-blur-heavy: 18px;
-  --radius-xs: 0.5rem;
-  --radius-sm: 0.75rem;
+  --arena-radius-xs: 0.5rem;
+  --arena-radius-sm: 0.75rem;
   --radius-card: 1.25rem;
-  --radius-control: 0.875rem;
-  --radius-lg: 1.5rem;
-  --radius-xl: 2rem;
-  --radius-full: 9999px;
+  --radius-control: 0.75rem;
+  --arena-radius-lg: 1.5rem;
+  --arena-radius-xl: 2rem;
 
   --touch-target-min: 48px;
 

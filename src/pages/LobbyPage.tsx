@@ -26,7 +26,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { useGameStore } from '@/stores/gameStore';
 import { useToastStore } from '@/stores/toastStore';
-import { isSupabaseConfigured } from '@/services/supabase';
+import { isFirebaseConfigured } from '@/services/firebase';
 import {
   createOnlineRoom,
   fetchRoomSnapshot,
@@ -135,8 +135,8 @@ export default function LobbyPage() {
       if (snap) {
         setActiveRoom(snap.room);
         setRoomPlayers(snap.players);
-        if (snap.room.status === 'in_progress' && snap.room.match_id) {
-          navigate(`/play/${snap.room.match_id}`);
+        if (snap.room.status === 'in_progress' && snap.room.matchId) {
+          navigate(`/play/${snap.room.matchId}`);
         }
       }
     },
@@ -144,7 +144,7 @@ export default function LobbyPage() {
   );
 
   useEffect(() => {
-    if (!routeRoomCode || !isSupabaseConfigured || !profile || profile.isGuest) return;
+    if (!routeRoomCode || !isFirebaseConfigured || !profile || profile.isGuest) return;
     let active = true;
     (async () => {
       try {
@@ -170,16 +170,16 @@ export default function LobbyPage() {
     return subscribeRoomChannel(activeRoom.id, profile.id, {
       onRoomUpdate: (nextRoom) => {
         setActiveRoom(nextRoom);
-        if (nextRoom.status === 'in_progress' && nextRoom.match_id) {
-          navigate(`/play/${nextRoom.match_id}`);
+        if (nextRoom.status === 'in_progress' && nextRoom.matchId) {
+          navigate(`/play/${nextRoom.matchId}`);
         }
       },
-      onPlayersChange: () => {
-        void loadRoomByCode(activeRoom.room_code);
+      onPlayersChange: (players) => {
+        setRoomPlayers(players);
       },
       onPresenceSync: (ids) => setOnlinePresentIds(ids),
     });
-  }, [activeRoom, profile, loadRoomByCode, navigate]);
+  }, [activeRoom, profile, navigate]);
 
   const seatColors = getSeatColorsForCount(playerCount);
   const activeModeMeta = MODE_OPTIONS.find((m) => m.id === selectedMode) ?? MODE_OPTIONS[3]!;
@@ -200,10 +200,10 @@ export default function LobbyPage() {
     );
 
   const handleCreateOnlineRoom = async () => {
-    if (!profile || profile.isGuest || !isSupabaseConfigured) {
+    if (!profile || profile.isGuest || !isFirebaseConfigured) {
       pushToast({
-        title: 'Online account & Supabase required',
-        description: 'Sign in with an Arena account configured with Supabase to host online rooms.',
+        title: 'Online account & Firebase required',
+        description: 'Sign in with an Arena account configured with Firebase to host online rooms.',
         variant: 'warning',
       });
       return;
@@ -219,9 +219,9 @@ export default function LobbyPage() {
         visibility: selectedMode === 'quick_match' ? 'public' : 'private',
         rulesConfig: rules,
       });
-      await loadRoomByCode(room.room_code);
+      await loadRoomByCode(room.roomCode);
       pushToast({
-        title: `Room ${room.room_code} created`,
+        title: `Room ${room.roomCode} created`,
         description: 'Share the room code or invite link with challengers.',
         variant: 'success',
       });
@@ -242,7 +242,7 @@ export default function LobbyPage() {
       pushToast({ title: 'Enter a valid 6–8 character room code.', variant: 'warning' });
       return;
     }
-    if (!profile || profile.isGuest || !isSupabaseConfigured) {
+    if (!profile || profile.isGuest || !isFirebaseConfigured) {
       pushToast({
         title: 'Sign in required for online rooms',
         description: 'Guest sessions only support offline Pass & Play and Bots.',
@@ -304,30 +304,30 @@ export default function LobbyPage() {
   };
 
   const shareUrl = activeRoom
-    ? `${window.location.origin}/room/${activeRoom.room_code}`
+    ? `${window.location.origin}/room/${activeRoom.roomCode}`
     : joinCodeInput
       ? `${window.location.origin}/room/${joinCodeInput}`
       : `${window.location.origin}/lobby?mode=private_room`;
 
   if (activeRoom) {
-    const isHost = profile?.id === activeRoom.host_user_id;
-    const mySeat = roomPlayers.find((p) => p.user_id === profile?.id);
+    const isHost = profile?.id === activeRoom.hostUserId;
+    const mySeat = roomPlayers.find((p) => p.userId === profile?.id);
 
     return (
       <AppShell>
-        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 space-y-6">
+        <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 space-y-6">
           <Card variant="bezel" padding="lg" className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <Badge tone="amber">Room Code: {activeRoom.room_code}</Badge>
+                <Badge tone="amber">Room Code: {activeRoom.roomCode}</Badge>
                 <h1 className="mt-2 font-display text-2xl font-extrabold text-white">
-                  Waiting Room &bull; {activeRoom.max_players} Players
+                  Waiting Room &bull; {activeRoom.maxPlayers} Players
                 </h1>
                 <p className="mt-1 text-xs text-violet-200">
-                  Mode: {activeRoom.mode.replace(/_/g, ' ')} &bull; Rules: {activeRoom.rule_preset}
+                  Mode: {activeRoom.mode.replace(/_/g, ' ')} &bull; Rules: {activeRoom.rulePreset}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -347,22 +347,22 @@ export default function LobbyPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               {roomPlayers.map((rp) => {
-                const online = rp.user_id ? onlinePresentIds.includes(rp.user_id) : rp.is_bot;
+                const online = rp.userId ? onlinePresentIds.includes(rp.userId) : rp.isBot;
                 return (
                   <div
                     key={rp.id}
                     className="flex items-center justify-between rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3"
                   >
                     <div>
-                      <p className="text-sm font-bold text-white">{rp.display_name}</p>
+                      <p className="text-sm font-bold text-white">{rp.displayName}</p>
                       <p className="text-xs text-violet-200 capitalize">
-                        {rp.color} Seat #{rp.seat_index + 1} &bull;{' '}
+                        {rp.color} Seat #{rp.seatIndex + 1} &bull;{' '}
                         {online ? 'Connected' : 'Connecting...'}
                       </p>
                     </div>
-                    <Badge tone={rp.is_ready ? 'emerald' : 'slate'}>
+                    <Badge tone={rp.isReady ? 'emerald' : 'slate'}>
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{rp.is_ready ? 'Ready' : 'Waiting'}</span>
+                      <span>{rp.isReady ? 'Ready' : 'Waiting'}</span>
                     </Badge>
                   </div>
                 );
@@ -372,11 +372,11 @@ export default function LobbyPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-violet-400/25">
               {mySeat && (
                 <Button
-                  variant={mySeat.is_ready ? 'secondary' : 'primary'}
+                  variant={mySeat.isReady ? 'secondary' : 'primary'}
                   onClick={async () => {
                     try {
-                      await toggleRoomReady(mySeat.id, !mySeat.is_ready);
-                      await loadRoomByCode(activeRoom.room_code);
+                      await toggleRoomReady(activeRoom.id, mySeat.id, !mySeat.isReady);
+                      await loadRoomByCode(activeRoom.roomCode);
                     } catch (err) {
                       pushToast({
                         title: 'Could not update ready state',
@@ -386,7 +386,7 @@ export default function LobbyPage() {
                     }
                   }}
                 >
-                  {mySeat.is_ready ? 'Unmark Ready' : 'Mark Ready'}
+                  {mySeat.isReady ? 'Unmark Ready' : 'Mark Ready'}
                 </Button>
               )}
 
@@ -445,7 +445,7 @@ export default function LobbyPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Badge tone="indigo">Game Lobby</Badge>
@@ -458,7 +458,7 @@ export default function LobbyPage() {
           )}
         </div>
 
-        <section aria-label="Game modes" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="Game modes" className="grid gap-2.5 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {MODE_OPTIONS.map(({ id, title, subtitle, Icon, isOnlineOnly }) => {
             const active = selectedMode === id;
             return (
@@ -466,14 +466,14 @@ export default function LobbyPage() {
                 key={id}
                 type="button"
                 onClick={() => setSelectedMode(id)}
-                className={`flex items-start gap-3.5 rounded-2xl p-4 text-left border transition-all cursor-pointer min-h-[84px] ${
+                className={`flex items-center sm:items-start gap-3 rounded-2xl p-3.5 sm:p-4 text-left border transition-all cursor-pointer min-h-[72px] sm:min-h-[84px] ${
                   active
                     ? 'glass-card border-violet-300 shadow-[0_14px_32px_-8px_rgba(147,51,234,0.5)]'
                     : 'bg-[#200C4E]/80 border-violet-400/25 hover:border-violet-300/60'
                 }`}
               >
                 <div
-                  className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                  className={`h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0 border ${
                     active
                       ? 'bg-gradient-to-br from-violet-500 to-purple-600 border-violet-300 text-white'
                       : 'bg-violet-500/20 border-violet-400/35 text-violet-200'
@@ -483,12 +483,12 @@ export default function LobbyPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-white">{title}</span>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
+                    <span className="font-display text-sm font-bold text-white truncate">{title}</span>
+                    <span className="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
                       {isOnlineOnly ? 'Online' : 'Offline OK'}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-violet-200">{subtitle}</p>
+                  <p className="mt-0.5 text-xs text-violet-200 leading-snug">{subtitle}</p>
                 </div>
               </button>
             );

@@ -1,5 +1,6 @@
-import { getSupabaseClient } from '@/services/supabase';
-import { invokeSocialEdge } from '@/services/social';
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { getFirebaseServices } from '@/services/firebase';
+import { invokeSocialFunction } from '@/services/social';
 import type { CoinTransaction, TournamentSummary } from '@/types/domain';
 
 export interface AchievementStatus {
@@ -37,66 +38,73 @@ export interface TournamentPlayerRow {
 }
 
 export async function claimDailyLoginReward() {
-  return invokeSocialEdge<{
+  return invokeSocialFunction<{
     awardedCoins: number;
     awardedXp: number;
     balance: number;
-  }>('claim-reward', { rewardType: 'daily_login' });
+  }>('claimReward', { rewardType: 'daily_login' });
 }
 
 export async function claimAchievementReward(achievementCode: string) {
-  return invokeSocialEdge<{
+  return invokeSocialFunction<{
     awardedCoins: number;
     awardedXp: number;
     balance: number;
-  }>('claim-reward', { rewardType: 'achievement', achievementCode });
+  }>('claimReward', { rewardType: 'achievement', achievementCode });
 }
 
 export async function fetchRewardsData(userId: string): Promise<{
   transactions: CoinTransaction[];
   achievements: AchievementStatus[];
 }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return { transactions: [], achievements: [] };
+  const services = getFirebaseServices();
+  if (!services) return { transactions: [], achievements: [] };
 
-  const [{ data: txRows }, { data: achRows }] = await Promise.all([
-    supabase
-      .from('coin_transactions')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(25),
-    supabase
-      .from('achievements')
-      .select(
-        'id, code, title, description, target_value, reward_coins, reward_xp, player_achievements(progress, unlocked_at, reward_claimed_at)'
+  const [txSnap, achSnap, paSnap] = await Promise.all([
+    getDocs(
+      query(
+        collection(services.db, 'coinTransactions'),
+        where('userId', '==', userId),
+        orderBy('createdAt', 'desc'),
+        limit(25)
       )
-      .order('target_value', { ascending: true }),
+    ),
+    getDocs(query(collection(services.db, 'achievements'), orderBy('targetValue', 'asc'))),
+    getDocs(query(collection(services.db, 'playerAchievements'), where('userId', '==', userId))),
   ]);
 
-  const transactions: CoinTransaction[] = (txRows ?? []).map((r) => ({
-    id: String(r.id),
-    amount: Number(r.amount),
-    balanceAfter: Number(r.balance_after),
-    txType: r.tx_type as CoinTransaction['txType'],
-    description: String(r.description),
-    createdAt: String(r.created_at),
-  }));
+  const paByCode = new Map<string, Record<string, unknown>>();
+  for (const d of paSnap.docs) {
+    const data = d.data();
+    paByCode.set(String(data.achievementCode), data);
+  }
 
-  const achievements: AchievementStatus[] = (achRows ?? []).map((r) => {
-    const paList = r.player_achievements as Array<Record<string, unknown>> | null;
-    const pa = paList?.[0];
+  const transactions: CoinTransaction[] = txSnap.docs.map((d) => {
+    const r = d.data();
     return {
-      id: String(r.id),
+      id: d.id,
+      amount: Number(r.amount),
+      balanceAfter: Number(r.balanceAfter),
+      txType: r.txType as CoinTransaction['txType'],
+      description: String(r.description),
+      createdAt: String(r.createdAt),
+    };
+  });
+
+  const achievements: AchievementStatus[] = achSnap.docs.map((d) => {
+    const r = d.data();
+    const pa = paByCode.get(String(r.code));
+    return {
+      id: d.id,
       code: String(r.code),
       title: String(r.title),
       description: String(r.description),
-      targetValue: Number(r.target_value),
-      rewardCoins: Number(r.reward_coins),
-      rewardXp: Number(r.reward_xp),
+      targetValue: Number(r.targetValue),
+      rewardCoins: Number(r.rewardCoins),
+      rewardXp: Number(r.rewardXp),
       progress: Number(pa?.progress ?? 0),
-      unlockedAt: pa?.unlocked_at ? String(pa.unlocked_at) : null,
-      rewardClaimedAt: pa?.reward_claimed_at ? String(pa.reward_claimed_at) : null,
+      unlockedAt: pa?.unlockedAt ? String(pa.unlockedAt) : null,
+      rewardClaimedAt: pa?.rewardClaimedAt ? String(pa.rewardClaimedAt) : null,
     };
   });
 
@@ -104,27 +112,26 @@ export async function fetchRewardsData(userId: string): Promise<{
 }
 
 export async function fetchTournamentsList(): Promise<TournamentSummary[]> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return [];
+  const services = getFirebaseServices();
+  if (!services) return [];
 
-  const { data } = await supabase
-    .from('tournaments')
-    .select('*, tournament_players(count)')
-    .order('starts_at', { ascending: true });
+  const snap = await getDocs(
+    query(collection(services.db, 'tournaments'), orderBy('startsAt', 'asc'))
+  );
 
-  return (data ?? []).map((t) => {
-    const countArr = t.tournament_players as Array<{ count: number }> | null;
+  return snap.docs.map((d) => {
+    const t = d.data();
     return {
-      id: String(t.id),
+      id: d.id,
       title: String(t.title),
       description: String(t.description ?? ''),
       status: t.status as TournamentSummary['status'],
-      maxPlayers: Number(t.max_players),
-      registeredCount: countArr?.[0]?.count ?? 0,
-      entryFeeCoins: Number(t.entry_fee_coins ?? 0),
-      prizePoolCoins: Number(t.prize_pool_coins ?? 0),
-      rulePreset: t.rule_preset as TournamentSummary['rulePreset'],
-      startsAt: String(t.starts_at),
+      maxPlayers: Number(t.maxPlayers),
+      registeredCount: Number(t.registeredCount ?? 0),
+      entryFeeCoins: Number(t.entryFeeCoins ?? 0),
+      prizePoolCoins: Number(t.prizePoolCoins ?? 0),
+      rulePreset: t.rulePreset as TournamentSummary['rulePreset'],
+      startsAt: String(t.startsAt),
     };
   });
 }
@@ -133,55 +140,58 @@ export async function fetchTournamentDetails(tournamentId: string): Promise<{
   players: TournamentPlayerRow[];
   matches: TournamentMatchRow[];
 }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return { players: [], matches: [] };
+  const services = getFirebaseServices();
+  if (!services) return { players: [], matches: [] };
 
-  const [{ data: players }, { data: matches }] = await Promise.all([
-    supabase
-      .from('tournament_players')
-      .select('id, user_id, seed_number, status, final_rank, profiles(display_name, username)')
-      .eq('tournament_id', tournamentId)
-      .order('seed_number', { ascending: true }),
-    supabase
-      .from('tournament_matches')
-      .select('*')
-      .eq('tournament_id', tournamentId)
-      .order('round_number', { ascending: true })
-      .order('bracket_slot', { ascending: true }),
+  const [playersSnap, matchesSnap] = await Promise.all([
+    getDocs(
+      query(
+        collection(services.db, 'tournaments', tournamentId, 'players'),
+        orderBy('seedNumber', 'asc')
+      )
+    ),
+    getDocs(collection(services.db, 'tournaments', tournamentId, 'matches')),
   ]);
 
-  return {
-    players: (players ?? []).map((p) => {
-      const prof = p.profiles as { display_name?: string; username?: string } | null;
+  const matches = matchesSnap.docs
+    .map((d) => {
+      const m = d.data();
       return {
-        id: String(p.id),
-        userId: String(p.user_id),
-        seedNumber: p.seed_number != null ? Number(p.seed_number) : null,
+        id: d.id,
+        roundNumber: Number(m.roundNumber),
+        bracketSlot: Number(m.bracketSlot),
+        player1Id: m.player1Id ? String(m.player1Id) : null,
+        player2Id: m.player2Id ? String(m.player2Id) : null,
+        winnerId: m.winnerId ? String(m.winnerId) : null,
+        status: String(m.status),
+        matchId: m.matchId ? String(m.matchId) : null,
+      };
+    })
+    .sort((a, b) => a.roundNumber - b.roundNumber || a.bracketSlot - b.bracketSlot);
+
+  return {
+    players: playersSnap.docs.map((d) => {
+      const p = d.data();
+      return {
+        id: d.id,
+        userId: String(p.userId),
+        seedNumber: p.seedNumber != null ? Number(p.seedNumber) : null,
         status: String(p.status),
-        finalRank: p.final_rank != null ? Number(p.final_rank) : null,
-        displayName: prof?.display_name ?? 'Challenger',
-        username: prof?.username ?? 'player',
+        finalRank: p.finalRank != null ? Number(p.finalRank) : null,
+        displayName: String(p.displayName ?? 'Challenger'),
+        username: String(p.username ?? 'player'),
       };
     }),
-    matches: (matches ?? []).map((m) => ({
-      id: String(m.id),
-      roundNumber: Number(m.round_number),
-      bracketSlot: Number(m.bracket_slot),
-      player1Id: m.player1_id ? String(m.player1_id) : null,
-      player2Id: m.player2_id ? String(m.player2_id) : null,
-      winnerId: m.winner_id ? String(m.winner_id) : null,
-      status: String(m.status),
-      matchId: m.match_id ? String(m.match_id) : null,
-    })),
+    matches,
   };
 }
 
 export async function registerInTournament(tournamentId: string) {
-  return invokeSocialEdge('tournament-action', { action: 'register', tournamentId });
+  return invokeSocialFunction('tournamentAction', { action: 'register', tournamentId });
 }
 
 export async function generateTournamentBracketRemote(tournamentId: string) {
-  return invokeSocialEdge('tournament-action', { action: 'generate_bracket', tournamentId });
+  return invokeSocialFunction('tournamentAction', { action: 'generate_bracket', tournamentId });
 }
 
 export interface AdminOverviewData {
@@ -195,48 +205,48 @@ export interface AdminOverviewData {
   };
   activeRooms: Array<{
     id: string;
-    room_code: string;
+    roomCode: string;
     mode: string;
     status: string;
-    max_players: number;
-    created_at: string;
+    maxPlayers: number;
+    createdAt: string;
   }>;
   reports: Array<{
     id: string;
-    reporter_id: string;
-    reported_user_id: string;
+    reporterId: string;
+    reportedUserId: string;
     reason: string;
     details: string;
     status: string;
-    created_at: string;
+    createdAt: string;
   }>;
   users: Array<{
     id: string;
-    player_code: string;
+    playerCode: string;
     username: string;
-    display_name: string;
+    displayName: string;
     role: string;
     level: number;
     coins: number;
-    is_banned: boolean;
-    created_at: string;
+    isBanned: boolean;
+    createdAt: string;
   }>;
   settings: Array<{ key: string; value: Record<string, unknown> }>;
   auditLogs: Array<{
     id: string;
     action: string;
-    target_type: string;
-    target_id: string | null;
-    created_at: string;
+    targetType: string;
+    targetId: string | null;
+    createdAt: string;
   }>;
 }
 
 export async function fetchAdminOverview() {
-  return invokeSocialEdge<AdminOverviewData>('admin-action', { action: 'overview' });
+  return invokeSocialFunction<AdminOverviewData>('adminAction', { action: 'overview' });
 }
 
 export async function adminToggleBan(targetUserId: string, ban: boolean, reason?: string) {
-  return invokeSocialEdge('admin-action', {
+  return invokeSocialFunction('adminAction', {
     action: ban ? 'ban_user' : 'unban_user',
     targetUserId,
     reason,
@@ -248,7 +258,7 @@ export async function adminResolveReport(
   status: 'resolved' | 'dismissed',
   resolutionNote: string
 ) {
-  return invokeSocialEdge('admin-action', {
+  return invokeSocialFunction('adminAction', {
     action: 'resolve_report',
     reportId,
     status,
@@ -263,14 +273,14 @@ export async function adminCreateTournament(payload: {
   prizePoolCoins: number;
   rulePreset: 'classic' | 'quick';
 }) {
-  return invokeSocialEdge('admin-action', {
+  return invokeSocialFunction('adminAction', {
     action: 'create_tournament',
     ...payload,
   });
 }
 
 export async function adminUpdatePlatformSetting(key: string, value: Record<string, unknown>) {
-  return invokeSocialEdge('admin-action', {
+  return invokeSocialFunction('adminAction', {
     action: 'update_settings',
     key,
     value,

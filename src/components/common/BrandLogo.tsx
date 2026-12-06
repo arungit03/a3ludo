@@ -7,19 +7,19 @@ interface BrandLogoProps {
 
 export function BrandLogo({ size = 'md', to = '/' }: BrandLogoProps) {
   const iconSizes = {
-    sm: 'h-9 w-9',
+    sm: 'h-8 w-8 sm:h-9 sm:w-9',
     md: 'h-11 w-11',
     lg: 'h-14 w-14',
   };
 
   const titleSizes = {
-    sm: 'text-base sm:text-lg',
+    sm: 'text-[15px] sm:text-lg',
     md: 'text-xl',
     lg: 'text-2xl',
   };
 
   const content = (
-    <span className="inline-flex items-center gap-2.5 select-none">
+    <span className="inline-flex items-center gap-2 sm:gap-2.5 select-none shrink-0">
       <svg
         viewBox="0 0 72 72"
         className={`${iconSizes[size]} shrink-0 drop-shadow-[0_6px_16px_rgba(168,85,247,0.5)]`}
@@ -82,7 +82,11 @@ export function BrandLogo({ size = 'md', to = '/' }: BrandLogoProps) {
             ARENA
           </span>
         </span>
-        <span className="mt-0.5 text-[10px] font-bold tracking-[0.16em] text-violet-200/90 uppercase">
+        <span
+          className={`mt-0.5 whitespace-nowrap text-[9px] sm:text-[10px] font-bold tracking-[0.11em] sm:tracking-[0.16em] text-violet-200/90 uppercase ${
+            size === 'sm' ? 'hidden sm:block' : ''
+          }`}
+        >
           Play &bull; Connect &bull; Win
         </span>
       </span>

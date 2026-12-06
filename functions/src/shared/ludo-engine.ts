@@ -1,4 +1,4 @@
-// Authoritative server-side Ludo Game Engine (synchronized with src/game-engine/)
+import { randomInt } from 'node:crypto';
 
 export type PlayerColor = 'red' | 'green' | 'yellow' | 'blue';
 export type PlayerCount = 2 | 3 | 4;
@@ -112,15 +112,7 @@ export function isSafeTrackIndex(trackIndex: number, rules: GameRulesConfig): bo
 }
 
 export function rollServerDice(): number {
-  const buf = new Uint32Array(1);
-  const maxUnbiased = Math.floor(0x100000000 / 6) * 6;
-  while (true) {
-    crypto.getRandomValues(buf);
-    const sample = buf[0] ?? 0;
-    if (sample < maxUnbiased) {
-      return (sample % 6) + 1;
-    }
-  }
+  return randomInt(1, 7);
 }
 
 export function getLegalMoves(state: EngineMatchState, diceValue: number): LegalMove[] {
