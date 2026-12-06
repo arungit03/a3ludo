@@ -640,42 +640,23 @@ export default function GamePlayPage() {
             </div>
 
             <div className="hidden lg:block relative pt-1">
-              <div className="relative h-24 flex items-center justify-center overflow-visible pointer-events-none" aria-hidden="true">
-                <div className="absolute bottom-1 h-16 w-48 rounded-full bg-gradient-to-r from-sky-500/35 via-indigo-500/40 to-fuchsia-500/35 blur-2xl" />
-                <svg viewBox="0 0 180 96" className="relative h-24 w-44 drop-shadow-[0_12px_24px_rgba(15,23,42,0.75)]">
-                  <defs>
-                    <linearGradient id="showcaseDie" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#FFFFFF" />
-                      <stop offset="100%" stopColor="#E0E7FF" />
-                    </linearGradient>
-                  </defs>
-                  {/* Stack of shiny gold coins */}
-                  <ellipse cx="42" cy="80" rx="16" ry="5.5" fill="#B45309" />
-                  <ellipse cx="42" cy="76" rx="16" ry="5.5" fill="#F59E0B" stroke="#FDE047" strokeWidth="1" />
-                  <ellipse cx="42" cy="72" rx="16" ry="5.5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
-                  <ellipse cx="64" cy="83" rx="14" ry="5" fill="#B45309" />
-                  <ellipse cx="64" cy="79" rx="14" ry="5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
-                  <ellipse cx="136" cy="81" rx="14" ry="5" fill="#B45309" />
-                  <ellipse cx="136" cy="77" rx="14" ry="5" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1" />
-                  {/* Hero 3D tilted white-violet die */}
-                  <g transform="translate(66, 12) rotate(-14 30 30)">
-                    <rect x="2" y="2" width="56" height="56" rx="14" fill="url(#showcaseDie)" stroke="#A5B4FC" strokeWidth="2.8" />
-                    <circle cx="17" cy="17" r="4.4" fill="#312E81" />
-                    <circle cx="43" cy="17" r="4.4" fill="#312E81" />
-                    <circle cx="30" cy="30" r="4.8" fill="#DC2626" />
-                    <circle cx="17" cy="43" r="4.4" fill="#312E81" />
-                    <circle cx="43" cy="43" r="4.4" fill="#312E81" />
-                  </g>
-                </svg>
-              </div>
-              <div className="glass-card rounded-2xl px-4 py-3 text-center space-y-1">
-                <div className="flex items-center justify-center gap-2">
+              <div className="glass-card rounded-2xl p-3.5 text-center space-y-2 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 h-24 w-44 rounded-full bg-amber-400/20 blur-2xl"
+                />
+                <img
+                  src="/icons/logo-full.png"
+                  alt="LUDO ARENA Emblem"
+                  className="relative mx-auto h-20 w-20 rounded-2xl border border-amber-300/45 shadow-[0_10px_24px_rgba(251,191,36,0.28)] object-cover"
+                />
+                <div className="relative flex items-center justify-center gap-2">
                   <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
                   <span className="font-display text-sm font-black tracking-wider text-white">
                     LUDO ARENA
                   </span>
                 </div>
-                <p className="text-[11px] font-medium text-indigo-200/85">
+                <p className="relative text-[11px] font-medium text-indigo-200/85">
                   The Ultimate Ludo Experience
                 </p>
               </div>

@@ -40,7 +40,15 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: [
+        'icons/icon.svg',
+        'icons/favicon-64.png',
+        'icons/logo-crest.png',
+        'icons/logo-full.png',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-maskable-512.png',
+      ],
       manifest: {
         name: 'LUDO ARENA',
         short_name: 'LUDO ARENA',
