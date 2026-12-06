@@ -36,10 +36,10 @@ const PIP_LAYOUTS: Record<number, Array<[number, number]>> = {
 };
 
 const COLOR_AURA: Record<PlayerColor, string> = {
-  red: 'from-rose-500/30 via-purple-600/25 to-violet-900/35 border-rose-400/55 shadow-[0_0_38px_rgba(244,63,94,0.35)]',
-  green: 'from-emerald-500/30 via-purple-600/25 to-violet-900/35 border-emerald-400/55 shadow-[0_0_38px_rgba(34,197,94,0.32)]',
-  yellow: 'from-amber-400/30 via-purple-600/25 to-violet-900/35 border-amber-400/60 shadow-[0_0_38px_rgba(245,158,11,0.35)]',
-  blue: 'from-sky-500/30 via-purple-600/25 to-violet-900/35 border-sky-400/55 shadow-[0_0_38px_rgba(59,130,246,0.35)]',
+  red: 'from-rose-500/35 via-purple-600/25 to-violet-900/35 border-rose-400/60 shadow-[0_0_38px_rgba(244,63,94,0.38)]',
+  green: 'from-emerald-500/35 via-purple-600/25 to-violet-900/35 border-emerald-400/60 shadow-[0_0_38px_rgba(34,197,94,0.34)]',
+  yellow: 'from-amber-400/35 via-purple-600/25 to-violet-900/35 border-amber-400/65 shadow-[0_0_38px_rgba(245,158,11,0.38)]',
+  blue: 'from-sky-500/35 via-purple-600/25 to-violet-900/35 border-sky-400/60 shadow-[0_0_38px_rgba(59,130,246,0.38)]',
 };
 
 interface DiceRollerProps {
@@ -68,7 +68,7 @@ export function DiceRoller({
     <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3.5 w-full">
       <div
         className={`relative flex items-center justify-center rounded-full p-2.5 sm:p-3.5 lg:p-5 bg-gradient-to-br border-2 transition-all shrink-0 ${COLOR_AURA[activeColor]} ${
-          canRoll ? 'ring-4 ring-violet-400/35' : 'opacity-85'
+          canRoll ? 'ring-4 ring-violet-400/40' : 'opacity-85'
         }`}
       >
         <div
@@ -81,12 +81,12 @@ export function DiceRoller({
           onClick={onRoll}
           animate={
             isRolling && animationsEnabled
-              ? { rotate: [0, 110, 230, 360], scale: [1, 1.16, 0.92, 1.08, 1] }
-              : { rotate: -6, scale: 1 }
+              ? { rotate: [0, 110, 230, 360], scale: [1, 1.18, 0.9, 1.1, 1] }
+              : { rotate: canRoll ? -4 : 0, scale: 1 }
           }
-          transition={{ duration: 0.42 }}
+          transition={{ duration: 0.4 }}
           aria-label={canRoll ? 'Roll dice' : label}
-          className={`relative h-14 w-14 sm:h-16 sm:w-16 lg:h-20 lg:w-20 rounded-xl lg:rounded-2xl p-1 lg:p-1.5 shadow-[0_14px_30px_rgba(10,2,32,0.65)] transition-transform cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+          className={`relative h-14 w-14 sm:h-16 sm:w-16 lg:h-20 lg:w-20 rounded-xl lg:rounded-2xl p-1 lg:p-1.5 shadow-[0_14px_30px_rgba(10,2,32,0.68)] transition-transform cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
             canRoll ? 'hover:scale-105 active:scale-95' : ''
           }`}
         >
@@ -130,10 +130,17 @@ export function DiceRoller({
         </motion.button>
       </div>
 
-      <div className="text-left lg:text-center space-y-0.5 flex-1 lg:flex-none min-w-0">
-        <p className="font-display text-sm font-black tracking-wider text-white uppercase truncate">
-          {canRoll ? 'ROLL DICE' : label}
-        </p>
+      <div className="text-left lg:text-center space-y-1 flex-1 lg:flex-none min-w-0">
+        <div className="flex items-center lg:justify-center gap-2 flex-wrap">
+          <p className="font-display text-sm font-black tracking-wider text-white uppercase truncate">
+            {canRoll ? 'ROLL DICE' : value !== null && !canRoll ? `Rolled ${value}` : label}
+          </p>
+          {value === 6 && !canRoll && (
+            <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 uppercase">
+              Bonus Turn
+            </span>
+          )}
+        </div>
         <p className="text-[11px] font-medium text-violet-200 leading-snug">
           {canRoll ? 'Tap die or press [Space] to roll' : label}
         </p>

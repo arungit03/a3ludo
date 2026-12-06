@@ -143,8 +143,15 @@ export default function LobbyPage() {
     [navigate]
   );
 
+  const activeRoomId = activeRoom?.id ?? null;
+  const activeProfileId = profile?.id ?? null;
+  const isGuestUser = Boolean(profile?.isGuest);
+  const canAutoJoinRouteRoom = Boolean(
+    routeRoomCode && isFirebaseConfigured && activeProfileId && !isGuestUser
+  );
+
   useEffect(() => {
-    if (!routeRoomCode || !isFirebaseConfigured || !profile || profile.isGuest) return;
+    if (!canAutoJoinRouteRoom || !routeRoomCode) return;
     let active = true;
     (async () => {
       try {
@@ -163,11 +170,11 @@ export default function LobbyPage() {
     return () => {
       active = false;
     };
-  }, [routeRoomCode, profile, loadRoomByCode, pushToast]);
+  }, [canAutoJoinRouteRoom, routeRoomCode, loadRoomByCode, pushToast]);
 
   useEffect(() => {
-    if (!activeRoom || !profile || profile.isGuest) return;
-    return subscribeRoomChannel(activeRoom.id, profile.id, {
+    if (!activeRoomId || !activeProfileId || isGuestUser) return;
+    return subscribeRoomChannel(activeRoomId, activeProfileId, {
       onRoomUpdate: (nextRoom) => {
         setActiveRoom(nextRoom);
         if (nextRoom.status === 'in_progress' && nextRoom.matchId) {
@@ -179,7 +186,7 @@ export default function LobbyPage() {
       },
       onPresenceSync: (ids) => setOnlinePresentIds(ids),
     });
-  }, [activeRoom, profile, navigate]);
+  }, [activeRoomId, activeProfileId, isGuestUser, navigate]);
 
   const seatColors = getSeatColorsForCount(playerCount);
   const activeModeMeta = MODE_OPTIONS.find((m) => m.id === selectedMode) ?? MODE_OPTIONS[3]!;
@@ -347,7 +354,10 @@ export default function LobbyPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               {roomPlayers.map((rp) => {
-                const online = rp.userId ? onlinePresentIds.includes(rp.userId) : rp.isBot;
+                const online =
+                  rp.isBot ||
+                  rp.isConnected ||
+                  (rp.userId ? onlinePresentIds.includes(rp.userId) : false);
                 return (
                   <div
                     key={rp.id}
@@ -458,7 +468,7 @@ export default function LobbyPage() {
           )}
         </div>
 
-        <section aria-label="Game modes" className="grid gap-2.5 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="Game modes" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
           {MODE_OPTIONS.map(({ id, title, subtitle, Icon, isOnlineOnly }) => {
             const active = selectedMode === id;
             return (
@@ -466,29 +476,38 @@ export default function LobbyPage() {
                 key={id}
                 type="button"
                 onClick={() => setSelectedMode(id)}
-                className={`flex items-center sm:items-start gap-3 rounded-2xl p-3.5 sm:p-4 text-left border transition-all cursor-pointer min-h-[72px] sm:min-h-[84px] ${
+                className={`flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 rounded-xl sm:rounded-2xl p-3 sm:p-4 text-left border transition-all cursor-pointer min-h-[76px] sm:min-h-[84px] ${
                   active
                     ? 'glass-card border-violet-300 shadow-[0_14px_32px_-8px_rgba(147,51,234,0.5)]'
                     : 'bg-[#200C4E]/80 border-violet-400/25 hover:border-violet-300/60'
                 }`}
               >
-                <div
-                  className={`h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0 border ${
-                    active
-                      ? 'bg-gradient-to-br from-violet-500 to-purple-600 border-violet-300 text-white'
-                      : 'bg-violet-500/20 border-violet-400/35 text-violet-200'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                  <div
+                    className={`h-9 w-9 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                      active
+                        ? 'bg-gradient-to-br from-violet-500 to-purple-600 border-violet-300 text-white'
+                        : 'bg-violet-500/20 border-violet-400/35 text-violet-200'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </div>
+                  <span className="sm:hidden shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
+                    {isOnlineOnly ? 'Online' : 'Offline OK'}
+                  </span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-white truncate">{title}</span>
-                    <span className="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
+                    <span className="font-display text-xs sm:text-sm font-bold text-white leading-tight line-clamp-1">
+                      {title}
+                    </span>
+                    <span className="hidden sm:inline-block shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
                       {isOnlineOnly ? 'Online' : 'Offline OK'}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-violet-200 leading-snug">{subtitle}</p>
+                  <p className="mt-0.5 text-[11px] sm:text-xs text-violet-200 leading-snug line-clamp-2">
+                    {subtitle}
+                  </p>
                 </div>
               </button>
             );

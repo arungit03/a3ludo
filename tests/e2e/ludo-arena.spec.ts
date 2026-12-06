@@ -8,7 +8,7 @@ test.describe('LUDO ARENA End-to-End Platform Verification', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /ludo arena/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /ludo arena/i })).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth

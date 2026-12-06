@@ -6,6 +6,7 @@ import {
   Crown,
   MessageSquare,
   Music,
+  Palette,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -27,9 +28,10 @@ import { Avatar } from '@/components/common/Avatar';
 import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
 import { DiceRoller } from '@/components/game/DiceRoller';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
+import { chooseBotMove } from '@/game-engine';
 import { createQuickDemoMatch, useGameStore } from '@/stores/gameStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useSettingsStore } from '@/stores/settingsStore';
+import { BOARD_THEME_META, useSettingsStore } from '@/stores/settingsStore';
 import { useToastStore } from '@/stores/toastStore';
 import { chatMessageSchema } from '@/utils/validation';
 import { soundEngine } from '@/utils/soundEngine';
@@ -84,6 +86,8 @@ export default function GamePlayPage() {
   const setVolume = useSettingsStore((s) => s.setVolume);
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
   const setAnimationsEnabled = useSettingsStore((s) => s.setAnimationsEnabled);
+  const boardTheme = useSettingsStore((s) => s.boardTheme);
+  const cycleBoardTheme = useSettingsStore((s) => s.cycleBoardTheme);
   const pushToast = useToastStore((s) => s.pushToast);
 
   const lastSoundVersionRef = useRef<number>(-1);
@@ -91,6 +95,7 @@ export default function GamePlayPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [realtimeConnected, setRealtimeConnected] = useState(true);
   const [chatOpenMobile, setChatOpenMobile] = useState(false);
+  const [highlightedTokenIdx, setHighlightedTokenIdx] = useState<number | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<DisplayChatMsg[]>([
     {
@@ -130,23 +135,23 @@ export default function GamePlayPage() {
   }, [matchId, profile, setOnlineMatchState]);
 
   useEffect(() => {
-    if (!isRemoteMatch) {
-      if (!matchState) {
-        const demo = createQuickDemoMatch();
-        startLocalMatch({
-          mode: 'computer',
-          rules: demo.rules,
-          seats: demo.players.map((p) => ({
-            displayName: p.displayName,
-            avatarPreset: p.avatarPreset,
-            isBot: p.isBot,
-          })),
-        });
-      }
-      return;
+    if (isRemoteMatch) return;
+    if (!matchState) {
+      const demo = createQuickDemoMatch();
+      startLocalMatch({
+        mode: 'computer',
+        rules: demo.rules,
+        seats: demo.players.map((p) => ({
+          displayName: p.displayName,
+          avatarPreset: p.avatarPreset,
+          isBot: p.isBot,
+        })),
+      });
     }
+  }, [isRemoteMatch, matchState, startLocalMatch]);
 
-    if (!matchId || !profile) return;
+  useEffect(() => {
+    if (!isRemoteMatch || !matchId || !profile || profile.isGuest) return;
 
     let cancelled = false;
     void Promise.resolve().then(() => {
@@ -190,7 +195,7 @@ export default function GamePlayPage() {
       cancelled = true;
       unsubscribe();
     };
-  }, [isRemoteMatch, matchId, profile, matchState, startLocalMatch, resyncOnlineMatch, setOnlineMatchState]);
+  }, [isRemoteMatch, matchId, profile, resyncOnlineMatch, setOnlineMatchState]);
 
   const turnTimeoutLimit = matchState?.rules.turnTimeoutSeconds ?? 30;
   const elapsedSeconds = matchState
@@ -230,12 +235,15 @@ export default function GamePlayPage() {
         runBotStep();
       } else if (matchState.phase === 'ROLL') {
         void rollOnlineDice(matchState.matchId, matchState.version).catch(() => {});
-      } else if (matchState.phase === 'MOVE' && legalMoves[0]) {
-        void moveOnlineToken(
-          matchState.matchId,
-          matchState.version,
-          legalMoves[0].tokenIndex
-        ).catch(() => {});
+      } else if (matchState.phase === 'MOVE') {
+        const chosen = chooseBotMove(matchState) ?? legalMoves[0];
+        if (chosen) {
+          void moveOnlineToken(
+            matchState.matchId,
+            matchState.version,
+            chosen.tokenIndex
+          ).catch(() => {});
+        }
       }
     }, delay);
     return () => window.clearTimeout(timer);
@@ -498,84 +506,114 @@ export default function GamePlayPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl sm:rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => navigate('/lobby')}
-              aria-label="Back to Lobby"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
-            <div className="h-5 w-px bg-violet-400/30 hidden sm:block" />
-            <div className="min-w-0">
-              <p className="font-display text-xs sm:text-sm font-bold text-white capitalize flex items-center gap-1.5 truncate">
-                <span className="truncate">
-                  {mode.replace(/_/g, ' ')} &ndash; {matchState.rules.preset}
-                </span>
-                {isOnline && (
-                  <Wifi
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      realtimeConnected ? 'text-emerald-400' : 'text-amber-300'
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-              </p>
-              <p className="text-[11px] text-violet-200 truncate">
-                Turn {matchState.turnNumber} (v{matchState.version}) &bull; {matchState.lastEvent.message}
-              </p>
+        <div className="rounded-xl sm:rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => navigate('/lobby')}
+                aria-label="Back to Lobby"
+                className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
+              <div className="h-4 w-px bg-violet-400/30 hidden sm:block" />
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-xs sm:text-sm font-bold text-white capitalize flex items-center gap-1.5 truncate">
+                  <span className="truncate">
+                    {mode.replace(/_/g, ' ')} &bull; {matchState.rules.preset}
+                  </span>
+                  {isOnline && (
+                    <Wifi
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        realtimeConnected ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </p>
+                <p className="hidden sm:block text-[11px] text-violet-200 truncate">
+                  Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="game-turn-status inline-flex items-center gap-1 rounded-xl px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">
-              <Zap className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden game-turn-status inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold text-white whitespace-nowrap shrink-0">
+              <Zap className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
               <span>
                 {matchState.phase === 'FINISHED'
-                  ? 'Completed'
+                  ? 'Done'
                   : activePlayer.displayName === 'You'
                     ? 'Your Turn'
                     : `${activePlayer.displayName}'s Turn`}
               </span>
             </span>
 
-            <button
-              type="button"
-              onClick={() => setAnimationsEnabled(!animationsEnabled)}
-              aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
-              aria-pressed={animationsEnabled}
-              className="app-icon-button inline-flex h-10 sm:h-11 px-2.5 sm:px-3.5 items-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
-              <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
-            </button>
+            <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
+              <p className="sm:hidden text-[11px] text-violet-200 truncate flex-1 min-w-0">
+                Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
+              </p>
 
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-              aria-pressed={soundEnabled}
-              className="app-icon-button inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl cursor-pointer shrink-0"
-            >
-              {soundEnabled ? (
-                <Volume2 className="h-4 w-4 text-violet-200" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-violet-300/60" />
-              )}
-            </button>
+              <span className="hidden sm:inline-flex game-turn-status items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-white whitespace-nowrap">
+                <Zap className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>
+                  {matchState.phase === 'FINISHED'
+                    ? 'Completed'
+                    : activePlayer.displayName === 'You'
+                      ? 'Your Turn'
+                      : `${activePlayer.displayName}'s Turn`}
+                </span>
+              </span>
 
-            <button
-              type="button"
-              onClick={() => setChatOpenMobile((v) => !v)}
-              aria-label="Toggle match chat"
-              aria-expanded={chatOpenMobile}
-              className="app-icon-button lg:hidden inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl cursor-pointer shrink-0"
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={cycleBoardTheme}
+                  title={`Switch board theme (${BOARD_THEME_META[boardTheme].label})`}
+                  aria-label={`Board theme: ${BOARD_THEME_META[boardTheme].label}`}
+                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 items-center justify-center gap-1 rounded-xl text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span className="hidden md:inline">{BOARD_THEME_META[boardTheme].label}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAnimationsEnabled(!animationsEnabled)}
+                  aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
+                  aria-pressed={animationsEnabled}
+                  className="app-icon-button inline-flex h-8 w-8 sm:w-auto sm:h-10 sm:px-3 items-center justify-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                  <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+                  aria-pressed={soundEnabled}
+                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl cursor-pointer shrink-0"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-200" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-300/60" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setChatOpenMobile((v) => !v)}
+                  aria-label="Toggle match chat"
+                  aria-expanded={chatOpenMobile}
+                  className="app-icon-button lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-xl cursor-pointer shrink-0"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -641,7 +679,12 @@ export default function GamePlayPage() {
               legalMoves={legalMoves}
               canInteract={canMove}
               animationsEnabled={animationsEnabled}
-              onSelectToken={handleSelectToken}
+              theme={boardTheme}
+              highlightedTokenIdx={canMove ? highlightedTokenIdx : null}
+              onSelectToken={(idx) => {
+                setHighlightedTokenIdx(null);
+                handleSelectToken(idx);
+              }}
             />
           </div>
 
@@ -668,10 +711,18 @@ export default function GamePlayPage() {
                       <Button
                         key={m.tokenIndex}
                         size="sm"
-                        variant="secondary"
-                        onClick={() => handleSelectToken(m.tokenIndex)}
+                        variant={m.capturedTokens.length > 0 ? 'gold' : 'secondary'}
+                        onMouseEnter={() => setHighlightedTokenIdx(m.tokenIndex)}
+                        onMouseLeave={() => setHighlightedTokenIdx(null)}
+                        onFocus={() => setHighlightedTokenIdx(m.tokenIndex)}
+                        onBlur={() => setHighlightedTokenIdx(null)}
+                        onClick={() => {
+                          setHighlightedTokenIdx(null);
+                          handleSelectToken(m.tokenIndex);
+                        }}
                       >
-                        Token #{m.tokenIndex + 1} {m.capturedTokens.length > 0 ? '(KO!)' : ''}
+                        Token #{m.tokenIndex + 1}{' '}
+                        {m.capturedTokens.length > 0 ? '(KO!)' : m.willFinish ? '(Home!)' : ''}
                       </Button>
                     ))}
                   </div>

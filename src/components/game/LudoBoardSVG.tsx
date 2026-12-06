@@ -11,6 +11,7 @@ import {
   type PlayerColor,
   type TokenState,
 } from '@/game-engine';
+import type { BoardTheme } from '@/stores/settingsStore';
 
 const CELL = 40; // 15 * 40 = 600px viewBox
 
@@ -22,6 +23,59 @@ const COLOR_HEX: Record<
   green: { fill: '#22C55E', bright: '#4ADE80', dark: '#15803D', light: '#DCFCE7' },
   yellow: { fill: '#F59E0B', bright: '#FCD34D', dark: '#B45309', light: '#FEF3C7' },
   blue: { fill: '#3B82F6', bright: '#60A5FA', dark: '#1D4ED8', light: '#DBEAFE' },
+};
+
+const BOARD_SURFACE_THEME: Record<
+  BoardTheme,
+  {
+    bgStart: string;
+    bgEnd: string;
+    trackCell: string;
+    trackStroke: string;
+    starCell: string;
+    starBorder: string;
+    starIcon: string;
+    yardInner: string;
+    centerBg: string;
+    centerCore: string;
+  }
+> = {
+  ivory: {
+    bgStart: '#FFFFFF',
+    bgEnd: '#F1F5F9',
+    trackCell: '#FFFFFF',
+    trackStroke: '#CBD5E1',
+    starCell: '#FEF3C7',
+    starBorder: '#F59E0B',
+    starIcon: '#F59E0B',
+    yardInner: '#FFFFFF',
+    centerBg: '#FFFFFF',
+    centerCore: '#160738',
+  },
+  cosmos: {
+    bgStart: '#221249',
+    bgEnd: '#13082D',
+    trackCell: '#2B1859',
+    trackStroke: '#4C2E8A',
+    starCell: '#3F236E',
+    starBorder: '#FBBF24',
+    starIcon: '#FCD34D',
+    yardInner: '#1B0E3B',
+    centerBg: '#190C36',
+    centerCore: '#0E0424',
+  },
+  emerald: {
+    bgStart: '#134A38',
+    bgEnd: '#092B20',
+    trackCell: '#16523F',
+    trackStroke: '#2D7A5E',
+    starCell: '#1F6445',
+    starBorder: '#FBBF24',
+    starIcon: '#FDE047',
+    yardInner: '#0E382A',
+    centerBg: '#0D3326',
+    centerCore: '#071E16',
+  },
 };
 
 const START_INDEX_COLOR: Record<number, PlayerColor> = {
@@ -43,6 +97,8 @@ interface LudoBoardSVGProps {
   legalMoves: LegalMove[];
   canInteract: boolean;
   animationsEnabled: boolean;
+  theme?: BoardTheme;
+  highlightedTokenIdx?: number | null;
   onSelectToken: (tokenIndex: number) => void;
 }
 
@@ -75,16 +131,42 @@ export function LudoBoardSVG({
   legalMoves,
   canInteract,
   animationsEnabled,
+  theme = 'ivory',
+  highlightedTokenIdx = null,
   onSelectToken,
 }: LudoBoardSVGProps) {
   const [hoveredTokenIdx, setHoveredTokenIdx] = useState<number | null>(null);
+  const surface = BOARD_SURFACE_THEME[theme] ?? BOARD_SURFACE_THEME.ivory;
   const activePlayer = matchState.players[matchState.currentTurnSeat];
+
   const legalTokenMap = new Map<number, LegalMove>();
   for (const move of legalMoves) {
     legalTokenMap.set(move.tokenIndex, move);
   }
 
-  const previewMove = hoveredTokenIdx !== null ? legalTokenMap.get(hoveredTokenIdx) : undefined;
+  const effectivePreviewIdx =
+    hoveredTokenIdx !== null
+      ? hoveredTokenIdx
+      : highlightedTokenIdx !== null
+        ? highlightedTokenIdx
+        : legalMoves.length === 1
+          ? legalMoves[0]!.tokenIndex
+          : null;
+
+  const previewMove =
+    effectivePreviewIdx !== null && canInteract ? legalTokenMap.get(effectivePreviewIdx) : undefined;
+
+  const previewSourceToken =
+    previewMove && activePlayer ? activePlayer.tokens[previewMove.tokenIndex] : undefined;
+
+  const previewStart =
+    previewSourceToken && activePlayer
+      ? cellCenter(
+          getTokenGridCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).row,
+          getTokenGridCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).col
+        )
+      : null;
+
   const previewDest =
     previewMove && activePlayer
       ? cellCenter(
@@ -156,7 +238,7 @@ export function LudoBoardSVG({
           height={size - 3}
           rx={18}
           fill={`url(#yardGrad-${color})`}
-          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.75)'}
+          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.65)'}
           strokeWidth={isActiveTurn ? 3.5 : 1.5}
         />
         <rect
@@ -165,7 +247,7 @@ export function LudoBoardSVG({
           width={size - 56}
           height={size - 56}
           rx={20}
-          fill="#FFFFFF"
+          fill={surface.yardInner}
           stroke={palette.fill}
           strokeOpacity={0.35}
           strokeWidth={2}
@@ -176,12 +258,18 @@ export function LudoBoardSVG({
               cx={slot.cx}
               cy={slot.cy}
               r={21}
-              fill={palette.light}
+              fill={theme === 'ivory' ? palette.light : surface.trackCell}
               stroke={palette.fill}
               strokeWidth={1.8}
-              strokeOpacity={0.45}
+              strokeOpacity={theme === 'ivory' ? 0.45 : 0.72}
             />
-            <circle cx={slot.cx} cy={slot.cy} r={14} fill="#FFFFFF" fillOpacity={0.85} />
+            <circle
+              cx={slot.cx}
+              cy={slot.cy}
+              r={14}
+              fill={theme === 'ivory' ? '#FFFFFF' : surface.centerCore}
+              fillOpacity={0.85}
+            />
           </g>
         ))}
         <text
@@ -192,7 +280,7 @@ export function LudoBoardSVG({
           fontSize="11.5"
           fontWeight="900"
           letterSpacing="2.4"
-          fontFamily="Orbitron, sans-serif"
+          fontFamily="Plus Jakarta Sans, sans-serif"
         >
           {color.toUpperCase()}
         </text>
@@ -201,17 +289,20 @@ export function LudoBoardSVG({
   };
 
   return (
-    <div className="relative w-full max-w-[min(92vw,344px)] sm:max-w-[480px] lg:max-w-[590px] mx-auto aspect-square select-none p-1.5 sm:p-3 rounded-[22px] sm:rounded-[28px] arena-bezel">
+    <div
+      data-turn-color={activePlayer?.color ?? 'red'}
+      className="arena-board-frame relative w-full max-w-[min(92vw,344px)] sm:max-w-[480px] lg:max-w-[590px] mx-auto aspect-square select-none p-1.5 sm:p-2.5 rounded-[22px] sm:rounded-[28px]"
+    >
       <svg
         viewBox="0 0 600 600"
-        className="w-full h-full rounded-[16px] sm:rounded-[20px] bg-white shadow-[0_0_32px_rgba(167,139,250,0.38)]"
+        className="w-full h-full rounded-[16px] sm:rounded-[20px] shadow-[0_0_32px_rgba(167,139,250,0.32)]"
         role="img"
         aria-label="LUDO ARENA Interactive 15 by 15 Game Board"
       >
         <defs>
           <radialGradient id="boardSurface" cx="50%" cy="50%" r="72%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F1F5F9" />
+            <stop offset="0%" stopColor={surface.bgStart} />
+            <stop offset="100%" stopColor={surface.bgEnd} />
           </radialGradient>
 
           {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
@@ -223,7 +314,7 @@ export function LudoBoardSVG({
 
           {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
             <radialGradient key={`pg-${c}`} id={`pawnGrad-${c}`} cx="34%" cy="28%" r="72%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
               <stop offset="32%" stopColor={COLOR_HEX[c].bright} />
               <stop offset="82%" stopColor={COLOR_HEX[c].fill} />
               <stop offset="100%" stopColor={COLOR_HEX[c].dark} />
@@ -243,9 +334,9 @@ export function LudoBoardSVG({
           const x = coord.col * CELL;
           const y = coord.row * CELL;
 
-          let fill = '#FFFFFF';
+          let fill = surface.trackCell;
           if (startColor) fill = COLOR_HEX[startColor].fill;
-          else if (isStar) fill = '#FEF3C7';
+          else if (isStar) fill = surface.starCell;
 
           return (
             <g key={`track-${trackIdx}`}>
@@ -256,7 +347,7 @@ export function LudoBoardSVG({
                 height={CELL - 2}
                 rx={5}
                 fill={fill}
-                stroke={isStar ? '#F59E0B' : startColor ? '#FFFFFF' : '#CBD5E1'}
+                stroke={isStar ? surface.starBorder : startColor ? '#FFFFFF' : surface.trackStroke}
                 strokeWidth={isStar ? 1.5 : 1}
               />
               {isStart && startColor && (
@@ -274,7 +365,7 @@ export function LudoBoardSVG({
               {isStar && (
                 <path
                   d={`M ${x + 20} ${y + 8.5} L ${x + 23.3} ${y + 16} L ${x + 31.2} ${y + 16.7} L ${x + 25.2} ${y + 22} L ${x + 27} ${y + 29.8} L ${x + 20} ${y + 25.5} L ${x + 13} ${y + 29.8} L ${x + 14.8} ${y + 22} L ${x + 8.8} ${y + 16.7} L ${x + 16.7} ${y + 16} Z`}
-                  fill="#F59E0B"
+                  fill={surface.starIcon}
                 />
               )}
             </g>
@@ -306,25 +397,37 @@ export function LudoBoardSVG({
 
         {/* Central Finishing Arena */}
         <g>
-          <rect x={240} y={240} width={120} height={120} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.5} />
+          <rect x={240} y={240} width={120} height={120} fill={surface.centerBg} stroke={surface.trackStroke} strokeWidth={1.5} />
           <polygon points="240,240 300,300 240,360" fill={COLOR_HEX.red.fill} stroke="#FFFFFF" strokeWidth={1.5} />
           <polygon points="240,240 360,240 300,300" fill={COLOR_HEX.green.fill} stroke="#FFFFFF" strokeWidth={1.5} />
           <polygon points="360,240 360,360 300,300" fill={COLOR_HEX.yellow.fill} stroke="#FFFFFF" strokeWidth={1.5} />
           <polygon points="240,360 360,360 300,300" fill={COLOR_HEX.blue.fill} stroke="#FFFFFF" strokeWidth={1.5} />
-          <circle cx={300} cy={300} r={24} fill="#160738" stroke="#FBBF24" strokeWidth={3} />
+          <circle cx={300} cy={300} r={24} fill={surface.centerCore} stroke="#FBBF24" strokeWidth={3} />
           <path d="M289 307 L292.5 293 L300 299 L307.5 293 L311 307 Z" fill="#FBBF24" />
         </g>
 
-        {/* Destination Target Reticle on Token Hover/Focus */}
+        {/* Trajectory Connector & Target Reticle on Hover / Focus / Single Move */}
         {previewDest && previewMove && (
           <g pointerEvents="none">
+            {previewStart && (
+              <line
+                x1={previewStart.x}
+                y1={previewStart.y}
+                x2={previewDest.x}
+                y2={previewDest.y}
+                stroke={previewMove.capturedTokens.length > 0 ? '#F59E0B' : '#A78BFA'}
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+                strokeOpacity={0.78}
+              />
+            )}
             <circle
               cx={previewDest.x}
               cy={previewDest.y}
-              r={18}
-              fill={previewMove.capturedTokens.length > 0 ? 'rgba(239,68,68,0.22)' : 'rgba(139,92,246,0.25)'}
-              stroke={previewMove.capturedTokens.length > 0 ? '#DC2626' : '#7C3AED'}
-              strokeWidth={2.6}
+              r={19}
+              fill={previewMove.capturedTokens.length > 0 ? 'rgba(239,68,68,0.24)' : 'rgba(139,92,246,0.26)'}
+              stroke={previewMove.capturedTokens.length > 0 ? '#EF4444' : previewMove.willFinish ? '#FBBF24' : '#7C3AED'}
+              strokeWidth={2.8}
               strokeDasharray="4 3"
             />
           </g>
@@ -339,12 +442,17 @@ export function LudoBoardSVG({
           const y = basePos.y + dy;
           const palette = COLOR_HEX[token.color];
           const radius = 14.8 * scale;
+          const isHighlighted = isInteractive && highlightedTokenIdx === token.index;
 
           return (
             <motion.g
               key={token.id}
               initial={false}
-              animate={{ x, y, scale: isInteractive ? 1.08 : 1 }}
+              animate={{
+                x,
+                y: isHighlighted ? y - 3 : y,
+                scale: isHighlighted ? 1.15 : isInteractive ? 1.08 : 1,
+              }}
               transition={
                 animationsEnabled
                   ? { type: 'spring', stiffness: 360, damping: 24 }
@@ -385,17 +493,30 @@ export function LudoBoardSVG({
               }}
             >
               {isInteractive && (
-                <circle
-                  cx={0}
-                  cy={0}
-                  r={radius + 6.5}
-                  fill="none"
-                  stroke={legalMove?.capturedTokens.length ? '#F59E0B' : '#7C3AED'}
-                  strokeWidth={2.8}
-                  strokeDasharray="5 3"
-                  className={animationsEnabled ? 'animate-spin' : ''}
-                  style={{ animationDuration: '3.2s' }}
-                />
+                <>
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={radius + 8.5}
+                    fill="none"
+                    stroke={legalMove?.capturedTokens.length ? '#F59E0B' : '#A78BFA'}
+                    strokeOpacity={0.4}
+                    strokeWidth={2}
+                    className={animationsEnabled ? 'animate-ping' : ''}
+                    style={{ animationDuration: '1.8s' }}
+                  />
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={radius + 6.5}
+                    fill="none"
+                    stroke={legalMove?.capturedTokens.length ? '#F59E0B' : '#7C3AED'}
+                    strokeWidth={2.8}
+                    strokeDasharray="5 3"
+                    className={animationsEnabled ? 'animate-spin' : ''}
+                    style={{ animationDuration: '3.2s' }}
+                  />
+                </>
               )}
 
               <ellipse

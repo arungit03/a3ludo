@@ -91,86 +91,90 @@ export default function FriendsPage() {
     const services = getFirebaseServices();
     if (!services || !profile || profile.isGuest) return;
 
-    const [friendSnap, reqSnap, blockSnap, recentSnap] = await Promise.all([
-      getDocs(query(collection(services.db, 'friendships'), where('userId', '==', profile.id))),
-      getDocs(
-        query(
-          collection(services.db, 'friendRequests'),
-          where('receiverId', '==', profile.id),
-          where('status', '==', 'pending'),
-          orderBy('createdAt', 'desc')
-        )
-      ),
-      getDocs(query(collection(services.db, 'blockedUsers'), where('blockerId', '==', profile.id))),
-      getDocs(
-        query(
-          collection(services.db, 'matchPlayers'),
-          where('isBot', '==', false),
-          limit(12)
-        )
-      ),
-    ]);
+    try {
+      const [friendSnap, reqSnap, blockSnap, recentSnap] = await Promise.all([
+        getDocs(query(collection(services.db, 'friendships'), where('userId', '==', profile.id))),
+        getDocs(
+          query(
+            collection(services.db, 'friendRequests'),
+            where('receiverId', '==', profile.id),
+            where('status', '==', 'pending'),
+            orderBy('createdAt', 'desc')
+          )
+        ),
+        getDocs(query(collection(services.db, 'blockedUsers'), where('blockerId', '==', profile.id))),
+        getDocs(
+          query(
+            collection(services.db, 'matchPlayers'),
+            where('isBot', '==', false),
+            limit(12)
+          )
+        ),
+      ]);
 
-    setFriends(
-      friendSnap.docs.map((d) => {
-        const f = d.data();
-        return {
-          id: String(f.friendId),
-          username: String(f.friendUsername ?? 'player'),
-          displayName: String(f.friendDisplayName ?? 'Arena Friend'),
-          avatarPreset: String(f.friendAvatarPreset ?? 'crown'),
-          avatarUrl: f.friendAvatarUrl ? String(f.friendAvatarUrl) : null,
-          level: Number(f.friendLevel ?? 1),
-        };
-      })
-    );
+      setFriends(
+        friendSnap.docs.map((d) => {
+          const f = d.data();
+          return {
+            id: String(f.friendId),
+            username: String(f.friendUsername ?? 'player'),
+            displayName: String(f.friendDisplayName ?? 'Arena Friend'),
+            avatarPreset: String(f.friendAvatarPreset ?? 'crown'),
+            avatarUrl: f.friendAvatarUrl ? String(f.friendAvatarUrl) : null,
+            level: Number(f.friendLevel ?? 1),
+          };
+        })
+      );
 
-    setIncomingRequests(
-      reqSnap.docs.map((d) => {
+      setIncomingRequests(
+        reqSnap.docs.map((d) => {
+          const r = d.data();
+          return {
+            id: d.id,
+            senderId: String(r.senderId),
+            receiverId: String(r.receiverId),
+            status: String(r.status),
+            peerName: String(r.senderName ?? 'Challenger'),
+            peerUsername: String(r.senderUsername ?? 'player'),
+            peerAvatar: String(r.senderAvatarPreset ?? 'crown'),
+          };
+        })
+      );
+
+      setBlockedUsers(
+        blockSnap.docs.map((d) => {
+          const b = d.data();
+          return {
+            id: String(b.blockedId),
+            username: String(b.blockedUsername ?? 'player'),
+            displayName: String(b.blockedDisplayName ?? 'Blocked User'),
+            avatarPreset: String(b.blockedAvatarPreset ?? 'crown'),
+            avatarUrl: b.blockedAvatarUrl ? String(b.blockedAvatarUrl) : null,
+            level: Number(b.blockedLevel ?? 1),
+          };
+        })
+      );
+
+      const seen = new Set<string>();
+      const recentList: FriendItem[] = [];
+      for (const d of recentSnap.docs) {
         const r = d.data();
-        return {
-          id: d.id,
-          senderId: String(r.senderId),
-          receiverId: String(r.receiverId),
-          status: String(r.status),
-          peerName: String(r.senderName ?? 'Challenger'),
-          peerUsername: String(r.senderUsername ?? 'player'),
-          peerAvatar: String(r.senderAvatarPreset ?? 'crown'),
-        };
-      })
-    );
-
-    setBlockedUsers(
-      blockSnap.docs.map((d) => {
-        const b = d.data();
-        return {
-          id: String(b.blockedId),
-          username: String(b.blockedUsername ?? 'player'),
-          displayName: String(b.blockedDisplayName ?? 'Blocked User'),
-          avatarPreset: String(b.blockedAvatarPreset ?? 'crown'),
-          avatarUrl: b.blockedAvatarUrl ? String(b.blockedAvatarUrl) : null,
-          level: Number(b.blockedLevel ?? 1),
-        };
-      })
-    );
-
-    const seen = new Set<string>();
-    const recentList: FriendItem[] = [];
-    for (const d of recentSnap.docs) {
-      const r = d.data();
-      const uid = r.userId ? String(r.userId) : '';
-      if (!uid || uid === profile.id || seen.has(uid)) continue;
-      seen.add(uid);
-      recentList.push({
-        id: uid,
-        username: 'recent_player',
-        displayName: String(r.displayName ?? 'Arena Player'),
-        avatarPreset: String(r.avatarPreset ?? 'shield'),
-        avatarUrl: null,
-        level: 1,
-      });
+        const uid = r.userId ? String(r.userId) : '';
+        if (!uid || uid === profile.id || seen.has(uid)) continue;
+        seen.add(uid);
+        recentList.push({
+          id: uid,
+          username: 'recent_player',
+          displayName: String(r.displayName ?? 'Arena Player'),
+          avatarPreset: String(r.avatarPreset ?? 'shield'),
+          avatarUrl: null,
+          level: 1,
+        });
+      }
+      setRecentPlayers(recentList);
+    } catch {
+      // Keep UI interactive if Firestore social collections are unavailable
     }
-    setRecentPlayers(recentList);
   }, [profile]);
 
   useEffect(() => {

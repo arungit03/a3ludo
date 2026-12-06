@@ -3,16 +3,19 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
 } from 'firebase/firestore';
 import { onDisconnect, onValue, ref as rtdbRef, set as rtdbSet } from 'firebase/database';
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
+import { createRulesConfig, getSeatColorsForCount, initializeGame } from '@/game-engine';
 import { callBackendFunction, getFirebaseServices } from '@/services/firebase';
 import type { PlayerCount, RulePreset } from '@/types/domain';
 
@@ -53,6 +56,41 @@ export interface LeaderboardEntryRow {
   coinsWon: number;
 }
 
+function shouldFallbackSocialToSpark(err: unknown): boolean {
+  const code = String((err as { code?: string })?.code ?? '').toLowerCase();
+  const msg = String((err as { message?: string })?.message ?? err ?? '').toLowerCase();
+  if (
+    code.includes('already-exists') ||
+    code.includes('invalid-argument') ||
+    code.includes('failed-precondition') ||
+    code.includes('resource-exhausted') ||
+    code.includes('aborted') ||
+    code.includes('permission-denied') ||
+    code.includes('unauthenticated')
+  ) {
+    return false;
+  }
+  return (
+    code.includes('not-found') ||
+    code.includes('unavailable') ||
+    code.includes('internal') ||
+    code.includes('unknown') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('cors') ||
+    code === ''
+  );
+}
+
+function generateQueueRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)]!;
+  }
+  return code;
+}
+
 export async function invokeSocialFunction<T>(fnName: string, body: Record<string, unknown>): Promise<T> {
   return callBackendFunction<Record<string, unknown>, T>(fnName, body);
 }
@@ -61,27 +99,241 @@ export async function joinMatchmakingQueue(
   playerCount: PlayerCount,
   rulePreset: Exclude<RulePreset, 'custom'>
 ) {
-  return invokeSocialFunction<{
-    status: 'searching' | 'matched';
-    queuedCount?: number;
-    needed?: number;
-    roomCode?: string;
-    matchId?: string;
-  }>('matchmakingAction', { action: 'join', playerCount, rulePreset });
+  try {
+    return await invokeSocialFunction<{
+      status: 'searching' | 'matched';
+      queuedCount?: number;
+      needed?: number;
+      roomCode?: string;
+      matchId?: string;
+    }>('matchmakingAction', { action: 'join', playerCount, rulePreset });
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+
+    const services = getFirebaseServices();
+    const uid = services?.auth.currentUser?.uid;
+    if (!services || !uid) throw new Error('Authentication required for matchmaking.');
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + 10 * 60 * 1000).toISOString();
+
+    const myProfSnap = await getDoc(doc(services.db, 'profiles', uid)).catch(() => null);
+    const mySkill = Number(myProfSnap?.data()?.skillRating ?? 1000);
+
+    const waitingSnap = await getDocs(
+      query(
+        collection(services.db, 'matchmakingQueue'),
+        where('status', '==', 'searching'),
+        where('playerCount', '==', playerCount),
+        where('rulePreset', '==', rulePreset),
+        orderBy('createdAt', 'asc'),
+        limit(4)
+      )
+    );
+
+    const peerTickets = waitingSnap.docs
+      .filter((d) => d.id !== uid && new Date(String(d.data().expiresAt ?? nowIso)).getTime() > nowMs)
+      .slice(0, playerCount - 1);
+
+    if (peerTickets.length + 1 >= playerCount) {
+      const peerIds = peerTickets.map((d) => d.id);
+      const peerProfiles = await Promise.all(
+        [uid, ...peerIds].map((id) => getDoc(doc(services.db, 'profiles', id)))
+      );
+
+      const seats = peerProfiles.map((pSnap, idx) => {
+        const data = pSnap.data();
+        const fallbackName = idx === 0 ? 'Player 1' : `Challenger ${idx + 1}`;
+        return {
+          userId: pSnap.id,
+          displayName: String(data?.displayName || fallbackName).slice(0, 60),
+          avatarPreset: String(data?.avatarPreset || 'crown').slice(0, 40),
+          isBot: false,
+        };
+      });
+
+      const roomRef = doc(collection(services.db, 'gameRooms'));
+      const roomCode = generateQueueRoomCode();
+      const matchId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `qm_${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+
+      const rulesConfig = createRulesConfig(rulePreset, playerCount);
+      const colors = getSeatColorsForCount(playerCount);
+      const initialState = initializeGame({
+        matchId,
+        rules: rulesConfig,
+        seats,
+        nowIso,
+      });
+
+      await runTransaction(services.db, async (tx) => {
+        const freshTickets = await Promise.all(
+          peerIds.map((pid) => tx.get(doc(services.db, 'matchmakingQueue', pid)))
+        );
+        for (const t of freshTickets) {
+          if (!t.exists() || t.data()?.status !== 'searching') {
+            throw new Error('Selected opponent was already matched — retrying.');
+          }
+        }
+
+        const roomExpires = new Date(nowMs + 2 * 60 * 60 * 1000).toISOString();
+        tx.set(roomRef, {
+          id: roomRef.id,
+          roomCode,
+          hostUserId: uid,
+          mode: 'quick_match',
+          visibility: 'public',
+          status: 'in_progress',
+          maxPlayers: playerCount,
+          rulePreset,
+          rulesConfig,
+          matchId,
+          expiresAt: roomExpires,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+
+        seats.forEach((s, idx) => {
+          tx.set(doc(services.db, 'gameRooms', roomRef.id, 'players', String(idx)), {
+            id: String(idx),
+            roomId: roomRef.id,
+            userId: s.userId,
+            seatIndex: idx,
+            color: colors[idx]!,
+            displayName: s.displayName,
+            avatarPreset: s.avatarPreset,
+            isReady: true,
+            isBot: false,
+            isConnected: true,
+            lastSeenAt: nowIso,
+          });
+        });
+
+        tx.set(doc(services.db, 'matches', matchId), {
+          id: matchId,
+          roomId: roomRef.id,
+          mode: 'quick_match',
+          status: 'in_progress',
+          playerCount,
+          rulesConfig,
+          state: initialState,
+          version: 0,
+          currentTurnSeat: 0,
+          participantIds: [uid, ...peerIds],
+          winnerUserId: null,
+          winnerColor: null,
+          endedAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+
+        for (const pid of peerIds) {
+          tx.update(doc(services.db, 'matchmakingQueue', pid), {
+            status: 'matched',
+            matchedRoomId: roomRef.id,
+            matchedRoomCode: roomCode,
+            matchedMatchId: matchId,
+            updatedAt: nowIso,
+          });
+        }
+
+        tx.set(doc(services.db, 'matchmakingQueue', uid), {
+          userId: uid,
+          skillRating: mySkill,
+          playerCount,
+          rulePreset,
+          status: 'matched',
+          matchedRoomId: roomRef.id,
+          matchedRoomCode: roomCode,
+          matchedMatchId: matchId,
+          createdAt: nowIso,
+          expiresAt,
+          updatedAt: nowIso,
+        });
+      });
+
+      return { status: 'matched' as const, roomCode, matchId };
+    }
+
+    await setDoc(doc(services.db, 'matchmakingQueue', uid), {
+      userId: uid,
+      skillRating: mySkill,
+      playerCount,
+      rulePreset,
+      status: 'searching',
+      matchedRoomId: null,
+      matchedRoomCode: null,
+      matchedMatchId: null,
+      createdAt: nowIso,
+      expiresAt,
+      updatedAt: nowIso,
+    });
+
+    return {
+      status: 'searching' as const,
+      queuedCount: peerTickets.length + 1,
+      needed: playerCount,
+    };
+  }
 }
 
 export async function pollMatchmakingQueue() {
-  return invokeSocialFunction<{
-    ticket: {
-      status: 'searching' | 'matched' | 'cancelled' | 'expired';
-      matchedRoomId: string | null;
-      gameRooms?: { id: string; roomCode: string; matchId: string | null } | null;
-    } | null;
-  }>('matchmakingAction', { action: 'poll' });
+  try {
+    return await invokeSocialFunction<{
+      ticket: {
+        status: 'searching' | 'matched' | 'cancelled' | 'expired';
+        matchedRoomId: string | null;
+        gameRooms?: { id: string; roomCode: string; matchId: string | null } | null;
+      } | null;
+    }>('matchmakingAction', { action: 'poll' });
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+
+    const services = getFirebaseServices();
+    const uid = services?.auth.currentUser?.uid;
+    if (!services || !uid) return { ticket: null };
+
+    const snap = await getDoc(doc(services.db, 'matchmakingQueue', uid));
+    if (!snap.exists()) return { ticket: null };
+    const t = snap.data();
+
+    return {
+      ticket: {
+        status: (t.status as 'searching' | 'matched' | 'cancelled' | 'expired') ?? 'searching',
+        matchedRoomId: t.matchedRoomId ? String(t.matchedRoomId) : null,
+        gameRooms:
+          t.matchedRoomId && t.matchedMatchId
+            ? {
+                id: String(t.matchedRoomId),
+                roomCode: String(t.matchedRoomCode ?? ''),
+                matchId: String(t.matchedMatchId),
+              }
+            : null,
+      },
+    };
+  }
 }
 
 export async function cancelMatchmakingQueue() {
-  return invokeSocialFunction<{ status: string }>('matchmakingAction', { action: 'cancel' });
+  try {
+    return await invokeSocialFunction<{ status: string }>('matchmakingAction', { action: 'cancel' });
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+
+    const services = getFirebaseServices();
+    const uid = services?.auth.currentUser?.uid;
+    if (!services || !uid) return { status: 'cancelled' };
+
+    const ticketRef = doc(services.db, 'matchmakingQueue', uid);
+    const snap = await getDoc(ticketRef);
+    if (snap.exists() && snap.data()?.status === 'searching') {
+      await updateDoc(ticketRef, { status: 'cancelled', updatedAt: new Date().toISOString() });
+    }
+    return { status: 'cancelled' };
+  }
 }
 
 export async function searchPlayersByHandle(queryText: string): Promise<PublicProfileCard[]> {
@@ -139,12 +391,93 @@ export async function sendFriendRequest(
   });
 }
 
+async function respondFriendRequestSpark(
+  requestId: string,
+  decision: 'accept' | 'reject'
+): Promise<void> {
+  const services = getFirebaseServices();
+  const uid = services?.auth.currentUser?.uid;
+  if (!services || !uid) throw new Error('Authentication required.');
+
+  const statusValue = decision === 'reject' ? 'rejected' : 'accepted';
+  const nowIso = new Date().toISOString();
+
+  await runTransaction(services.db, async (tx) => {
+    const reqRef = doc(services.db, 'friendRequests', requestId);
+    const reqSnap = await tx.get(reqRef);
+    if (!reqSnap.exists()) throw new Error('Friend request not found.');
+
+    const reqData = reqSnap.data();
+    if (reqData.receiverId !== uid) throw new Error('Not authorized to respond.');
+    if (reqData.status !== 'pending') throw new Error('Request already resolved.');
+
+    const senderId = String(reqData.senderId);
+    const [senderSnap, receiverSnap] = await Promise.all([
+      tx.get(doc(services.db, 'profiles', senderId)),
+      tx.get(doc(services.db, 'profiles', uid)),
+    ]);
+
+    tx.update(reqRef, { status: statusValue, updatedAt: nowIso });
+
+    if (statusValue === 'accepted' && senderSnap.exists() && receiverSnap.exists()) {
+      const s = senderSnap.data();
+      const r = receiverSnap.data();
+
+      tx.set(doc(services.db, 'friendships', `${uid}_${senderId}`), {
+        userId: uid,
+        friendId: senderId,
+        friendUsername: String(s.username ?? 'player'),
+        friendDisplayName: String(s.displayName ?? 'Arena Player'),
+        friendAvatarPreset: String(s.avatarPreset ?? 'crown'),
+        friendAvatarUrl: s.avatarUrl ?? null,
+        friendLevel: Number(s.level ?? 1),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      tx.set(doc(services.db, 'friendships', `${senderId}_${uid}`), {
+        userId: senderId,
+        friendId: uid,
+        friendUsername: String(r.username ?? 'player'),
+        friendDisplayName: String(r.displayName ?? 'Arena Player'),
+        friendAvatarPreset: String(r.avatarPreset ?? 'crown'),
+        friendAvatarUrl: r.avatarUrl ?? null,
+        friendLevel: Number(r.level ?? 1),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      tx.set(doc(collection(services.db, 'notifications')), {
+        userId: senderId,
+        title: 'Friend Request Accepted',
+        body: `${String(r.displayName ?? 'A player')} accepted your friend request!`,
+        kind: 'friend_request',
+        actionUrl: '/friends',
+        metadata: {},
+        isRead: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+  });
+}
+
 export async function acceptFriendRequest(requestId: string): Promise<void> {
-  await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'accept' });
+  try {
+    await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'accept' });
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+    await respondFriendRequestSpark(requestId, 'accept');
+  }
 }
 
 export async function rejectFriendRequest(requestId: string): Promise<void> {
-  await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'reject' });
+  try {
+    await invokeSocialFunction('respondFriendRequest', { requestId, decision: 'reject' });
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+    await respondFriendRequestSpark(requestId, 'reject');
+  }
 }
 
 export async function blockPlayer(
@@ -178,7 +511,28 @@ export async function submitUserReport(params: {
   details: string;
   matchId?: string;
 }) {
-  return invokeSocialFunction('submitReport', params);
+  try {
+    return await invokeSocialFunction('submitReport', params);
+  } catch (err) {
+    if (!shouldFallbackSocialToSpark(err)) throw err;
+    const services = getFirebaseServices();
+    const uid = services?.auth.currentUser?.uid;
+    if (!services || !uid) throw new Error('Authentication required.');
+    const nowIso = new Date().toISOString();
+    await addDoc(collection(services.db, 'userReports'), {
+      reporterId: uid,
+      reportedUserId: params.reportedUserId,
+      reason: params.reason,
+      details: params.details.trim(),
+      matchId: params.matchId ?? null,
+      status: 'open',
+      resolutionNote: null,
+      resolvedBy: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return { ok: true };
+  }
 }
 
 export async function uploadProfileAvatar(userId: string, file: File): Promise<string> {

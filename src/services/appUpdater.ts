@@ -88,9 +88,16 @@ export async function checkForAppUpdates(): Promise<RemoteUpdateInfo | null> {
     }
   }
 
-  if (typeof window !== 'undefined' && !/jsdom/i.test(window.navigator.userAgent)) {
+  const shouldFetchWebManifest =
+    typeof window !== 'undefined' &&
+    !/jsdom/i.test(window.navigator.userAgent) &&
+    (isNative || !import.meta.env.DEV);
+
+  if (shouldFetchWebManifest) {
     try {
-      const url = `${webBase}/version.json?ts=${Date.now()}`;
+      const url = isNative
+        ? `${webBase}/version.json?ts=${Date.now()}`
+        : `/version.json?ts=${Date.now()}`;
       const res = await fetch(url, { cache: 'no-store' });
       if (res.ok) {
         const parsed = (await res.json()) as Record<string, unknown>;

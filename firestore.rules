@@ -13,58 +13,61 @@ rules_version = '2';
 // Document ID: {uid}
 // Note: Intentionally stores only public arena player card fields (no email/phone/PII).
 // Fields:
-//   - id: string (immutable, == uid)
-//   - playerCode: string (immutable)
+//   - id: string (required, immutable, == uid)
+//   - playerCode: string (required, immutable, 3..24 chars)
 //   - username: string (required, 3..24 chars, [a-zA-Z0-9_])
-//   - usernameLower: string (required, 3..24 chars, == username.lower())
+//   - usernameLower: string (required, 3..24 chars, [a-z0-9_], == username.lower())
 //   - displayName: string (required, 2..40 chars)
-//   - avatarUrl: string | null (optional, null or http(s) URL <= 1000 chars)
+//   - avatarUrl: string | null (required on create, null or http(s) URL <= 1000 chars)
 //   - avatarPreset: string (required, 1..40 chars)
 //   - bio: string (required, 0..280 chars)
-//   - level: number (immutable to clients)
-//   - xp: number (immutable to clients)
-//   - coins: number (immutable to clients)
-//   - skillRating: number (immutable to clients)
-//   - role: string (immutable to clients, 'player' | 'moderator' | 'admin')
-//   - isBanned: bool (immutable to clients)
-//   - banReason: string | null (immutable to clients)
-//   - lastDailyClaimAt: string | null (immutable to clients)
-//   - createdAt: string | timestamp (immutable to clients)
-//   - updatedAt: string | timestamp (optional on partial update, valid timestamp/ISO)
+//   - level: int (required, == 1 on create, immutable to clients on update)
+//   - xp: int (required, == 0 on create, immutable to clients on update)
+//   - coins: int (required, == 0 on create, immutable to clients on update)
+//   - skillRating: int (required, == 1000 on create, immutable to clients on update)
+//   - role: string (required, == 'player' on create, immutable to clients on update)
+//   - isBanned: bool (required, == false on create, immutable to clients on update)
+//   - banReason: null (required, == null on create, immutable to clients on update)
+//   - lastDailyClaimAt: null (required, == null on create, immutable to clients on update)
+//   - createdAt: string | timestamp (required, immutable to clients on update)
+//   - updatedAt: string | timestamp (required on create, optional on partial update, valid timestamp/ISO)
 //
 // Collection: usernames
-// Document ID: {usernameLower}
+// Document ID: {usernameLower} (matches ^[a-z0-9_]{3,24}$)
 // Fields:
-//   - uid: string (immutable to clients)
-//   - createdAt: string | timestamp (immutable to clients)
+//   - uid: string (required, == request.auth.uid, immutable via update: false)
+//   - createdAt: string | timestamp (required, immutable via update: false)
 //
 // Collection: playerStatistics
 // Document ID: {uid}
-// Fields: userId, totalMatches, wins, losses, currentStreak, bestStreak,
-//         capturesMade, tokensFinished, rankPosition, updatedAt (server-only writes)
+// Fields: userId (== uid), totalMatches (0), wins (0), losses (0), currentStreak (0),
+//         bestStreak (0), capturesMade (0), tokensFinished (0), rankPosition (null),
+//         updatedAt (owner-only zeroed initial create; server-only updates/deletes)
 //
 // Collection: matchPlayers
 // Document ID: {matchId}_{uid}
 // Fields: matchId, userId, seatIndex, color, displayName, avatarPreset, isBot,
 //         mode, status, playerCount, placement, coinsEarned, xpEarned,
 //         capturesMade, tokensFinished, winnerUserId, winnerColor, endedAt, createdAt
+//         (validated initial 'in_progress' create by match participant; server-only updates/deletes)
 //
 // Collection: friendRequests
 // Document ID: auto-ID
 // Fields:
-//   - senderId: string (required, == request.auth.uid)
-//   - receiverId: string (required, 1..128 chars, != request.auth.uid)
-//   - senderName: string (required, 1..60 chars)
-//   - senderUsername: string (required, 1..30 chars)
-//   - senderAvatarPreset: string (required, 1..40 chars)
-//   - status: string (required on client create: 'pending')
-//   - createdAt: string | timestamp (required)
+//   - senderId: string (required, immutable, == request.auth.uid on create)
+//   - receiverId: string (required, immutable, 1..128 chars, != senderId)
+//   - senderName: string (required, immutable, 1..60 chars)
+//   - senderUsername: string (required, immutable, 1..30 chars)
+//   - senderAvatarPreset: string (required, immutable, 1..40 chars)
+//   - status: string (required, 'pending' on create; receiver transition to 'accepted' | 'rejected')
+//   - createdAt: string | timestamp (required, immutable)
 //   - updatedAt: string | timestamp (required)
 //
 // Collection: friendships
 // Document ID: {userId}_{friendId}
 // Fields: userId, friendId, friendUsername, friendDisplayName, friendAvatarPreset,
-//         friendAvatarUrl, friendLevel, createdAt, updatedAt (server-created; either side can delete)
+//         friendAvatarUrl, friendLevel, createdAt, updatedAt
+//         (participant-readable/deletable; validated non-blocked create by either user; immutable update: false)
 //
 // Collection: blockedUsers
 // Document ID: {blockerId}_{blockedId}
@@ -84,7 +87,7 @@ rules_version = '2';
 //   - userId: string (required, recipient UID != request.auth.uid on client create)
 //   - title: string (required, 1..120 chars)
 //   - body: string (required, 0..400 chars)
-//   - kind: string (required on client create: 'room_invite')
+//   - kind: string (required on client create: 'room_invite' | 'friend_request')
 //   - actionUrl: string | null (optional, internal route path <= 160 chars)
 //   - metadata: map (optional on create, empty map {})
 //   - isRead: bool (required, false on create; bool on recipient update)
@@ -93,15 +96,22 @@ rules_version = '2';
 //
 // Collection: gameRooms
 // Document ID: {roomId}
-// Subcollection: gameRooms/{roomId}/players/{seatId}
+// Fields: id, roomCode, hostUserId, mode, visibility, status, maxPlayers,
+//         rulePreset, rulesConfig, matchId, expiresAt, createdAt, updatedAt
+// Subcollection: gameRooms/{roomId}/players/{seatId} ('0'..'3')
 //   - id, roomId, userId, seatIndex, color, displayName, avatarPreset, isBot (immutable)
 //   - isReady: bool (mutable by seat owner)
 //   - isConnected: bool (mutable by seat owner)
 //   - lastSeenAt: string | timestamp (mutable by seat owner)
 //
 // Collection: matches
-// Document ID: {matchId} (server-only writes; readable by participantIds)
-// Subcollection: matches/{matchId}/actions/{actionId} (server-only writes; participant-readable)
+// Document ID: {matchId}
+// Fields: id, roomId, mode, status, playerCount, rulesConfig, state, version,
+//         currentTurnSeat, participantIds, winnerUserId, winnerColor, endedAt,
+//         createdAt, updatedAt (participant-readable; strictly version-locked updates)
+// Subcollection: matches/{matchId}/actions/{actionId}
+//   - matchId, actorUserId, seatIndex, actionId, expectedVersion, resultingVersion,
+//     actionType, diceValue?, legalMoves?, tokenIndex?, createdAt (participant-readable; immutable create)
 // Subcollection: matches/{matchId}/chat/{msgId}
 //   - roomId: string | null (required, null or 1..128 chars)
 //   - matchId: string (required, == matchId)
@@ -112,10 +122,10 @@ rules_version = '2';
 //   - isFlagged: bool (required, false)
 //   - createdAt: string | timestamp (required)
 //
-// Collection: matchmakingQueue/{uid} (owner-read, server-write)
+// Collection: matchmakingQueue/{uid} (authenticated read for quick-match pairing; validated owner/match-backed writes; owner delete)
 // Collection: coinTransactions/{txId} (userId-read, server-write)
 // Collection: playerAchievements/{docId} (userId-read, server-write)
-// Collection: userReports/{reportId} (reporterId or admin read, server-write)
+// Collection: userReports/{reportId} (reporterId or admin read; validated non-banned open create; server-only updates/deletes)
 // Collection: adminAuditLogs/{logId} (admin read, server-write)
 //
 // Public Read-Only Arena Collections (explicitly public for Guest Mode / OTA):
@@ -203,11 +213,6 @@ service cloud.firestore {
              data[field].size() <= maxLen;
     }
 
-    // Validate optional string bounds when present
-    function isValidOptionalString(data, field, minLen, maxLen) {
-      return !(field in data) || validStringLength(data, field, minLen, maxLen);
-    }
-
     // Validate HTTP/HTTPS URL format (blocks javascript:, data:, etc.)
     function isValidUrl(url) {
       return url is string &&
@@ -234,16 +239,6 @@ service cloud.firestore {
              );
     }
 
-    // Validate bounded list
-    function isValidList(listVal, maxSize) {
-      return listVal is list && listVal.size() <= maxSize;
-    }
-
-    // Validate map contains only allowed keys
-    function isValidMap(mapData, allowedKeys) {
-      return mapData is map && mapData.keys().hasOnly(allowedKeys);
-    }
-
     // Check if caller is listed in the parent match's participantIds
     function isMatchParticipant(matchId) {
       return isAuthenticated() &&
@@ -254,6 +249,81 @@ service cloud.firestore {
     // ===============================================================
     // Domain Validators (Called in Create & Update Rules)
     // ===============================================================
+
+    function isValidProfileCreate(uid, data) {
+      return hasRequiredFields([
+               'id',
+               'playerCode',
+               'username',
+               'usernameLower',
+               'displayName',
+               'avatarUrl',
+               'avatarPreset',
+               'bio',
+               'level',
+               'xp',
+               'coins',
+               'skillRating',
+               'role',
+               'isBanned',
+               'banReason',
+               'lastDailyClaimAt',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'id',
+               'playerCode',
+               'username',
+               'usernameLower',
+               'displayName',
+               'avatarUrl',
+               'avatarPreset',
+               'bio',
+               'level',
+               'xp',
+               'coins',
+               'skillRating',
+               'role',
+               'isBanned',
+               'banReason',
+               'lastDailyClaimAt',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.id is string &&
+             data.id == uid &&
+             validStringLength(data, 'playerCode', 3, 24) &&
+             validStringLength(data, 'username', 3, 24) &&
+             data.username.matches("^[a-zA-Z0-9_]+$") &&
+             validStringLength(data, 'usernameLower', 3, 24) &&
+             data.usernameLower.matches("^[a-z0-9_]+$") &&
+             data.usernameLower == data.username.lower() &&
+             (
+               !exists(/databases/$(database)/documents/usernames/$(data.usernameLower)) ||
+               get(/databases/$(database)/documents/usernames/$(data.usernameLower)).data.uid == uid
+             ) &&
+             validStringLength(data, 'displayName', 2, 40) &&
+             (data.avatarUrl == null || isValidUrl(data.avatarUrl)) &&
+             validStringLength(data, 'avatarPreset', 1, 40) &&
+             validStringLength(data, 'bio', 0, 280) &&
+             data.level is int &&
+             data.level == 1 &&
+             data.xp is int &&
+             data.xp == 0 &&
+             data.coins is int &&
+             data.coins == 0 &&
+             data.skillRating is int &&
+             data.skillRating == 1000 &&
+             data.role is string &&
+             data.role == 'player' &&
+             data.isBanned is bool &&
+             data.isBanned == false &&
+             data.banReason == null &&
+             data.lastDailyClaimAt == null &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.updatedAt);
+    }
 
     function isValidProfileUpdate(data, prev) {
       let changed = data.diff(prev).affectedKeys();
@@ -303,11 +373,72 @@ service cloud.firestore {
                (
                  validStringLength(data, 'usernameLower', 3, 24) &&
                  data.usernameLower.matches("^[a-z0-9_]+$") &&
-                 (!('username' in data) || !changed.hasAny(['username', 'usernameLower']) || data.usernameLower == data.username.lower())
+                 (!('username' in data) || !changed.hasAny(['username', 'usernameLower']) || data.usernameLower == data.username.lower()) &&
+                 (
+                   !changed.hasAny(['username', 'usernameLower']) ||
+                   !exists(/databases/$(database)/documents/usernames/$(data.usernameLower)) ||
+                   get(/databases/$(database)/documents/usernames/$(data.usernameLower)).data.uid == request.auth.uid
+                 )
                )
              ) &&
              (!changed.hasAny(['updatedAt']) || 'updatedAt' in data) &&
              (!('updatedAt' in data) || isValidTimestampValue(data.updatedAt));
+    }
+
+    function isValidUsernameCreate(usernameLower, data) {
+      return usernameLower.matches("^[a-z0-9_]{3,24}$") &&
+             hasRequiredFields(['uid', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'createdAt']) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             isValidTimestampValue(data.createdAt) &&
+             isNotBanned();
+    }
+
+    function isValidPlayerStatsCreate(uid, data) {
+      return hasRequiredFields([
+               'userId',
+               'totalMatches',
+               'wins',
+               'losses',
+               'currentStreak',
+               'bestStreak',
+               'capturesMade',
+               'tokensFinished',
+               'rankPosition',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'userId',
+               'totalMatches',
+               'wins',
+               'losses',
+               'currentStreak',
+               'bestStreak',
+               'capturesMade',
+               'tokensFinished',
+               'rankPosition',
+               'updatedAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == uid &&
+             data.totalMatches is int &&
+             data.totalMatches == 0 &&
+             data.wins is int &&
+             data.wins == 0 &&
+             data.losses is int &&
+             data.losses == 0 &&
+             data.currentStreak is int &&
+             data.currentStreak == 0 &&
+             data.bestStreak is int &&
+             data.bestStreak == 0 &&
+             data.capturesMade is int &&
+             data.capturesMade == 0 &&
+             data.tokensFinished is int &&
+             data.tokensFinished == 0 &&
+             data.rankPosition == null &&
+             isValidTimestampValue(data.updatedAt) &&
+             isNotBanned();
     }
 
     function isValidFriendRequestCreate(data) {
@@ -344,6 +475,85 @@ service cloud.firestore {
              isNotBanned() &&
              !exists(/databases/$(database)/documents/blockedUsers/$(data.receiverId + '_' + request.auth.uid)) &&
              !exists(/databases/$(database)/documents/blockedUsers/$(request.auth.uid + '_' + data.receiverId));
+    }
+
+    function isValidFriendRequestUpdate(data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return prev.receiverId == request.auth.uid &&
+             prev.status == 'pending' &&
+             changed.hasOnly(['status', 'updatedAt']) &&
+             areImmutableFieldsUnchanged([
+               'senderId',
+               'receiverId',
+               'senderName',
+               'senderUsername',
+               'senderAvatarPreset',
+               'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'senderId',
+               'receiverId',
+               'senderName',
+               'senderUsername',
+               'senderAvatarPreset',
+               'status',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'senderId',
+               'receiverId',
+               'senderName',
+               'senderUsername',
+               'senderAvatarPreset',
+               'status',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.status is string &&
+             data.status in ['accepted', 'rejected'] &&
+             isValidTimestampValue(data.updatedAt);
+    }
+
+    function isValidFriendshipCreate(edgeId, data) {
+      return hasRequiredFields([
+               'userId',
+               'friendId',
+               'friendUsername',
+               'friendDisplayName',
+               'friendAvatarPreset',
+               'friendAvatarUrl',
+               'friendLevel',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'userId',
+               'friendId',
+               'friendUsername',
+               'friendDisplayName',
+               'friendAvatarPreset',
+               'friendAvatarUrl',
+               'friendLevel',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             validStringLength(data, 'userId', 1, 128) &&
+             validStringLength(data, 'friendId', 1, 128) &&
+             data.userId != data.friendId &&
+             edgeId == (data.userId + '_' + data.friendId) &&
+             (data.userId == request.auth.uid || data.friendId == request.auth.uid) &&
+             validStringLength(data, 'friendUsername', 1, 40) &&
+             validStringLength(data, 'friendDisplayName', 1, 60) &&
+             validStringLength(data, 'friendAvatarPreset', 1, 40) &&
+             (data.friendAvatarUrl == null || isValidUrl(data.friendAvatarUrl)) &&
+             data.friendLevel is int &&
+             data.friendLevel >= 1 &&
+             data.friendLevel <= 10000 &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.updatedAt) &&
+             !exists(/databases/$(database)/documents/blockedUsers/$(data.userId + '_' + data.friendId)) &&
+             !exists(/databases/$(database)/documents/blockedUsers/$(data.friendId + '_' + data.userId));
     }
 
     function isValidBlockedUserCreate(edgeId, data) {
@@ -405,7 +615,8 @@ service cloud.firestore {
              ]) &&
              validStringLength(data, 'userId', 1, 128) &&
              data.userId != request.auth.uid &&
-             data.kind == 'room_invite' &&
+             data.kind is string &&
+             data.kind in ['room_invite', 'friend_request'] &&
              data.isRead == false &&
              validStringLength(data, 'title', 1, 120) &&
              validStringLength(data, 'body', 0, 400) &&
@@ -435,6 +646,272 @@ service cloud.firestore {
              (!('updatedAt' in data) || isValidTimestampValue(data.updatedAt));
     }
 
+    function isValidBoundedIntList(items, minVal, maxVal, maxLen) {
+      return items is list &&
+             items.size() <= maxLen &&
+             (items.size() < 1 || (items[0] is int && items[0] >= minVal && items[0] <= maxVal)) &&
+             (items.size() < 2 || (items[1] is int && items[1] >= minVal && items[1] <= maxVal)) &&
+             (items.size() < 3 || (items[2] is int && items[2] >= minVal && items[2] <= maxVal)) &&
+             (items.size() < 4 || (items[3] is int && items[3] >= minVal && items[3] <= maxVal)) &&
+             (items.size() < 5 || (items[4] is int && items[4] >= minVal && items[4] <= maxVal)) &&
+             (items.size() < 6 || (items[5] is int && items[5] >= minVal && items[5] <= maxVal));
+    }
+
+    function isValidRulesConfigMap(cfg) {
+      return cfg is map &&
+             cfg.size() <= 20 &&
+             cfg.keys().hasOnly([
+               'preset',
+               'playerCount',
+               'tokensPerPlayer',
+               'tokensToWin',
+               'startingUnlockedTokens',
+               'unlockDiceValues',
+               'extraTurnOnSix',
+               'maxConsecutiveSixes',
+               'extraTurnOnCapture',
+               'extraTurnOnFinish',
+               'safeSquaresEnabled',
+               'exactFinishRoll',
+               'requireCaptureForHomeEntry',
+               'turnTimeoutSeconds',
+               'matchDurationMinutes'
+             ]) &&
+             (!('preset' in cfg) || cfg.preset in ['classic', 'quick', 'custom']) &&
+             (!('playerCount' in cfg) || cfg.playerCount in [2, 3, 4]) &&
+             (!('unlockDiceValues' in cfg) || (cfg.unlockDiceValues is list && cfg.unlockDiceValues.size() <= 6));
+    }
+
+    function isValidParticipantIds(ids) {
+      return ids is list &&
+             ids.size() >= 1 &&
+             ids.size() <= 4 &&
+             (ids[0] is string && ids[0].size() >= 1 && ids[0].size() <= 128) &&
+             (ids.size() < 2 || (ids[1] is string && ids[1].size() >= 1 && ids[1].size() <= 128)) &&
+             (ids.size() < 3 || (ids[2] is string && ids[2].size() >= 1 && ids[2].size() <= 128)) &&
+             (ids.size() < 4 || (ids[3] is string && ids[3].size() >= 1 && ids[3].size() <= 128));
+    }
+
+    function isValidMatchStateMap(state, matchId, expectedVersion, expectedSeat) {
+      return state is map &&
+             state.size() <= 20 &&
+             state.keys().hasOnly([
+               'matchId',
+               'version',
+               'turnNumber',
+               'phase',
+               'currentTurnSeat',
+               'diceValue',
+               'consecutiveSixes',
+               'players',
+               'rules',
+               'winnerColor',
+               'winnerSeat',
+               'placements',
+               'processedActionIds',
+               'lastEvent',
+               'turnStartedAt'
+             ]) &&
+             (!('matchId' in state) || state.matchId == matchId) &&
+             (!('version' in state) || state.version == expectedVersion) &&
+             (!('phase' in state) || state.phase in ['ROLL', 'MOVE', 'FINISHED']) &&
+             (!('currentTurnSeat' in state) || state.currentTurnSeat == expectedSeat) &&
+             (!('players' in state) || (state.players is list && state.players.size() >= 2 && state.players.size() <= 4)) &&
+             (!('rules' in state) || (state.rules is map && state.rules.size() <= 20)) &&
+             (!('placements' in state) || (state.placements is list && state.placements.size() <= 4)) &&
+             (!('processedActionIds' in state) || (state.processedActionIds is list && state.processedActionIds.size() <= 64)) &&
+             (!('lastEvent' in state) || (state.lastEvent is map && state.lastEvent.size() <= 10 && (!('message' in state.lastEvent) || (state.lastEvent.message is string && state.lastEvent.message.size() <= 300))));
+    }
+
+    function isValidQuickMatchRoomCreateLink(roomId, matchId) {
+      let matchAfter = getAfter(/databases/$(database)/documents/matches/$(matchId)).data;
+      return matchAfter.roomId == roomId &&
+             matchAfter.mode == 'quick_match' &&
+             (request.auth.uid in matchAfter.participantIds);
+    }
+
+    function isValidGameRoomCreate(roomId, data) {
+      return 'id' in data &&
+             'roomCode' in data &&
+             'hostUserId' in data &&
+             'mode' in data &&
+             'visibility' in data &&
+             'status' in data &&
+             'maxPlayers' in data &&
+             'rulePreset' in data &&
+             'rulesConfig' in data &&
+             'matchId' in data &&
+             'expiresAt' in data &&
+             'createdAt' in data &&
+             'updatedAt' in data &&
+             data.keys().size() == 13 &&
+             validStringLength(data, 'id', 1, 128) &&
+             data.id == roomId &&
+             data.roomCode is string &&
+             data.roomCode.matches("^[A-Z0-9]{6,8}$") &&
+             data.hostUserId is string &&
+             data.hostUserId == request.auth.uid &&
+             data.mode is string &&
+             data.mode in ['private_room', 'play_with_friends', 'quick_match', 'computer'] &&
+             data.visibility is string &&
+             data.visibility in ['public', 'private', 'friends'] &&
+             data.status is string &&
+             data.maxPlayers is int &&
+             data.maxPlayers in [2, 3, 4] &&
+             data.rulePreset is string &&
+             data.rulePreset in ['classic', 'quick', 'custom'] &&
+             isValidRulesConfigMap(data.rulesConfig) &&
+             (
+               (
+                 data.status == 'waiting' &&
+                 data.matchId == null
+               ) ||
+               (
+                 data.mode == 'quick_match' &&
+                 data.visibility == 'public' &&
+                 data.status == 'in_progress' &&
+                 validStringLength(data, 'matchId', 1, 128) &&
+                 existsAfter(/databases/$(database)/documents/matches/$(data.matchId)) &&
+                 isValidQuickMatchRoomCreateLink(roomId, data.matchId)
+               )
+             ) &&
+             isValidTimestampValue(data.expiresAt) &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.updatedAt);
+    }
+
+    function isValidGameRoomUpdate(roomId, data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return 'id' in data &&
+             'status' in data &&
+             'matchId' in data &&
+             'updatedAt' in data &&
+             data.id == roomId &&
+             changed.hasOnly(['status', 'matchId', 'updatedAt']) &&
+             areImmutableFieldsUnchanged([
+               'id',
+               'roomCode',
+               'hostUserId',
+               'mode',
+               'visibility',
+               'maxPlayers',
+               'rulePreset',
+               'rulesConfig',
+               'expiresAt',
+               'createdAt'
+             ]) &&
+             data.status is string &&
+             isValidTimestampValue(data.updatedAt) &&
+             (
+               (
+                 prev.hostUserId == request.auth.uid &&
+                 prev.status == 'waiting' &&
+                 data.status == 'in_progress' &&
+                 validStringLength(data, 'matchId', 6, 128)
+               ) ||
+               (
+                 prev.status == 'waiting' &&
+                 data.matchId == prev.matchId &&
+                 (
+                   (data.status == 'cancelled' && prev.hostUserId == request.auth.uid) ||
+                   data.status == 'expired'
+                 )
+               ) ||
+               (
+                 prev.status == 'in_progress' &&
+                 data.status == 'completed' &&
+                 data.matchId == prev.matchId &&
+                 prev.matchId is string &&
+                 isMatchParticipant(prev.matchId)
+               )
+             );
+    }
+
+    function isValidRoomPlayerParent(roomId, data) {
+      let roomAfter = getAfter(/databases/$(database)/documents/gameRooms/$(roomId)).data;
+      return data.seatIndex < roomAfter.maxPlayers &&
+             (
+               (
+                 data.isBot == false &&
+                 data.userId is string &&
+                 data.userId == request.auth.uid &&
+                 roomAfter.status == 'waiting' &&
+                 (
+                   !exists(/databases/$(database)/documents/gameRooms/$(roomId)) ||
+                   get(/databases/$(database)/documents/gameRooms/$(roomId)).data.status == 'waiting'
+                 )
+               ) ||
+               (
+                 data.isBot == false &&
+                 validStringLength(data, 'userId', 1, 128) &&
+                 roomAfter.hostUserId == request.auth.uid &&
+                 roomAfter.mode == 'quick_match' &&
+                 roomAfter.visibility == 'public' &&
+                 roomAfter.status in ['waiting', 'in_progress'] &&
+                 (
+                   !exists(/databases/$(database)/documents/gameRooms/$(roomId)) ||
+                   get(/databases/$(database)/documents/gameRooms/$(roomId)).data.status == 'waiting'
+                 ) &&
+                 (
+                   data.userId == request.auth.uid ||
+                   (
+                     exists(/databases/$(database)/documents/matchmakingQueue/$(data.userId)) &&
+                     get(/databases/$(database)/documents/matchmakingQueue/$(data.userId)).data.status == 'searching'
+                   )
+                 )
+               ) ||
+               (
+                 data.isBot == true &&
+                 data.userId == null &&
+                 roomAfter.hostUserId == request.auth.uid &&
+                 (
+                   roomAfter.status == 'waiting' ||
+                   (
+                     roomAfter.status == 'in_progress' &&
+                     (
+                       !exists(/databases/$(database)/documents/gameRooms/$(roomId)) ||
+                       get(/databases/$(database)/documents/gameRooms/$(roomId)).data.status == 'waiting'
+                     )
+                   )
+                 )
+               )
+             );
+    }
+
+    function isValidRoomPlayerCreate(roomId, seatId, data) {
+      return seatId in ['0', '1', '2', '3'] &&
+             'id' in data &&
+             'roomId' in data &&
+             'userId' in data &&
+             'seatIndex' in data &&
+             'color' in data &&
+             'displayName' in data &&
+             'avatarPreset' in data &&
+             'isReady' in data &&
+             'isBot' in data &&
+             'isConnected' in data &&
+             'lastSeenAt' in data &&
+             data.keys().size() == 11 &&
+             data.id is string &&
+             data.id == seatId &&
+             data.roomId is string &&
+             data.roomId == roomId &&
+             data.seatIndex is int &&
+             data.seatIndex >= 0 &&
+             data.seatIndex <= 3 &&
+             seatId == ['0', '1', '2', '3'][data.seatIndex] &&
+             data.color is string &&
+             data.color in ['red', 'green', 'yellow', 'blue'] &&
+             validStringLength(data, 'displayName', 1, 60) &&
+             validStringLength(data, 'avatarPreset', 1, 40) &&
+             data.isReady is bool &&
+             data.isBot is bool &&
+             data.isConnected is bool &&
+             isValidTimestampValue(data.lastSeenAt) &&
+             existsAfter(/databases/$(database)/documents/gameRooms/$(roomId)) &&
+             isValidRoomPlayerParent(roomId, data);
+    }
+
     function isValidRoomPlayerUpdate(roomId, data, prev) {
       let changed = data.diff(prev).affectedKeys();
       return exists(/databases/$(database)/documents/gameRooms/$(roomId)) &&
@@ -455,6 +932,241 @@ service cloud.firestore {
              (!('isConnected' in data) || data.isConnected is bool) &&
              (!changed.hasAny(['lastSeenAt']) || 'lastSeenAt' in data) &&
              (!('lastSeenAt' in data) || isValidTimestampValue(data.lastSeenAt));
+    }
+
+    function isValidMatchRoomCreateLink(roomId, matchId) {
+      let roomAfter = getAfter(/databases/$(database)/documents/gameRooms/$(roomId)).data;
+      return roomAfter.hostUserId == request.auth.uid &&
+             (
+               roomAfter.status == 'waiting' ||
+               (roomAfter.status == 'in_progress' && roomAfter.matchId == matchId)
+             ) &&
+             (
+               !exists(/databases/$(database)/documents/gameRooms/$(roomId)) ||
+               get(/databases/$(database)/documents/gameRooms/$(roomId)).data.status == 'waiting'
+             );
+    }
+
+    function isValidMatchCreate(matchId, data) {
+      return 'id' in data &&
+             'roomId' in data &&
+             'mode' in data &&
+             'status' in data &&
+             'playerCount' in data &&
+             'rulesConfig' in data &&
+             'state' in data &&
+             'version' in data &&
+             'currentTurnSeat' in data &&
+             'participantIds' in data &&
+             'winnerUserId' in data &&
+             'winnerColor' in data &&
+             'endedAt' in data &&
+             'createdAt' in data &&
+             'updatedAt' in data &&
+             data.keys().size() == 15 &&
+             validStringLength(data, 'id', 1, 128) &&
+             data.id == matchId &&
+             (
+               data.roomId == null ||
+               (
+                 validStringLength(data, 'roomId', 1, 128) &&
+                 existsAfter(/databases/$(database)/documents/gameRooms/$(data.roomId)) &&
+                 isValidMatchRoomCreateLink(data.roomId, matchId)
+               )
+             ) &&
+             data.mode is string &&
+             data.mode in ['private_room', 'play_with_friends', 'quick_match', 'computer', 'tournament'] &&
+             data.status is string &&
+             data.status == 'in_progress' &&
+             data.playerCount is int &&
+             data.playerCount in [2, 3, 4] &&
+             isValidRulesConfigMap(data.rulesConfig) &&
+             data.version is int &&
+             data.version == 0 &&
+             data.currentTurnSeat is int &&
+             data.currentTurnSeat >= 0 &&
+             data.currentTurnSeat < data.playerCount &&
+             isValidMatchStateMap(data.state, matchId, data.version, data.currentTurnSeat) &&
+             isValidParticipantIds(data.participantIds) &&
+             (request.auth.uid in data.participantIds) &&
+             data.winnerUserId == null &&
+             data.winnerColor == null &&
+             data.endedAt == null &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.updatedAt);
+    }
+
+    function isValidMatchUpdate(data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return prev.status == 'in_progress' &&
+             'state' in data &&
+             'version' in data &&
+             'currentTurnSeat' in data &&
+             'status' in data &&
+             'winnerUserId' in data &&
+             'winnerColor' in data &&
+             'endedAt' in data &&
+             'updatedAt' in data &&
+             changed.hasOnly([
+               'state',
+               'version',
+               'currentTurnSeat',
+               'status',
+               'winnerUserId',
+               'winnerColor',
+               'endedAt',
+               'updatedAt'
+             ]) &&
+             areImmutableFieldsUnchanged([
+               'id',
+               'roomId',
+               'mode',
+               'playerCount',
+               'rulesConfig',
+               'participantIds',
+               'createdAt'
+             ]) &&
+             data.version is int &&
+             prev.version is int &&
+             data.version == prev.version + 1 &&
+             data.status is string &&
+             data.status in ['in_progress', 'completed'] &&
+             data.currentTurnSeat is int &&
+             data.currentTurnSeat >= 0 &&
+             data.currentTurnSeat < prev.playerCount &&
+             isValidMatchStateMap(data.state, prev.id, data.version, data.currentTurnSeat) &&
+             isValidTimestampValue(data.updatedAt) &&
+             (
+               (
+                 data.status == 'in_progress' &&
+                 data.winnerUserId == null &&
+                 data.winnerColor == null &&
+                 data.endedAt == null
+               ) ||
+               (
+                 data.status == 'completed' &&
+                 (data.winnerUserId == null || (data.winnerUserId is string && data.winnerUserId in prev.participantIds)) &&
+                 (data.winnerColor == null || (data.winnerColor is string && data.winnerColor in ['red', 'green', 'yellow', 'blue'])) &&
+                 data.endedAt != null &&
+                 isValidTimestampValue(data.endedAt)
+               )
+             );
+    }
+
+    function isValidMatchActionParent(matchId, data) {
+      let matchAfter = getAfter(/databases/$(database)/documents/matches/$(matchId)).data;
+      return (request.auth.uid in matchAfter.participantIds) &&
+             data.seatIndex < matchAfter.playerCount;
+    }
+
+    function isValidMatchActionCreate(matchId, data) {
+      return hasRequiredFields([
+               'matchId',
+               'actorUserId',
+               'seatIndex',
+               'actionId',
+               'expectedVersion',
+               'resultingVersion',
+               'actionType',
+               'createdAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'matchId',
+               'actorUserId',
+               'seatIndex',
+               'actionId',
+               'expectedVersion',
+               'resultingVersion',
+               'actionType',
+               'diceValue',
+               'legalMoves',
+               'tokenIndex',
+               'createdAt'
+             ]) &&
+             data.matchId is string &&
+             data.matchId == matchId &&
+             data.actorUserId is string &&
+             data.actorUserId == request.auth.uid &&
+             data.seatIndex is int &&
+             data.seatIndex >= 0 &&
+             data.seatIndex <= 3 &&
+             validStringLength(data, 'actionId', 1, 128) &&
+             data.expectedVersion is int &&
+             data.expectedVersion >= 0 &&
+             data.resultingVersion is int &&
+             data.resultingVersion == data.expectedVersion + 1 &&
+             data.actionType is string &&
+             data.actionType in ['roll_dice', 'move_token', 'turn_timeout'] &&
+             (!('diceValue' in data) || (data.diceValue is int && data.diceValue >= 1 && data.diceValue <= 6)) &&
+             (!('legalMoves' in data) || isValidBoundedIntList(data.legalMoves, 0, 3, 4)) &&
+             (!('tokenIndex' in data) || data.tokenIndex == null || (data.tokenIndex is int && data.tokenIndex >= 0 && data.tokenIndex <= 3)) &&
+             isValidTimestampValue(data.createdAt) &&
+             existsAfter(/databases/$(database)/documents/matches/$(matchId)) &&
+             isValidMatchActionParent(matchId, data);
+    }
+
+    function isValidMatchPlayerParent(matchId, data) {
+      let matchData = getAfter(/databases/$(database)/documents/matches/$(matchId)).data;
+      return (request.auth.uid in matchData.participantIds) &&
+             (data.userId in matchData.participantIds) &&
+             data.playerCount == matchData.playerCount &&
+             data.mode == matchData.mode;
+    }
+
+    function isValidMatchPlayerCreate(docId, data) {
+      return 'matchId' in data &&
+             'userId' in data &&
+             'seatIndex' in data &&
+             'color' in data &&
+             'displayName' in data &&
+             'avatarPreset' in data &&
+             'isBot' in data &&
+             'mode' in data &&
+             'status' in data &&
+             'playerCount' in data &&
+             'placement' in data &&
+             'coinsEarned' in data &&
+             'xpEarned' in data &&
+             'capturesMade' in data &&
+             'tokensFinished' in data &&
+             'winnerUserId' in data &&
+             'winnerColor' in data &&
+             'endedAt' in data &&
+             'createdAt' in data &&
+             data.keys().size() == 19 &&
+             validStringLength(data, 'matchId', 1, 128) &&
+             validStringLength(data, 'userId', 1, 128) &&
+             docId == (data.matchId + '_' + data.userId) &&
+             data.seatIndex is int &&
+             data.seatIndex >= 0 &&
+             data.seatIndex <= 3 &&
+             data.color is string &&
+             data.color in ['red', 'green', 'yellow', 'blue'] &&
+             validStringLength(data, 'displayName', 1, 60) &&
+             validStringLength(data, 'avatarPreset', 1, 40) &&
+             data.isBot is bool &&
+             data.mode is string &&
+             data.mode in ['private_room', 'play_with_friends', 'quick_match', 'computer', 'tournament'] &&
+             data.status is string &&
+             data.status == 'in_progress' &&
+             data.playerCount is int &&
+             data.playerCount in [2, 3, 4] &&
+             data.seatIndex < data.playerCount &&
+             data.placement == null &&
+             data.coinsEarned is int &&
+             data.coinsEarned == 0 &&
+             data.xpEarned is int &&
+             data.xpEarned == 0 &&
+             data.capturesMade is int &&
+             data.capturesMade == 0 &&
+             data.tokensFinished is int &&
+             data.tokensFinished == 0 &&
+             data.winnerUserId == null &&
+             data.winnerColor == null &&
+             data.endedAt == null &&
+             isValidTimestampValue(data.createdAt) &&
+             existsAfter(/databases/$(database)/documents/matches/$(data.matchId)) &&
+             isValidMatchPlayerParent(data.matchId, data);
     }
 
     function isValidMatchChatCreate(matchId, data) {
@@ -491,57 +1203,225 @@ service cloud.firestore {
              isNotBanned();
     }
 
+    function isValidMatchmakingMatchLink(uid, data) {
+      let matchAfter = getAfter(/databases/$(database)/documents/matches/$(data.matchedMatchId)).data;
+      return (uid in matchAfter.participantIds) &&
+             (request.auth.uid in matchAfter.participantIds) &&
+             (!('roomId' in matchAfter) || matchAfter.roomId == null || matchAfter.roomId == data.matchedRoomId);
+    }
+
+    function isValidMatchmakingBase(uid, data) {
+      return hasRequiredFields([
+               'userId',
+               'skillRating',
+               'playerCount',
+               'rulePreset',
+               'status',
+               'matchedRoomId',
+               'matchedRoomCode',
+               'matchedMatchId',
+               'createdAt',
+               'expiresAt',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'userId',
+               'skillRating',
+               'playerCount',
+               'rulePreset',
+               'status',
+               'matchedRoomId',
+               'matchedRoomCode',
+               'matchedMatchId',
+               'createdAt',
+               'expiresAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == uid &&
+             data.skillRating is int &&
+             data.skillRating >= 0 &&
+             data.skillRating <= 10000 &&
+             data.playerCount is int &&
+             data.playerCount in [2, 3, 4] &&
+             data.rulePreset is string &&
+             data.rulePreset in ['classic', 'quick'] &&
+             data.status is string &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.expiresAt) &&
+             isValidTimestampValue(data.updatedAt) &&
+             (
+               (
+                 data.status in ['searching', 'cancelled'] &&
+                 data.matchedRoomId == null &&
+                 data.matchedRoomCode == null &&
+                 data.matchedMatchId == null
+               ) ||
+               (
+                 data.status == 'matched' &&
+                 validStringLength(data, 'matchedRoomId', 1, 128) &&
+                 validStringLength(data, 'matchedRoomCode', 6, 8) &&
+                 validStringLength(data, 'matchedMatchId', 1, 128) &&
+                 existsAfter(/databases/$(database)/documents/matches/$(data.matchedMatchId)) &&
+                 isValidMatchmakingMatchLink(uid, data)
+               )
+             );
+    }
+
+    function isValidMatchmakingCreate(uid, data) {
+      return isValidMatchmakingBase(uid, data) &&
+             data.status in ['searching', 'matched'];
+    }
+
+    function isValidMatchmakingUpdate(uid, data, prev) {
+      let changed = data.diff(prev).affectedKeys();
+      return isValidMatchmakingBase(uid, data) &&
+             areImmutableFieldsUnchanged(['userId']) &&
+             (
+               (
+                 uid == request.auth.uid &&
+                 (
+                   data.status == 'searching' ||
+                   data.status == 'matched' ||
+                   (
+                     data.status == 'cancelled' &&
+                     prev.status == 'searching' &&
+                     changed.hasOnly(['status', 'updatedAt'])
+                   )
+                 )
+               ) ||
+               (
+                 prev.status == 'searching' &&
+                 data.status == 'matched' &&
+                 changed.hasOnly([
+                   'status',
+                   'matchedRoomId',
+                   'matchedRoomCode',
+                   'matchedMatchId',
+                   'updatedAt'
+                 ]) &&
+                 areImmutableFieldsUnchanged([
+                   'userId',
+                   'skillRating',
+                   'playerCount',
+                   'rulePreset',
+                   'createdAt',
+                   'expiresAt'
+                 ])
+               )
+             );
+    }
+
+    function isValidUserReportCreate(data) {
+      return hasRequiredFields([
+               'reporterId',
+               'reportedUserId',
+               'reason',
+               'details',
+               'matchId',
+               'status',
+               'resolutionNote',
+               'resolvedBy',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'reporterId',
+               'reportedUserId',
+               'reason',
+               'details',
+               'matchId',
+               'status',
+               'resolutionNote',
+               'resolvedBy',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.reporterId is string &&
+             data.reporterId == request.auth.uid &&
+             validStringLength(data, 'reportedUserId', 1, 128) &&
+             data.reportedUserId != request.auth.uid &&
+             data.reason is string &&
+             data.reason in ['harassment', 'cheating', 'spam', 'inappropriate_name', 'other'] &&
+             validStringLength(data, 'details', 10, 500) &&
+             (data.matchId == null || validStringLength(data, 'matchId', 1, 128)) &&
+             data.status is string &&
+             data.status == 'open' &&
+             data.resolutionNote == null &&
+             data.resolvedBy == null &&
+             isValidTimestampValue(data.createdAt) &&
+             isValidTimestampValue(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
-    // 1. Player Profiles (public arena cards; zero PII; created/moderated via Cloud Functions)
+    // 1. Player Profiles (public arena cards; zero PII; safe owner onboarding create + profile edit; server-moderated)
     match /profiles/{uid} {
       allow read: if isAuthenticated();
-      allow create, delete: if false;
+      allow create: if isOwner(uid) &&
+                       isValidProfileCreate(uid, request.resource.data);
       allow update: if isOwner(uid) &&
                        resource.data.isBanned == false &&
                        isValidProfileUpdate(request.resource.data, resource.data);
+      allow delete: if false;
     }
 
-    // 2. Username Reservations (unauthenticated single-doc get for availability check; no listing)
+    // 2. Username Reservations (unauthenticated single-doc get for availability check; no listing; safe claim/release)
     match /usernames/{usernameLower} {
       allow get: if true;
       allow list: if false;
-      allow create, update, delete: if false;
+      allow create: if isAuthenticated() &&
+                       isValidUsernameCreate(usernameLower, request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+                       resource.data.uid == request.auth.uid &&
+                       isNotBanned();
     }
 
-    // 3. Player Statistics (authenticated read, Cloud Functions only writes)
+    // 3. Player Statistics (authenticated read, zeroed owner onboarding create, Cloud Functions only updates)
     match /playerStatistics/{uid} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow create: if isOwner(uid) &&
+                       isValidPlayerStatsCreate(uid, request.resource.data);
+      allow update, delete: if false;
     }
 
-    // 4. Match Participation History (authenticated read for history & recent opponents, server-only writes)
+    // 4. Match Participation History (authenticated read, validated initial 'in_progress' create, server-only updates/deletes)
     match /matchPlayers/{docId} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow create: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidMatchPlayerCreate(docId, request.resource.data);
+      allow update, delete: if false;
     }
 
-    // 5. Friend Requests (participant read, validated pending create, Cloud Function responds)
+    // 5. Friend Requests (participant read, validated pending create, receiver accept/reject update)
     match /friendRequests/{requestId} {
       allow read: if isAuthenticated() &&
                      (resource.data.senderId == request.auth.uid ||
                       resource.data.receiverId == request.auth.uid);
       allow create: if isAuthenticated() &&
                        isValidFriendRequestCreate(request.resource.data);
-      allow update, delete: if false;
+      allow update: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidFriendRequestUpdate(request.resource.data, resource.data);
+      allow delete: if false;
     }
 
-    // 6. Friendships (participant read & unfriend delete, Cloud Function creates)
+    // 6. Friendships (participant read & unfriend delete, validated symmetric edge create)
     match /friendships/{edgeId} {
       allow read: if isAuthenticated() &&
                      (resource.data.userId == request.auth.uid ||
                       resource.data.friendId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidFriendshipCreate(edgeId, request.resource.data);
       allow delete: if isAuthenticated() &&
                        (resource.data.userId == request.auth.uid ||
                         resource.data.friendId == request.auth.uid);
-      allow create, update: if false;
+      allow update: if false;
     }
 
     // 7. Blocked Users (blocker-scoped read/create/delete, immutable edges)
@@ -553,7 +1433,7 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // 8. Notifications (recipient read/mark-read, validated room_invite create)
+    // 8. Notifications (recipient read/mark-read, validated room_invite / friend_request create)
     match /notifications/{notificationId} {
       allow read: if isUserDocOwner();
       allow create: if isAuthenticated() &&
@@ -566,13 +1446,22 @@ service cloud.firestore {
     // 9. Game Rooms & Seated Players
     match /gameRooms/{roomId} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow create: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidGameRoomCreate(roomId, request.resource.data);
+      allow update: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidGameRoomUpdate(roomId, request.resource.data, resource.data);
+      allow delete: if false;
 
       match /players/{seatId} {
         allow read: if isAuthenticated();
+        allow create: if isAuthenticated() &&
+                         isNotBanned() &&
+                         isValidRoomPlayerCreate(roomId, seatId, request.resource.data);
         allow update: if isUserDocOwner() &&
                          isValidRoomPlayerUpdate(roomId, request.resource.data, resource.data);
-        allow create, delete: if false;
+        allow delete: if false;
       }
     }
 
@@ -580,11 +1469,21 @@ service cloud.firestore {
     match /matches/{matchId} {
       allow read: if isAuthenticated() &&
                      (request.auth.uid in resource.data.participantIds);
-      allow write: if false;
+      allow create: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidMatchCreate(matchId, request.resource.data);
+      allow update: if isAuthenticated() &&
+                       isNotBanned() &&
+                       (request.auth.uid in resource.data.participantIds) &&
+                       isValidMatchUpdate(request.resource.data, resource.data);
+      allow delete: if false;
 
       match /actions/{actionId} {
         allow read: if isMatchParticipant(matchId);
-        allow write: if false;
+        allow create: if isAuthenticated() &&
+                         isNotBanned() &&
+                         isValidMatchActionCreate(matchId, request.resource.data);
+        allow update, delete: if false;
       }
 
       match /chat/{msgId} {
@@ -595,10 +1494,16 @@ service cloud.firestore {
       }
     }
 
-    // 11. Matchmaking Queue (owner-only read, Cloud Functions only writes)
+    // 11. Matchmaking Queue (authenticated read for pairing, validated owner/match-backed writes, owner delete)
     match /matchmakingQueue/{uid} {
-      allow read: if isOwner(uid);
-      allow write: if false;
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) &&
+                       isNotBanned() &&
+                       isValidMatchmakingCreate(uid, request.resource.data);
+      allow update: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidMatchmakingUpdate(uid, request.resource.data, resource.data);
+      allow delete: if isOwner(uid);
     }
 
     // 12. Economy Ledger & Player Achievement Progress (owner-only read, Cloud Functions only writes)
@@ -612,11 +1517,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 13. Moderation Reports (reporter or admin read, Cloud Functions only writes)
+    // 13. Moderation Reports (reporter or admin read, validated open client create, server-only updates/deletes)
     match /userReports/{reportId} {
       allow read: if isAuthenticated() &&
                      (resource.data.reporterId == request.auth.uid || isAdmin());
-      allow write: if false;
+      allow create: if isAuthenticated() &&
+                       isNotBanned() &&
+                       isValidUserReportCreate(request.resource.data);
+      allow update, delete: if false;
     }
 
     // 14. Admin Audit Logs (admin-only read, Cloud Functions only writes)

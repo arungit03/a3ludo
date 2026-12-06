@@ -37,9 +37,13 @@ export default function RewardsPage() {
 
   const loadData = useCallback(async () => {
     if (!profile || profile.isGuest || !isFirebaseConfigured) return;
-    const res = await fetchRewardsData(profile.id);
-    setTransactions(res.transactions);
-    setAchievements(res.achievements);
+    try {
+      const res = await fetchRewardsData(profile.id);
+      setTransactions(res.transactions);
+      setAchievements(res.achievements);
+    } catch {
+      // Optional ledger/achievements read fallback
+    }
   }, [profile]);
 
   useEffect(() => {

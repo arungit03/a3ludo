@@ -19,8 +19,9 @@ import {
   verifyPasswordResetCode,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import type { PlayerStats, UserProfile } from '@/types/domain';
+import { useGameStore } from '@/stores/gameStore';
 import {
   callBackendFunction,
   getAuthRedirectUrl,
@@ -103,6 +104,9 @@ export function formatAuthErrorMessage(rawMessage: string): string {
   }
   if (lower.includes('auth/network-request-failed')) {
     return 'Network error while reaching Firebase Auth. Check your internet connection.';
+  }
+  if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Firestore permissions denied — deploy firestore.rules & Cloud Functions to project a3ludo, or continue as Guest for instant offline/bot play.';
   }
   if (lower.includes('already-exists') || lower.includes('username is already taken')) {
     return 'That username is already taken. Choose another player handle.';
@@ -329,6 +333,64 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (!profSnap.exists()) {
+        const nowIso = new Date().toISOString();
+        const uidShort = user.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'user';
+        const emailHandle = (user.email?.split('@')[0] ?? '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 14);
+        const preferredBase = emailHandle.length >= 3 ? emailHandle : `player_${uidShort}`;
+        const candidateLower = preferredBase.toLowerCase();
+        const existingUname = await getDoc(doc(services.db, 'usernames', candidateLower)).catch(() => null);
+        const safeUsername =
+          existingUname && existingUname.exists() && existingUname.data()?.uid !== user.uid
+            ? `player_${uidShort}`
+            : preferredBase;
+        const playerCode = `LA-${(user.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'ARENA').toUpperCase()}`;
+        const initialProfileDoc = {
+          id: user.uid,
+          playerCode,
+          username: safeUsername,
+          usernameLower: safeUsername.toLowerCase(),
+          displayName: (user.displayName || safeUsername).slice(0, 40),
+          avatarUrl: user.photoURL ?? null,
+          avatarPreset: 'crown',
+          bio: '',
+          level: 1,
+          xp: 0,
+          coins: 0,
+          skillRating: 1000,
+          role: 'player',
+          isBanned: false,
+          banReason: null,
+          lastDailyClaimAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        try {
+          await setDoc(doc(services.db, 'usernames', safeUsername.toLowerCase()), {
+            uid: user.uid,
+            createdAt: nowIso,
+          });
+        } catch {
+          // Ignore if handle reservation already exists or rules deny
+        }
+        await setDoc(profRef, initialProfileDoc).catch(() => {});
+        await setDoc(doc(services.db, 'playerStatistics', user.uid), {
+          userId: user.uid,
+          totalMatches: 0,
+          wins: 0,
+          losses: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          capturesMade: 0,
+          tokensFinished: 0,
+          rankPosition: null,
+          updatedAt: nowIso,
+        }).catch(() => {});
+
+        profSnap = await getDoc(profRef).catch(() => profSnap);
+      }
+
+      if (!profSnap.exists()) {
         const fallbackUsername = `player_${user.uid.slice(0, 6)}`;
         set({
           needsProfileSetup: true,
@@ -437,14 +499,57 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const cred = await createUserWithEmailAndPassword(services.auth, normalizedEmail, password);
       await firebaseUpdateProfile(cred.user, { displayName: cleanDisplay }).catch(() => {});
 
+      let createdViaCloudFn = false;
       try {
         await callBackendFunction('bootstrapProfile', {
           username: cleanUsername,
           displayName: cleanDisplay,
           avatarPreset: 'crown',
         });
+        createdViaCloudFn = true;
       } catch {
-        // refreshProfile creates safe fallback if functions are not yet deployed
+        // Spark fallback below writes validated initial docs
+      }
+
+      if (!createdViaCloudFn) {
+        const nowIso = new Date().toISOString();
+        const playerCode = `LA-${(cred.user.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'ARENA').toUpperCase()}`;
+        await setDoc(doc(services.db, 'usernames', cleanUsername.toLowerCase()), {
+          uid: cred.user.uid,
+          createdAt: nowIso,
+        }).catch(() => {});
+        await setDoc(doc(services.db, 'profiles', cred.user.uid), {
+          id: cred.user.uid,
+          playerCode,
+          username: cleanUsername,
+          usernameLower: cleanUsername.toLowerCase(),
+          displayName: cleanDisplay.slice(0, 40),
+          avatarUrl: cred.user.photoURL ?? null,
+          avatarPreset: 'crown',
+          bio: '',
+          level: 1,
+          xp: 0,
+          coins: 0,
+          skillRating: 1000,
+          role: 'player',
+          isBanned: false,
+          banReason: null,
+          lastDailyClaimAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        }).catch(() => {});
+        await setDoc(doc(services.db, 'playerStatistics', cred.user.uid), {
+          userId: cred.user.uid,
+          totalMatches: 0,
+          wins: 0,
+          losses: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          capturesMade: 0,
+          tokensFinished: 0,
+          rankPosition: null,
+          updatedAt: nowIso,
+        }).catch(() => {});
       }
 
       await sendEmailVerification(cred.user, {
@@ -711,15 +816,58 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         if (errCode.includes('already-exists') || errCode.includes('invalid-argument')) {
           throw fnErr;
         }
-        // Fallback direct owner update on Firestore non-privileged fields
-        await updateDoc(doc(services.db, 'profiles', current.id), {
-          username: updates.username,
-          usernameLower: updates.username.toLowerCase(),
-          displayName: updates.displayName,
-          bio: updates.bio,
-          avatarPreset: updates.avatarPreset,
-          updatedAt: new Date().toISOString(),
-        });
+        const nowIso = new Date().toISOString();
+        const nextLower = updates.username.toLowerCase();
+        const prevLower = current.username.toLowerCase();
+
+        if (nextLower !== prevLower) {
+          const takenSnap = await getDoc(doc(services.db, 'usernames', nextLower));
+          if (takenSnap.exists() && takenSnap.data()?.uid !== current.id) {
+            throw new Error('That username is already taken.');
+          }
+          if (!takenSnap.exists()) {
+            await setDoc(doc(services.db, 'usernames', nextLower), {
+              uid: current.id,
+              createdAt: nowIso,
+            });
+          }
+          await deleteDoc(doc(services.db, 'usernames', prevLower)).catch(() => {});
+        }
+
+        const profRef = doc(services.db, 'profiles', current.id);
+        const existingProf = await getDoc(profRef);
+
+        if (existingProf.exists()) {
+          await updateDoc(profRef, {
+            username: updates.username,
+            usernameLower: nextLower,
+            displayName: updates.displayName,
+            bio: updates.bio,
+            avatarPreset: updates.avatarPreset,
+            updatedAt: nowIso,
+          });
+        } else {
+          await setDoc(profRef, {
+            id: current.id,
+            playerCode: current.playerCode,
+            username: updates.username,
+            usernameLower: nextLower,
+            displayName: updates.displayName,
+            avatarUrl: current.avatarUrl ?? null,
+            avatarPreset: updates.avatarPreset,
+            bio: updates.bio,
+            level: 1,
+            xp: 0,
+            coins: 0,
+            skillRating: 1000,
+            role: 'player',
+            isBanned: false,
+            banReason: null,
+            lastDailyClaimAt: null,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+        }
       }
 
       if (services.auth.currentUser) {
@@ -744,6 +892,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(GUEST_STORAGE_KEY);
     }
+    useGameStore.getState().clearMatch();
     if (services?.auth.currentUser) {
       await firebaseSignOut(services.auth).catch(() => {});
     }

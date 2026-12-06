@@ -35,16 +35,26 @@ export default function LeaderboardPage() {
 
     (async () => {
       try {
-        const res = await fetchPaginatedLeaderboard({
-          period,
-          sortBy,
-          page,
-          pageSize: PAGE_SIZE,
-          userId: profile && !profile.isGuest ? profile.id : undefined,
-        });
+        const res = await Promise.race([
+          fetchPaginatedLeaderboard({
+            period,
+            sortBy,
+            page,
+            pageSize: PAGE_SIZE,
+            userId: profile && !profile.isGuest ? profile.id : undefined,
+          }),
+          new Promise<never>((_, reject) =>
+            window.setTimeout(() => reject(new Error('leaderboard timeout')), 2200)
+          ),
+        ]);
         if (!cancelled) {
           setEntries(res.entries);
           setTotalCount(res.totalCount);
+        }
+      } catch {
+        if (!cancelled) {
+          setEntries([]);
+          setTotalCount(0);
         }
       } finally {
         if (!cancelled) setLoadedKey(key);
@@ -179,12 +189,30 @@ export default function LeaderboardPage() {
               <Skeleton className="h-14" />
             </div>
           ) : entries.length === 0 ? (
-            <div className="p-10 text-center space-y-2">
-              <Trophy className="h-10 w-10 text-amber-300 mx-auto" aria-hidden="true" />
-              <p className="font-display text-base font-bold text-white">Arena Standings Open</p>
-              <p className="text-xs text-violet-200 max-w-md mx-auto">
-                No ranked entries in this period yet. Complete an online match to claim the #1 podium seat!
-              </p>
+            <div className="p-8 sm:p-10 text-center space-y-4">
+              <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-400/15 border border-amber-300/35 flex items-center justify-center">
+                <Trophy className="h-7 w-7 text-amber-300" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-display text-lg font-extrabold text-white">Arena Standings Open</p>
+                <p className="text-xs text-violet-200 max-w-md mx-auto leading-relaxed">
+                  No live rankings synced for this period yet. Complete an online match or climb local practice ranks to claim the #1 podium!
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                <Link
+                  to="/lobby"
+                  className="inline-flex h-10 items-center justify-center rounded-xl gradient-arena-btn px-4 text-xs font-bold text-white"
+                >
+                  Launch a Match
+                </Link>
+                <Link
+                  to="/rewards"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-violet-400/35 bg-[#1B0B42]/80 px-4 text-xs font-bold text-violet-100 hover:border-violet-300"
+                >
+                  Daily Rewards
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">

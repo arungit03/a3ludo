@@ -21,6 +21,7 @@ import { Avatar } from '@/components/common/Avatar';
 import { Skeleton } from '@/components/common/Skeleton';
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
+import { useGameStore } from '@/stores/gameStore';
 import { useToastStore } from '@/stores/toastStore';
 import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { formatCoins, getLevelProgress } from '@/utils/xp';
@@ -30,6 +31,8 @@ import type { FriendSummary, MatchSummary } from '@/types/domain';
 export default function DashboardPage() {
   const profile = useAuthStore((s) => s.profile);
   const stats = useAuthStore((s) => s.stats);
+  const activeMatch = useGameStore((s) => s.matchState);
+  const activeMode = useGameStore((s) => s.mode);
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
 
@@ -140,6 +143,25 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
+        {activeMatch && activeMatch.phase !== 'FINISHED' && (
+          <Card variant="glass" className="flex flex-wrap items-center justify-between gap-3 border-emerald-400/45 bg-emerald-500/10 px-4 py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold text-white truncate">
+                  Active Match in Progress &bull; Turn {activeMatch.turnNumber}
+                </p>
+                <p className="text-[11px] text-emerald-200 capitalize truncate">
+                  {activeMode.replace(/_/g, ' ')} &bull; {activeMatch.rules.preset}
+                </p>
+              </div>
+            </div>
+            <Button size="sm" variant="primary" onClick={() => navigate('/play/local')}>
+              Resume Match
+            </Button>
+          </Card>
+        )}
+
         {/* Commander Hero Banner + Coin Vault */}
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
           <Card variant="bezel" className="lg:col-span-8 flex flex-col justify-between gap-5 sm:gap-6">
@@ -243,15 +265,15 @@ export default function DashboardPage() {
         </div>
 
         {/* Mode Launch Deck */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card variant="interactive" glow="indigo" className="flex flex-col justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-2xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200">
-                <PlusCircle className="h-6 w-6" aria-hidden="true" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Card variant="interactive" glow="indigo" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200 shrink-0">
+                <PlusCircle className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="font-display text-base font-bold text-white">Create Private Room</h2>
-                <p className="text-xs text-violet-200">Share code &amp; custom rules</p>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Create Private Room</h2>
+                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Share code &amp; custom rules</p>
               </div>
             </div>
             <Button variant="primary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=private_room')}>
@@ -259,14 +281,14 @@ export default function DashboardPage() {
             </Button>
           </Card>
 
-          <Card variant="interactive" glow="purple" className="flex flex-col justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-2xl bg-purple-500/25 border border-purple-400/45 flex items-center justify-center text-purple-200">
-                <Bot className="h-6 w-6" aria-hidden="true" />
+          <Card variant="interactive" glow="purple" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-purple-500/25 border border-purple-400/45 flex items-center justify-center text-purple-200 shrink-0">
+                <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="font-display text-base font-bold text-white">Play with Bots</h2>
-                <p className="text-xs text-violet-200">Instant AI or Pass &amp; Play</p>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Play with Bots</h2>
+                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Instant AI or Pass &amp; Play</p>
               </div>
             </div>
             <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=computer')}>
@@ -274,14 +296,14 @@ export default function DashboardPage() {
             </Button>
           </Card>
 
-          <Card variant="interactive" glow="amber" className="flex flex-col justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300">
-                <Trophy className="h-6 w-6" aria-hidden="true" />
+          <Card variant="interactive" glow="amber" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
+                <Trophy className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="font-display text-base font-bold text-white">Tournaments</h2>
-                <p className="text-xs text-violet-200">Free-entry bracket events</p>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Tournaments</h2>
+                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Free-entry bracket events</p>
               </div>
             </div>
             <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/tournaments')}>
@@ -289,14 +311,14 @@ export default function DashboardPage() {
             </Button>
           </Card>
 
-          <Card variant="interactive" glow="emerald" className="flex flex-col justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-emerald-300">
-                <Crown className="h-6 w-6" aria-hidden="true" />
+          <Card variant="interactive" glow="emerald" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shrink-0">
+                <Crown className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
-              <div>
-                <h2 className="font-display text-base font-bold text-white">Leaderboard</h2>
-                <p className="text-xs text-violet-200">Global, weekly &amp; friends</p>
+              <div className="min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Leaderboard</h2>
+                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Global, weekly &amp; friends</p>
               </div>
             </div>
             <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/leaderboard')}>

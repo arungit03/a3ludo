@@ -32,18 +32,26 @@ export default function TournamentsPage() {
 
   const loadTournaments = useCallback(async () => {
     if (!isFirebaseConfigured) return;
-    const list = await fetchTournamentsList();
-    setTournaments(list);
-    if (!selectedId && list[0]) {
-      setSelectedId(list[0].id);
+    try {
+      const list = await fetchTournamentsList();
+      setTournaments(list);
+      if (!selectedId && list[0]) {
+        setSelectedId(list[0].id);
+      }
+    } catch {
+      // Keep UI interactive if tournaments query is unavailable
     }
   }, [selectedId]);
 
   const loadSelectedDetails = useCallback(async (id: string) => {
     if (!isFirebaseConfigured) return;
-    const detail = await fetchTournamentDetails(id);
-    setEntrants(detail.players);
-    setBracketMatches(detail.matches);
+    try {
+      const detail = await fetchTournamentDetails(id);
+      setEntrants(detail.players);
+      setBracketMatches(detail.matches);
+    } catch {
+      // Keep UI interactive if tournament details are unavailable
+    }
   }, []);
 
   useEffect(() => {

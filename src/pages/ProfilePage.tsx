@@ -60,101 +60,105 @@ export default function ProfilePage() {
     const services = getFirebaseServices();
     if (!services || !isFirebaseConfigured) return;
 
-    const [profSnap, statSnap, achSnap, paSnap, histSnap] = await Promise.all([
-      !isOwnProfile ? getDoc(doc(services.db, 'profiles', uid)) : Promise.resolve(null),
-      !isOwnProfile ? getDoc(doc(services.db, 'playerStatistics', uid)) : Promise.resolve(null),
-      getDocs(query(collection(services.db, 'achievements'), orderBy('targetValue', 'asc'))),
-      getDocs(query(collection(services.db, 'playerAchievements'), where('userId', '==', uid))),
-      getDocs(
-        query(
-          collection(services.db, 'matchPlayers'),
-          where('userId', '==', uid),
-          orderBy('createdAt', 'desc'),
-          limit(10)
-        )
-      ),
-    ]);
+    try {
+      const [profSnap, statSnap, achSnap, paSnap, histSnap] = await Promise.all([
+        !isOwnProfile ? getDoc(doc(services.db, 'profiles', uid)) : Promise.resolve(null),
+        !isOwnProfile ? getDoc(doc(services.db, 'playerStatistics', uid)) : Promise.resolve(null),
+        getDocs(query(collection(services.db, 'achievements'), orderBy('targetValue', 'asc'))),
+        getDocs(query(collection(services.db, 'playerAchievements'), where('userId', '==', uid))),
+        getDocs(
+          query(
+            collection(services.db, 'matchPlayers'),
+            where('userId', '==', uid),
+            orderBy('createdAt', 'desc'),
+            limit(10)
+          )
+        ),
+      ]);
 
-    if (!isOwnProfile && profSnap?.exists()) {
-      const prof = profSnap.data();
-      setViewedProfile({
-        id: profSnap.id,
-        playerCode: String(prof.playerCode),
-        username: String(prof.username),
-        displayName: String(prof.displayName),
-        avatarUrl: prof.avatarUrl ? String(prof.avatarUrl) : null,
-        avatarPreset: String(prof.avatarPreset ?? 'crown'),
-        bio: String(prof.bio ?? ''),
-        level: Number(prof.level ?? 1),
-        xp: Number(prof.xp ?? 0),
-        coins: Number(prof.coins ?? 0),
-        skillRating: Number(prof.skillRating ?? 1000),
-        role: prof.role,
-        isBanned: Boolean(prof.isBanned),
-        isGuest: false,
-        emailVerified: true,
-        lastDailyClaimAt: null,
-        createdAt: String(prof.createdAt),
-      });
+      if (!isOwnProfile && profSnap?.exists()) {
+        const prof = profSnap.data();
+        setViewedProfile({
+          id: profSnap.id,
+          playerCode: String(prof.playerCode),
+          username: String(prof.username),
+          displayName: String(prof.displayName),
+          avatarUrl: prof.avatarUrl ? String(prof.avatarUrl) : null,
+          avatarPreset: String(prof.avatarPreset ?? 'crown'),
+          bio: String(prof.bio ?? ''),
+          level: Number(prof.level ?? 1),
+          xp: Number(prof.xp ?? 0),
+          coins: Number(prof.coins ?? 0),
+          skillRating: Number(prof.skillRating ?? 1000),
+          role: prof.role,
+          isBanned: Boolean(prof.isBanned),
+          isGuest: false,
+          emailVerified: true,
+          lastDailyClaimAt: null,
+          createdAt: String(prof.createdAt),
+        });
+      }
+
+      if (!isOwnProfile && statSnap?.exists()) {
+        const stat = statSnap.data();
+        const total = Number(stat.totalMatches ?? 0);
+        const wins = Number(stat.wins ?? 0);
+        setViewedStats({
+          userId: uid,
+          totalMatches: total,
+          wins,
+          losses: Number(stat.losses ?? 0),
+          winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
+          currentStreak: Number(stat.currentStreak ?? 0),
+          bestStreak: Number(stat.bestStreak ?? 0),
+          capturesMade: Number(stat.capturesMade ?? 0),
+          tokensFinished: Number(stat.tokensFinished ?? 0),
+          rankPosition: stat.rankPosition != null ? Number(stat.rankPosition) : null,
+        });
+      }
+
+      const paMap = new Map<string, Record<string, unknown>>();
+      for (const d of paSnap.docs) {
+        const data = d.data();
+        paMap.set(String(data.achievementCode), data);
+      }
+
+      setAchievements(
+        achSnap.docs.map((d) => {
+          const row = d.data();
+          const pa = paMap.get(String(row.code));
+          return {
+            code: String(row.code),
+            title: String(row.title),
+            description: String(row.description),
+            targetValue: Number(row.targetValue),
+            progress: Number(pa?.progress ?? 0),
+            unlockedAt: pa?.unlockedAt ? String(pa.unlockedAt) : null,
+          };
+        })
+      );
+
+      setMatchHistory(
+        histSnap.docs.map((d) => {
+          const row = d.data();
+          return {
+            id: String(row.matchId ?? d.id),
+            mode: row.mode as MatchSummary['mode'],
+            status: row.status as MatchSummary['status'],
+            playerCount: (Number(row.playerCount) || 4) as MatchSummary['playerCount'],
+            winnerUserId: row.winnerUserId ? String(row.winnerUserId) : null,
+            winnerColor: (row.winnerColor as MatchSummary['winnerColor']) ?? null,
+            placement: row.placement != null ? Number(row.placement) : null,
+            coinsEarned: Number(row.coinsEarned ?? 0),
+            xpEarned: Number(row.xpEarned ?? 0),
+            endedAt: row.endedAt ? String(row.endedAt) : null,
+            createdAt: String(row.createdAt ?? new Date().toISOString()),
+          };
+        })
+      );
+    } catch {
+      // Optional extended profile data load fallback
     }
-
-    if (!isOwnProfile && statSnap?.exists()) {
-      const stat = statSnap.data();
-      const total = Number(stat.totalMatches ?? 0);
-      const wins = Number(stat.wins ?? 0);
-      setViewedStats({
-        userId: uid,
-        totalMatches: total,
-        wins,
-        losses: Number(stat.losses ?? 0),
-        winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
-        currentStreak: Number(stat.currentStreak ?? 0),
-        bestStreak: Number(stat.bestStreak ?? 0),
-        capturesMade: Number(stat.capturesMade ?? 0),
-        tokensFinished: Number(stat.tokensFinished ?? 0),
-        rankPosition: stat.rankPosition != null ? Number(stat.rankPosition) : null,
-      });
-    }
-
-    const paMap = new Map<string, Record<string, unknown>>();
-    for (const d of paSnap.docs) {
-      const data = d.data();
-      paMap.set(String(data.achievementCode), data);
-    }
-
-    setAchievements(
-      achSnap.docs.map((d) => {
-        const row = d.data();
-        const pa = paMap.get(String(row.code));
-        return {
-          code: String(row.code),
-          title: String(row.title),
-          description: String(row.description),
-          targetValue: Number(row.targetValue),
-          progress: Number(pa?.progress ?? 0),
-          unlockedAt: pa?.unlockedAt ? String(pa.unlockedAt) : null,
-        };
-      })
-    );
-
-    setMatchHistory(
-      histSnap.docs.map((d) => {
-        const row = d.data();
-        return {
-          id: String(row.matchId ?? d.id),
-          mode: row.mode as MatchSummary['mode'],
-          status: row.status as MatchSummary['status'],
-          playerCount: (Number(row.playerCount) || 4) as MatchSummary['playerCount'],
-          winnerUserId: row.winnerUserId ? String(row.winnerUserId) : null,
-          winnerColor: (row.winnerColor as MatchSummary['winnerColor']) ?? null,
-          placement: row.placement != null ? Number(row.placement) : null,
-          coinsEarned: Number(row.coinsEarned ?? 0),
-          xpEarned: Number(row.xpEarned ?? 0),
-          endedAt: row.endedAt ? String(row.endedAt) : null,
-          createdAt: String(row.createdAt ?? new Date().toISOString()),
-        };
-      })
-    );
   }, [isOwnProfile]);
 
   useEffect(() => {

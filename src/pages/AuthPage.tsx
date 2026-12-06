@@ -325,6 +325,15 @@ export default function AuthPage() {
               <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isLoading}>
                 Save &amp; Enter Arena
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                fullWidth
+                onClick={handleGuestPlay}
+              >
+                Skip Setup &amp; Play Offline as Guest
+              </Button>
             </form>
           </Card>
         </div>

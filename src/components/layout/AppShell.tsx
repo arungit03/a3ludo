@@ -12,6 +12,7 @@ import {
   LogOut,
   Megaphone,
   Music,
+  Palette,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,6 +21,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Avatar } from '@/components/common/Avatar';
@@ -28,7 +30,7 @@ import { Modal } from '@/components/common/Modal';
 import { Footer } from '@/components/layout/Footer';
 import { collection, doc, getDocs, limit, orderBy, query, updateDoc, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
-import { useSettingsStore } from '@/stores/settingsStore';
+import { BOARD_THEME_META, useSettingsStore, type BoardTheme } from '@/stores/settingsStore';
 import { CURRENT_APP_VERSION } from '@/services/appUpdater';
 import { getFirebaseServices, isFirebaseConfigured } from '@/services/firebase';
 import { formatCoins } from '@/utils/xp';
@@ -62,6 +64,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const setAnimationsEnabled = useSettingsStore((s) => s.setAnimationsEnabled);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = useSettingsStore((s) => s.setHapticsEnabled);
+  const boardTheme = useSettingsStore((s) => s.boardTheme);
+  const setBoardTheme = useSettingsStore((s) => s.setBoardTheme);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,6 +80,14 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [guestBannerDismissed, setGuestBannerDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.sessionStorage.getItem('ludo-guest-banner-dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const services = getFirebaseServices();
@@ -116,12 +128,13 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
     };
   }, [profile]);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const visibleNotifications = profile && !profile.isGuest ? notifications : [];
+  const unreadCount = visibleNotifications.filter((n) => !n.isRead).length;
 
   const markNotificationsRead = async () => {
     const services = getFirebaseServices();
     if (!services || !profile || profile.isGuest || unreadCount === 0) return;
-    const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
+    const unreadIds = visibleNotifications.filter((n) => !n.isRead).map((n) => n.id);
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     await Promise.all(
       unreadIds.map((nid) =>
@@ -295,22 +308,42 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
         tabIndex={-1}
         className={`app-content flex-1 ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}
       >
-        {profile?.isGuest && !isGameScreen && (
-          <div className="px-3 sm:px-6 pt-3">
-            <div className="guest-banner mx-auto flex max-w-[1400px] flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-xs text-violet-100">
-              <span className="flex items-start sm:items-center gap-2 leading-snug">
-                <Megaphone className="h-4 w-4 text-amber-300 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                <span>
-                  Guest Mode active: Pass &amp; Play and Computer Bots unlocked. Create a free account for online multiplayer, coins, friends, and tournaments.
+        {profile?.isGuest && !isGameScreen && !guestBannerDismissed && (
+          <div className="px-3 sm:px-6 pt-2.5">
+            <div className="guest-banner mx-auto flex max-w-[1400px] items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-violet-100">
+              <span className="flex items-center gap-2 min-w-0">
+                <Megaphone className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span className="truncate font-medium">
+                  <span className="sm:hidden">Guest Mode</span>
+                  <span className="hidden sm:inline">
+                    Guest Mode active: Pass &amp; Play &amp; Bots unlocked. Sign up for online multiplayer &amp; coins.
+                  </span>
                 </span>
               </span>
-              <Link
-                to="/auth?mode=register"
-                className="inline-flex min-h-[38px] shrink-0 self-start sm:self-auto items-center justify-center gap-1.5 rounded-lg border border-violet-200/25 bg-violet-600 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-violet-500 whitespace-nowrap"
-              >
-                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Create Account</span>
-              </Link>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Link
+                  to="/auth?mode=register"
+                  className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-violet-200/25 bg-violet-600 px-2.5 sm:px-3 text-[11px] font-bold text-white transition-colors hover:bg-violet-500 whitespace-nowrap"
+                >
+                  <Crown className="h-3 w-3" aria-hidden="true" />
+                  <span>Create Account</span>
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Dismiss guest notice"
+                  onClick={() => {
+                    setGuestBannerDismissed(true);
+                    try {
+                      window.sessionStorage.setItem('ludo-guest-banner-dismissed', '1');
+                    } catch {
+                      // Ignore storage restrictions
+                    }
+                  }}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-violet-300 hover:bg-violet-500/20 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -454,6 +487,35 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </button>
           </div>
 
+          <div className="rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs space-y-2.5">
+            <div className="flex items-center gap-2 font-bold text-white">
+              <Palette className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span>Board Surface Theme</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['ivory', 'cosmos', 'emerald'] as BoardTheme[]).map((themeKey) => {
+                const active = boardTheme === themeKey;
+                const info = BOARD_THEME_META[themeKey];
+                return (
+                  <button
+                    key={themeKey}
+                    type="button"
+                    onClick={() => setBoardTheme(themeKey)}
+                    aria-pressed={active}
+                    className={`rounded-xl border px-2 py-2.5 text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-amber-300 bg-violet-500/30 text-white shadow-sm'
+                        : 'border-violet-400/25 bg-[#140735]/80 text-violet-200 hover:border-violet-300/50'
+                    }`}
+                  >
+                    <p className="font-bold text-[11px] truncate">{info.label}</p>
+                    <p className="text-[10px] text-violet-300 truncate">{info.badge}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs">
             <div>
               <p className="font-bold text-white">App Version v{CURRENT_APP_VERSION}</p>
@@ -481,13 +543,13 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
         title="Arena Notifications"
         description="Friend approvals, private room invites, and reward alerts."
       >
-        {notifications.length === 0 ? (
+        {visibleNotifications.length === 0 ? (
           <p className="text-sm text-violet-200 py-4 text-center">
             All caught up! New invites and reward alerts will appear here.
           </p>
         ) : (
           <div className="space-y-2.5">
-            {notifications.map((n) => (
+            {visibleNotifications.map((n) => (
               <div
                 key={n.id}
                 className="rounded-xl border border-violet-400/30 bg-[#1B0B42]/80 p-3.5 text-xs space-y-1"

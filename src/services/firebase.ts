@@ -58,7 +58,7 @@ export function getFirebaseServices(): FirebaseServices | null {
     storageInstance = getStorage(appInstance);
     functionsInstance = getFunctions(appInstance);
 
-    if (firebaseConfig.databaseURL) {
+    if (firebaseConfig.databaseURL && import.meta.env.VITE_ENABLE_RTDB === 'true') {
       try {
         rtdbInstance = getDatabase(appInstance, firebaseConfig.databaseURL);
       } catch {
@@ -120,10 +120,18 @@ export function getFirebaseAnalytics(): Analytics | null {
   return analyticsInstance;
 }
 
+export const isCloudFunctionsEnabled = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
+
 export async function callBackendFunction<TReq, TRes>(name: string, payload: TReq): Promise<TRes> {
   const services = getFirebaseServices();
   if (!services) {
     throw new Error('Firebase is not configured yet.');
+  }
+  if (!isCloudFunctionsEnabled) {
+    throw Object.assign(
+      new Error(`Cloud Functions disabled on Spark plan (${name}).`),
+      { code: 'functions/not-found' }
+    );
   }
   const callable = httpsCallable<TReq, TRes>(services.functions, name);
   const res = await callable(payload);

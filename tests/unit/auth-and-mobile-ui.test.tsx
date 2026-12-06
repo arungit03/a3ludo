@@ -3,6 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
+import { DiceRoller } from '@/components/game/DiceRoller';
+import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
+import { createRulesConfig, initializeGame } from '@/game-engine';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { formatAuthErrorMessage } from '@/stores/authStore';
 import { compareSemver, isUpdateAvailable } from '@/services/appUpdater';
 import { loginSchema, reportUserSchema } from '@/utils/validation';
@@ -17,6 +21,9 @@ describe('Email Auth, Mobile Alignment HUD & OTA Updater', () => {
     );
     expect(formatAuthErrorMessage('Firebase: Error (auth/too-many-requests).')).toMatch(
       /too many requests/i
+    );
+    expect(formatAuthErrorMessage('Missing or insufficient permissions.')).toMatch(
+      /deploy firestore\.rules/i
     );
   });
 
@@ -99,5 +106,53 @@ describe('Email Auth, Mobile Alignment HUD & OTA Updater', () => {
     expect(screen.getByText('ACTIVE TURN')).toBeInTheDocument();
     expect(screen.getByText('18s')).toBeInTheDocument();
     expect(screen.getByLabelText('Finished 1 of 4')).toBeInTheDocument();
+  });
+
+  it('cycles board themes in settings store and renders DiceRoller & themed LudoBoardSVG', () => {
+    useSettingsStore.setState({ boardTheme: 'ivory' });
+    useSettingsStore.getState().cycleBoardTheme();
+    expect(useSettingsStore.getState().boardTheme).toBe('cosmos');
+    useSettingsStore.getState().cycleBoardTheme();
+    expect(useSettingsStore.getState().boardTheme).toBe('emerald');
+    useSettingsStore.getState().cycleBoardTheme();
+    expect(useSettingsStore.getState().boardTheme).toBe('ivory');
+
+    const rules = createRulesConfig('classic', 2);
+    const matchState = initializeGame({
+      matchId: 'ui-theme-1',
+      rules,
+      seats: [
+        { userId: 'u1', displayName: 'Alice', isBot: false },
+        { userId: 'u2', displayName: 'Nova Bot', isBot: true },
+      ],
+    });
+
+    render(
+      <>
+        <DiceRoller
+          value={6}
+          activeColor="red"
+          canRoll={false}
+          isRolling={false}
+          animationsEnabled={true}
+          label="Choose a token"
+          onRoll={() => {}}
+        />
+        <LudoBoardSVG
+          matchState={matchState}
+          legalMoves={[]}
+          canInteract={false}
+          animationsEnabled={true}
+          theme="cosmos"
+          onSelectToken={() => {}}
+        />
+      </>
+    );
+
+    expect(screen.getByText('Rolled 6')).toBeInTheDocument();
+    expect(screen.getByText('Bonus Turn')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /ludo arena interactive 15 by 15 game board/i })
+    ).toBeInTheDocument();
   });
 });
