@@ -1,0 +1,383 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Bot,
+  Crown,
+  Dice5,
+  Download,
+  Globe,
+  Shield,
+  Smartphone,
+  Sparkles,
+  Swords,
+  Trophy,
+  Users,
+  Zap,
+} from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { Button } from '@/components/common/Button';
+import { Card } from '@/components/common/Card';
+import { Badge } from '@/components/common/Badge';
+import { useAuthStore } from '@/stores/authStore';
+
+const features = [
+  {
+    title: 'Authoritative Real-Time Sync',
+    description:
+      'Server-validated CSPRNG dice rolls, optimistic version locks, and Supabase Realtime channels prevent desyncs or tampering.',
+    Icon: Shield,
+  },
+  {
+    title: 'Private Rooms & Deep Links',
+    description:
+      'Generate 6-character room codes, customize Classic or Quick rules, and invite friends with one-tap web or Android links.',
+    Icon: Users,
+  },
+  {
+    title: 'Global Skill Matchmaking',
+    description:
+      'Pair automatically with similarly rated challengers worldwide in 2, 3, or 4-player matches with automatic reconnect recovery.',
+    Icon: Globe,
+  },
+  {
+    title: 'Tactical Computer Bots',
+    description:
+      'Practice solo or fill open room slots with smart AI opponents that hunt captures, claim safe stars, and sprint home.',
+    Icon: Bot,
+  },
+  {
+    title: 'Elimination Tournaments',
+    description:
+      'Register for free-entry tournaments with automated bracket generation, round progression, and virtual coin prize pools.',
+    Icon: Trophy,
+  },
+  {
+    title: 'Web, PWA & Native Android',
+    description:
+      'Install LUDO ARENA directly from your browser or sideload the Capacitor-powered Android APK with haptic dice feedback.',
+    Icon: Smartphone,
+  },
+];
+
+const steps = [
+  {
+    num: '01',
+    title: 'Roll a 6 to Deploy',
+    text: 'Start with four tokens inside your base yard. Roll a 6 in Classic mode (or 1 / 6 in Quick mode) to enter the track.',
+  },
+  {
+    num: '02',
+    title: 'Race & Capture',
+    text: 'Orbit the 52-square track clockwise. Land on an unprotected rival token to knock it back home and claim a bonus roll.',
+  },
+  {
+    num: '03',
+    title: 'Hold Safe Stars',
+    text: 'Rest on the 8 safe star and starting squares where tokens stack securely without capture risk.',
+  },
+  {
+    num: '04',
+    title: 'Exact Center Crown',
+    text: 'Enter your private home stretch and roll the exact pips required to crown your tokens in the center first.',
+  },
+];
+
+export default function LandingPage() {
+  const navigate = useNavigate();
+  const profile = useAuthStore((s) => s.profile);
+  const enterGuestMode = useAuthStore((s) => s.enterGuestMode);
+
+  const handlePlayNow = () => {
+    if (profile) {
+      navigate('/lobby');
+    } else {
+      navigate('/auth');
+    }
+  };
+
+  const handlePlayAsGuest = () => {
+    enterGuestMode();
+    navigate('/lobby?mode=computer');
+  };
+
+  return (
+    <AppShell showFooter hideMobileNav>
+      {/* Hero Section */}
+      <section className="arena-landing-hero relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[calc(100svh_-_80px)] lg:py-12">
+        <div className="relative mx-auto max-w-7xl grid items-center gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/10 px-3.5 py-1.5 text-xs font-bold text-violet-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>SEASON 1 ARENA &bull; WEB, PWA &amp; ANDROID</span>
+            </div>
+
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06] text-white">
+              <span className="block gradient-arena-text">LUDO ARENA</span>
+              <span className="mt-3 block text-2xl sm:text-3xl lg:text-4xl font-semibold text-white">
+                Outplay everyone.
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-violet-200 leading-relaxed max-w-xl">
+              Quick matches, private rooms, clever bots, and tournaments. Pick your game and take the next turn.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handlePlayNow}
+                leftIcon={<Swords className="h-5 w-5" aria-hidden="true" />}
+              >
+                Start playing
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={handlePlayAsGuest}
+                leftIcon={<Bot className="h-5 w-5" aria-hidden="true" />}
+              >
+                Play as guest
+              </Button>
+            </div>
+
+            <p className="border-t border-violet-300/15 pt-4 text-xs font-semibold tracking-wide text-violet-200/70">
+              Free to start <span className="px-2 text-violet-300">&bull;</span> No download required <span className="px-2 text-violet-300">&bull;</span> Guest play available
+            </p>
+          </div>
+
+          {/* Elevated 3D-Styled Live Arena Board Showcase */}
+          <div className="lg:col-span-6">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55 }}
+              className="arena-bezel rounded-[28px] p-4 sm:p-6 relative overflow-hidden"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="font-display text-xs font-bold text-white tracking-wider">
+                    ARENA SHOWCASE &bull; 4-PLAYER CLASSIC
+                  </span>
+                </div>
+                <Badge tone="amber">
+                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>+150 Win Bonus</span>
+                </Badge>
+              </div>
+
+              <div className="aspect-square max-w-[385px] mx-auto rounded-2xl bg-white p-2.5 border border-slate-200 shadow-[0_18px_44px_-26px_rgba(16,18,32,0.8)]">
+                <svg viewBox="0 0 150 150" className="w-full h-full" aria-label="Animated Ludo Arena board preview">
+                  <defs>
+                    <radialGradient id="heroPawnRed" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#FFF" stopOpacity="0.9" />
+                      <stop offset="35%" stopColor="#F87171" />
+                      <stop offset="100%" stopColor="#991B1B" />
+                    </radialGradient>
+                    <radialGradient id="heroPawnGreen" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#FFF" stopOpacity="0.9" />
+                      <stop offset="35%" stopColor="#4ADE80" />
+                      <stop offset="100%" stopColor="#166534" />
+                    </radialGradient>
+                    <radialGradient id="heroPawnYellow" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#FFF" stopOpacity="0.9" />
+                      <stop offset="35%" stopColor="#FBBF24" />
+                      <stop offset="100%" stopColor="#92400E" />
+                    </radialGradient>
+                    <radialGradient id="heroPawnBlue" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#FFF" stopOpacity="0.9" />
+                      <stop offset="35%" stopColor="#60A5FA" />
+                      <stop offset="100%" stopColor="#1E40AF" />
+                    </radialGradient>
+                  </defs>
+
+                  <rect width="150" height="150" rx="8" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+                  <path
+                    d="M60 0V150 M70 0V150 M80 0V150 M90 0V150 M0 60H150 M0 70H150 M0 80H150 M0 90H150"
+                    stroke="#CBD5E1"
+                    strokeWidth="0.8"
+                  />
+                  <rect x="4" y="4" width="56" height="56" rx="9" fill="#EF4444" />
+                  <rect x="90" y="4" width="56" height="56" rx="9" fill="#22C55E" />
+                  <rect x="90" y="90" width="56" height="56" rx="9" fill="#F59E0B" />
+                  <rect x="4" y="90" width="56" height="56" rx="9" fill="#3B82F6" />
+
+                  <rect x="13" y="13" width="38" height="38" rx="7" fill="#FFFFFF" />
+                  <rect x="99" y="13" width="38" height="38" rx="7" fill="#FFFFFF" />
+                  <rect x="99" y="99" width="38" height="38" rx="7" fill="#FFFFFF" />
+                  <rect x="13" y="99" width="38" height="38" rx="7" fill="#FFFFFF" />
+
+                  <polygon points="60,60 75,75 60,90" fill="#EF4444" />
+                  <polygon points="60,60 90,60 75,75" fill="#22C55E" />
+                  <polygon points="90,60 90,90 75,75" fill="#F59E0B" />
+                  <polygon points="60,90 90,90 75,75" fill="#3B82F6" />
+                  <circle cx="75" cy="75" r="9" fill="#160738" stroke="#FBBF24" strokeWidth="1.8" />
+
+                  <rect x="10" y="70" width="50" height="10" fill="#EF4444" />
+                  <rect x="70" y="10" width="10" height="50" fill="#22C55E" />
+                  <rect x="90" y="70" width="50" height="10" fill="#F59E0B" />
+                  <rect x="70" y="90" width="10" height="50" fill="#3B82F6" />
+
+                  <circle cx="24" cy="24" r="5" fill="url(#heroPawnRed)" stroke="#FFFFFF" strokeWidth="1.2" />
+                  <circle cx="40" cy="24" r="5" fill="url(#heroPawnRed)" stroke="#FFFFFF" strokeWidth="1.2" />
+                  <motion.circle
+                    cx="45"
+                    cy="65"
+                    r="5.8"
+                    fill="url(#heroPawnRed)"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.6"
+                    animate={{ cx: [25, 45, 55, 45] }}
+                    transition={{ repeat: Infinity, duration: 3.6, ease: 'easeInOut' }}
+                  />
+                  <motion.circle
+                    cx="85"
+                    cy="25"
+                    r="5.8"
+                    fill="url(#heroPawnGreen)"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.6"
+                    animate={{ cy: [15, 35, 45, 25] }}
+                    transition={{ repeat: Infinity, duration: 4.2, ease: 'easeInOut' }}
+                  />
+                  <circle cx="115" cy="85" r="5.5" fill="url(#heroPawnYellow)" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <circle cx="65" cy="125" r="5.5" fill="url(#heroPawnBlue)" stroke="#FFFFFF" strokeWidth="1.4" />
+                </svg>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#19083E]/90 border border-violet-400/35 px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200">
+                    <Dice5 className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-white">Your Turn &bull; Rolled 6</p>
+                    <p className="text-[11px] font-semibold text-emerald-300">Bonus roll unlocked + capture threat</p>
+                  </div>
+                </div>
+                <Button size="sm" variant="primary" onClick={() => navigate('/play/local')} leftIcon={<Zap className="h-3.5 w-3.5" />}>
+                  Play Demo Board
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Grid */}
+      <section id="features" className="py-16 px-4 sm:px-6 border-t border-white/8">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <Badge tone="indigo">Competitive Architecture</Badge>
+            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-black text-white">
+              Built for Serious Multiplayer Play
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-violet-200">
+              Every roll, capture, coin transaction, and elimination bracket runs deterministically with strict server-side verification.
+            </p>
+          </div>
+
+          <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(({ title, description, Icon }) => (
+              <article key={title} className="flex flex-col gap-4 border-t border-white/10 py-6">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-300/15 bg-violet-400/10 text-violet-200">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-white">{title}</h3>
+                  <p className="mt-2 text-sm text-violet-100/80 leading-relaxed">{description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How to Play */}
+      <section id="how-to-play" className="py-16 px-4 sm:px-6 bg-[#180e2b] border-t border-violet-300/12">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div>
+              <Badge tone="amber">Rules &amp; Strategy</Badge>
+              <h2 className="mt-3 font-display text-3xl font-black text-white">
+                How to Win in LUDO ARENA
+              </h2>
+            </div>
+            <Link to="/lobby" className="text-sm font-bold text-amber-300 hover:text-amber-200">
+              Configure Classic &amp; Quick Rules in Lobby &rarr;
+            </Link>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step) => (
+              <article key={step.num} className="border-t border-white/10 pt-5">
+                <span className="font-display text-3xl font-extrabold text-violet-300">
+                  {step.num}
+                </span>
+                <h3 className="mt-2 font-display text-base font-bold text-white">{step.title}</h3>
+                <p className="mt-2 text-sm text-violet-100/80 leading-relaxed">{step.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Download Android App & PWA Section */}
+      <section id="download" className="py-16 px-4 sm:px-6 border-t border-violet-400/20">
+        <div className="mx-auto max-w-7xl">
+          <Card variant="bezel" padding="lg" className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7 space-y-4">
+              <Badge tone="emerald">
+                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Android APK &amp; Installable PWA</span>
+              </Badge>
+              <h2 className="font-display text-3xl font-black text-white">
+                Play Seamlessly on Web, PWA &amp; Android
+              </h2>
+              <p className="text-sm sm:text-base text-violet-200 leading-relaxed">
+                Install straight from Chrome/Edge as a standalone PWA or build our Capacitor Android APK (`com.ludoarena.app`). One unified Supabase account syncs your coins, XP, friends, and live rooms across devices.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => navigate('/legal/support#android-download')}
+                  leftIcon={<Download className="h-5 w-5" aria-hidden="true" />}
+                >
+                  Android APK Guide
+                </Button>
+                <Button variant="secondary" size="lg" onClick={() => navigate('/auth')}>
+                  Sign In &amp; Sync Account
+                </Button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
+              <div className="rounded-2xl bg-[#19083E]/85 border border-violet-400/30 p-4">
+                <p className="text-xs font-bold text-violet-300 uppercase">Native Wrapper</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-white">Capacitor 8</p>
+                <p className="mt-1 text-xs text-violet-200">Haptics, deep links, status bar &amp; back nav</p>
+              </div>
+              <div className="rounded-2xl bg-[#19083E]/85 border border-emerald-400/35 p-4">
+                <p className="text-xs font-bold text-emerald-300 uppercase">Offline Mode</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-white">Bots &amp; Local</p>
+                <p className="mt-1 text-xs text-violet-200">Pass &amp; Play works with zero internet</p>
+              </div>
+              <div className="rounded-2xl bg-[#19083E]/85 border border-amber-400/35 p-4">
+                <p className="text-xs font-bold text-amber-300 uppercase">Room Invites</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-white">Deep Links</p>
+                <p className="mt-1 text-xs text-violet-200">ludoarena://room/CODE jumps straight in</p>
+              </div>
+              <div className="rounded-2xl bg-[#19083E]/85 border border-sky-400/35 p-4">
+                <p className="text-xs font-bold text-sky-300 uppercase">Security</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-white">RLS + JWT</p>
+                <p className="mt-1 text-xs text-violet-200">Authoritative server validation everywhere</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </section>
+    </AppShell>
+  );
+}

@@ -1,0 +1,829 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import confetti from 'canvas-confetti';
+import {
+  ArrowLeft,
+  Crown,
+  MessageSquare,
+  Music,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  ThumbsUp,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { Card } from '@/components/common/Card';
+import { Button } from '@/components/common/Button';
+import { Modal } from '@/components/common/Modal';
+import { Avatar } from '@/components/common/Avatar';
+import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
+import { DiceRoller } from '@/components/game/DiceRoller';
+import { PlayerHudCard } from '@/components/game/PlayerHudCard';
+import { createQuickDemoMatch, useGameStore } from '@/stores/gameStore';
+import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useToastStore } from '@/stores/toastStore';
+import { chatMessageSchema } from '@/utils/validation';
+import { soundEngine } from '@/utils/soundEngine';
+import { triggerHaptic } from '@/services/nativeBridge';
+import {
+  createActionId,
+  fetchMatchSnapshot,
+  moveOnlineToken,
+  rollOnlineDice,
+  sendMatchChat,
+  subscribeMatchChannel,
+  timeoutOnlineTurn,
+} from '@/services/multiplayer';
+
+interface DisplayChatMsg {
+  id: string;
+  sender: string;
+  content: string;
+  timestamp: string;
+}
+
+const QUICK_REACTIONS = [
+  { label: 'Nice!', phrase: 'Nice roll!', Icon: ThumbsUp, tone: 'text-amber-300' },
+  { label: 'Watch out!', phrase: 'Watch out!', Icon: Smile, tone: 'text-amber-300' },
+  { label: 'GG!', phrase: 'GG!', Icon: Crown, tone: 'text-yellow-300' },
+];
+
+export default function GamePlayPage() {
+  const { matchId } = useParams();
+  const navigate = useNavigate();
+
+  const profile = useAuthStore((s) => s.profile);
+  const matchState = useGameStore((s) => s.matchState);
+  const mode = useGameStore((s) => s.mode);
+  const isOnline = useGameStore((s) => s.isOnline);
+  const mySeatIndex = useGameStore((s) => s.mySeatIndex);
+  const legalMoves = useGameStore((s) => s.legalMoves);
+  const isRolling = useGameStore((s) => s.isRolling);
+  const rollLocalDice = useGameStore((s) => s.rollLocalDice);
+  const moveLocalToken = useGameStore((s) => s.moveLocalToken);
+  const runBotStep = useGameStore((s) => s.runBotStep);
+  const timeoutLocalTurn = useGameStore((s) => s.timeoutLocalTurn);
+  const startLocalMatch = useGameStore((s) => s.startLocalMatch);
+  const setOnlineMatchState = useGameStore((s) => s.setOnlineMatchState);
+  const setRolling = useGameStore((s) => s.setRolling);
+
+  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
+  const toggleSound = useSettingsStore((s) => s.toggleSound);
+  const musicEnabled = useSettingsStore((s) => s.musicEnabled);
+  const toggleMusic = useSettingsStore((s) => s.toggleMusic);
+  const volume = useSettingsStore((s) => s.volume);
+  const setVolume = useSettingsStore((s) => s.setVolume);
+  const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
+  const setAnimationsEnabled = useSettingsStore((s) => s.setAnimationsEnabled);
+  const pushToast = useToastStore((s) => s.pushToast);
+
+  const lastSoundVersionRef = useRef<number>(-1);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [realtimeConnected, setRealtimeConnected] = useState(true);
+  const [chatOpenMobile, setChatOpenMobile] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [chatMessages, setChatMessages] = useState<DisplayChatMsg[]>([
+    {
+      id: 'sys-1',
+      sender: 'Arena Referee',
+      content: 'Match initialized. Good luck to all players!',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
+
+  const isRemoteMatch = Boolean(matchId && matchId !== 'local');
+
+  const resyncOnlineMatch = useCallback(async () => {
+    if (!matchId || matchId === 'local' || !profile) return;
+    const snapshot = await fetchMatchSnapshot(matchId);
+    if (!snapshot) return;
+    const seatIdx = snapshot.match.state.players.findIndex((p) => p.userId === profile.id);
+    setOnlineMatchState({
+      matchState: snapshot.match.state,
+      mode: snapshot.match.mode,
+      roomCode: null,
+      mySeatIndex: seatIdx >= 0 ? seatIdx : null,
+    });
+    if (snapshot.chat.length > 0) {
+      setChatMessages(
+        snapshot.chat.map((c) => ({
+          id: c.id,
+          sender: c.sender_name,
+          content: c.content,
+          timestamp: new Date(c.created_at).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        }))
+      );
+    }
+  }, [matchId, profile, setOnlineMatchState]);
+
+  useEffect(() => {
+    if (!isRemoteMatch) {
+      if (!matchState) {
+        const demo = createQuickDemoMatch();
+        startLocalMatch({
+          mode: 'computer',
+          rules: demo.rules,
+          seats: demo.players.map((p) => ({
+            displayName: p.displayName,
+            avatarPreset: p.avatarPreset,
+            isBot: p.isBot,
+          })),
+        });
+      }
+      return;
+    }
+
+    if (!matchId || !profile) return;
+
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void resyncOnlineMatch();
+    });
+
+    const unsubscribe = subscribeMatchChannel(matchId, profile.id, {
+      onMatchUpdate: (updated) => {
+        if (cancelled) return;
+        const seatIdx = updated.state.players.findIndex((p) => p.userId === profile.id);
+        setOnlineMatchState({
+          matchState: updated.state,
+          mode: updated.mode,
+          roomCode: null,
+          mySeatIndex: seatIdx >= 0 ? seatIdx : null,
+        });
+      },
+      onChatMessage: (chat) => {
+        if (cancelled) return;
+        setChatMessages((prev) => [
+          ...prev.slice(-49),
+          {
+            id: chat.id,
+            sender: chat.sender_name,
+            content: chat.content,
+            timestamp: new Date(chat.created_at).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          },
+        ]);
+      },
+      onConnectionStatus: (connected) => {
+        if (!cancelled) setRealtimeConnected(connected);
+      },
+      onResyncRequired: () => {
+        if (!cancelled) void resyncOnlineMatch();
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isRemoteMatch, matchId, profile, matchState, startLocalMatch, resyncOnlineMatch, setOnlineMatchState]);
+
+  const turnTimeoutLimit = matchState?.rules.turnTimeoutSeconds ?? 30;
+  const elapsedSeconds = matchState
+    ? Math.max(0, Math.floor((nowMs - new Date(matchState.turnStartedAt).getTime()) / 1000))
+    : 0;
+  const secondsLeft = Math.max(0, turnTimeoutLimit - elapsedSeconds);
+
+  useEffect(() => {
+    if (!matchState || matchState.phase === 'FINISHED') return;
+    const interval = window.setInterval(() => {
+      const tickNow = Date.now();
+      setNowMs(tickNow);
+      const elapsed = Math.floor(
+        (tickNow - new Date(matchState.turnStartedAt).getTime()) / 1000
+      );
+      if (elapsed >= matchState.rules.turnTimeoutSeconds) {
+        if (!isOnline) {
+          timeoutLocalTurn();
+        } else if (mySeatIndex === 0) {
+          void timeoutOnlineTurn(matchState.matchId, matchState.version).catch(() => {});
+        }
+      }
+    }, 500);
+    return () => window.clearInterval(interval);
+  }, [matchState, isOnline, mySeatIndex, timeoutLocalTurn]);
+
+  useEffect(() => {
+    if (!matchState || matchState.phase === 'FINISHED') return;
+    const active = matchState.players[matchState.currentTurnSeat];
+    if (!active?.isBot) return;
+
+    if (isOnline && mySeatIndex !== 0) return;
+
+    const delay = matchState.phase === 'ROLL' ? 520 : 420;
+    const timer = window.setTimeout(() => {
+      if (!isOnline) {
+        runBotStep();
+      } else if (matchState.phase === 'ROLL') {
+        void rollOnlineDice(matchState.matchId, matchState.version).catch(() => {});
+      } else if (matchState.phase === 'MOVE' && legalMoves[0]) {
+        void moveOnlineToken(
+          matchState.matchId,
+          matchState.version,
+          legalMoves[0].tokenIndex
+        ).catch(() => {});
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep]);
+
+  useEffect(() => {
+    if (!matchState) return;
+    if (lastSoundVersionRef.current === matchState.version) return;
+    lastSoundVersionRef.current = matchState.version;
+
+    const evt = matchState.lastEvent;
+    if (evt.type === 'DICE_ROLLED') {
+      soundEngine.playDiceRoll();
+      void triggerHaptic('light');
+    } else if (evt.type === 'TOKEN_MOVED') {
+      if ((evt.capturedCount ?? 0) > 0) {
+        soundEngine.playTokenCapture();
+        void triggerHaptic('heavy');
+      } else {
+        soundEngine.playTokenMove();
+      }
+    } else if (evt.type === 'MATCH_WON') {
+      const iWon = !isOnline || matchState.winnerSeat === mySeatIndex;
+      if (iWon) {
+        soundEngine.playVictory();
+        void triggerHaptic('heavy');
+        if (animationsEnabled) {
+          try {
+            void confetti({
+              particleCount: 95,
+              spread: 75,
+              origin: { y: 0.6 },
+            });
+          } catch {
+            // Canvas confetti optional in headless test DOM
+          }
+        }
+      } else {
+        soundEngine.playDefeat();
+      }
+    }
+  }, [matchState, isOnline, mySeatIndex, animationsEnabled]);
+
+  const activePlayer = matchState ? matchState.players[matchState.currentTurnSeat] : undefined;
+  const isHumanTurn = Boolean(
+    matchState &&
+      activePlayer &&
+      matchState.phase !== 'FINISHED' &&
+      !activePlayer.isBot &&
+      (!isOnline || mySeatIndex === activePlayer.seatIndex)
+  );
+
+  const canRoll = Boolean(matchState && isHumanTurn && matchState.phase === 'ROLL');
+  const canMove = Boolean(matchState && isHumanTurn && matchState.phase === 'MOVE');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || !matchState) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      if (!canRoll || isRolling) return;
+      e.preventDefault();
+      setRolling(true);
+      if (!isOnline) {
+        window.setTimeout(() => {
+          rollLocalDice();
+        }, animationsEnabled ? 220 : 20);
+      } else {
+        const actionId = createActionId('roll');
+        void rollOnlineDice(matchState.matchId, matchState.version, actionId).finally(() =>
+          setRolling(false)
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canRoll, isRolling, isOnline, animationsEnabled, matchState, rollLocalDice, setRolling]);
+
+  if (!matchState || !activePlayer) {
+    return (
+      <AppShell hideMobileNav>
+        <div className="mx-auto max-w-2xl px-4 py-12 text-center space-y-4">
+          <p className="text-sm text-violet-200">Synchronizing match state...</p>
+          <Button variant="primary" onClick={() => navigate('/lobby')}>
+            Return to Game Lobby
+          </Button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const handleDiceClick = () => {
+    if (!canRoll || isRolling) return;
+    setRolling(true);
+
+    if (!isOnline) {
+      window.setTimeout(() => {
+        rollLocalDice();
+      }, animationsEnabled ? 220 : 20);
+      return;
+    }
+
+    const actionId = createActionId('roll');
+    void rollOnlineDice(matchState.matchId, matchState.version, actionId)
+      .catch((err) => {
+        pushToast({
+          title: 'Roll rejected',
+          description: err instanceof Error ? err.message : 'Please resync match.',
+          variant: 'warning',
+        });
+        void resyncOnlineMatch();
+      })
+      .finally(() => setRolling(false));
+  };
+
+  const handleSelectToken = (tokenIdx: number) => {
+    if (!canMove) return;
+    if (!isOnline) {
+      moveLocalToken(tokenIdx);
+      return;
+    }
+
+    const actionId = createActionId('move');
+    void moveOnlineToken(matchState.matchId, matchState.version, tokenIdx, actionId).catch((err) => {
+      pushToast({
+        title: 'Move rejected',
+        description: err instanceof Error ? err.message : 'Please resync match.',
+        variant: 'warning',
+      });
+      void resyncOnlineMatch();
+    });
+  };
+
+  const handleSendChat = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = chatMessageSchema.safeParse({ content: chatInput });
+    if (!parsed.success) {
+      pushToast({
+        title: parsed.error.issues[0]?.message ?? 'Invalid chat message',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (isOnline && profile && !profile.isGuest) {
+      try {
+        await sendMatchChat({
+          matchId: matchState.matchId,
+          senderId: profile.id,
+          senderName: profile.displayName,
+          content: parsed.data.content,
+          messageType: 'text',
+        });
+        setChatInput('');
+      } catch (err) {
+        pushToast({
+          title: 'Message blocked',
+          description: err instanceof Error ? err.message : 'Rate limit active.',
+          variant: 'warning',
+        });
+      }
+      return;
+    }
+
+    setChatMessages((prev) => [
+      ...prev.slice(-40),
+      {
+        id: `msg_${Date.now()}`,
+        sender: activePlayer.isBot ? 'You' : activePlayer.displayName,
+        content: parsed.data.content,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    setChatInput('');
+  };
+
+  const handleQuickReaction = async (text: string) => {
+    if (isOnline && profile && !profile.isGuest) {
+      try {
+        await sendMatchChat({
+          matchId: matchState.matchId,
+          senderId: profile.id,
+          senderName: profile.displayName,
+          content: text,
+          messageType: 'reaction',
+        });
+      } catch (err) {
+        pushToast({
+          title: 'Reaction rate-limited',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'warning',
+        });
+      }
+      return;
+    }
+    setChatMessages((prev) => [
+      ...prev.slice(-40),
+      {
+        id: `react_${Date.now()}`,
+        sender: 'You',
+        content: text,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+  };
+
+  const handleRematch = () => {
+    if (isOnline) {
+      navigate('/lobby');
+      return;
+    }
+    startLocalMatch({
+      mode: mode === 'pass_and_play' ? 'pass_and_play' : 'computer',
+      rules: matchState.rules,
+      seats: matchState.players.map((p) => ({
+        userId: p.userId,
+        displayName: p.displayName,
+        avatarPreset: p.avatarPreset,
+        isBot: p.isBot,
+      })),
+    });
+  };
+
+  const sortedByRank = [...matchState.players].sort((a, b) => {
+    const idxA = matchState.placements.indexOf(a.color);
+    const idxB = matchState.placements.indexOf(b.color);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    const scoreA = a.tokens.reduce((acc, t) => acc + Math.max(0, t.progress), 0);
+    const scoreB = b.tokens.reduce((acc, t) => acc + Math.max(0, t.progress), 0);
+    return scoreB - scoreA;
+  });
+  const rankMap = new Map<string, number>();
+  sortedByRank.forEach((p, i) => rankMap.set(p.color, i + 1));
+
+  const diceLabel =
+    matchState.phase === 'FINISHED'
+      ? 'Match Finished'
+      : activePlayer.isBot
+        ? `${activePlayer.displayName} Thinking`
+        : !isHumanTurn
+          ? `Waiting for ${activePlayer.displayName}`
+          : matchState.phase === 'ROLL'
+            ? `Roll (${activePlayer.displayName})`
+            : `Select Token (${matchState.diceValue})`;
+
+  return (
+    <AppShell hideMobileNav>
+      <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 space-y-4">
+        {isOnline && !realtimeConnected && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-100">
+            <span className="flex items-center gap-2 font-semibold">
+              <WifiOff className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span>Connection interrupted — attempting to resynchronize match state...</span>
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
+              Resync Now
+            </Button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-panel px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/lobby')}
+              aria-label="Back to Lobby"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-violet-400/35 bg-[#2A135E]/90 text-white hover:border-violet-300 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
+            <div className="h-5 w-px bg-violet-400/30 hidden sm:block" />
+            <div>
+              <p className="font-display text-sm font-bold text-white capitalize flex items-center gap-2">
+                <span>
+                  {mode.replace(/_/g, ' ')} &ndash; {matchState.rules.preset}
+                </span>
+                {isOnline && (
+                  <Wifi
+                    className={`h-3.5 w-3.5 ${
+                      realtimeConnected ? 'text-emerald-400' : 'text-amber-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </p>
+              <p className="text-[11px] text-violet-200">
+                Turn {matchState.turnNumber} (v{matchState.version}) &bull; {matchState.lastEvent.message}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="game-turn-status inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white">
+              <Zap className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>
+                {matchState.phase === 'FINISHED' ? 'Completed' : `${activePlayer.displayName}'s Turn`}
+              </span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setAnimationsEnabled(!animationsEnabled)}
+              aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
+              aria-pressed={animationsEnabled}
+              className="app-icon-button inline-flex h-11 px-3.5 items-center gap-1.5 rounded-xl text-xs font-bold cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+              <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+              aria-pressed={soundEnabled}
+              className="app-icon-button inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-violet-200" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-violet-300/60" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setChatOpenMobile((v) => !v)}
+              aria-label="Toggle match chat"
+              aria-expanded={chatOpenMobile}
+              className="app-icon-button lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-12 items-start">
+          {/* Left Player Stack + Cosmic Showcase Footer */}
+          <div className="lg:col-span-3 space-y-3">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
+              {matchState.players.map((player) => (
+                <PlayerHudCard
+                  key={player.color}
+                  player={player}
+                  rankNumber={rankMap.get(player.color)}
+                  isCurrentTurn={
+                    matchState.phase !== 'FINISHED' &&
+                    matchState.currentTurnSeat === player.seatIndex
+                  }
+                  tokensToWin={matchState.rules.tokensToWin}
+                  secondsRemaining={
+                    matchState.currentTurnSeat === player.seatIndex ? secondsLeft : undefined
+                  }
+                  turnTimeoutSeconds={matchState.rules.turnTimeoutSeconds}
+                />
+              ))}
+            </div>
+
+            <div className="hidden lg:block glass-card rounded-2xl p-4 text-center space-y-2 relative overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 h-24 w-44 rounded-full bg-violet-500/40 blur-2xl"
+              />
+              <svg viewBox="0 0 120 68" className="relative mx-auto h-14 w-28 drop-shadow-[0_6px_14px_rgba(139,92,246,0.45)]" aria-hidden="true">
+                {/* Gold Coin Stack */}
+                <ellipse cx="32" cy="54" rx="14" ry="5" fill="#D97706" />
+                <ellipse cx="32" cy="51" rx="14" ry="5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1" />
+                <ellipse cx="46" cy="57" rx="12" ry="4.5" fill="#B45309" />
+                <ellipse cx="46" cy="54" rx="12" ry="4.5" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1" />
+                {/* 3D Tilted Die */}
+                <g transform="translate(52, 8) rotate(-14 22 22)">
+                  <rect x="2" y="2" width="40" height="40" rx="10" fill="#FFFFFF" stroke="#C4B5FD" strokeWidth="2.5" />
+                  <circle cx="13" cy="13" r="3.4" fill="#2E1065" />
+                  <circle cx="31" cy="13" r="3.4" fill="#2E1065" />
+                  <circle cx="22" cy="22" r="3.6" fill="#DC2626" />
+                  <circle cx="13" cy="31" r="3.4" fill="#2E1065" />
+                  <circle cx="31" cy="31" r="3.4" fill="#2E1065" />
+                </g>
+              </svg>
+              <div className="relative flex items-center justify-center gap-2">
+                <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <span className="font-display text-sm font-black tracking-wider text-white">
+                  LUDO ARENA
+                </span>
+              </div>
+              <p className="relative text-[11px] font-medium text-violet-200">
+                The Ultimate Ludo Experience
+              </p>
+            </div>
+          </div>
+
+          {/* Center Interactive Ludo Board */}
+          <div className="lg:col-span-6 flex flex-col items-center gap-4">
+            <LudoBoardSVG
+              matchState={matchState}
+              legalMoves={legalMoves}
+              canInteract={canMove}
+              animationsEnabled={animationsEnabled}
+              onSelectToken={handleSelectToken}
+            />
+          </div>
+
+          {/* Right Dice Vault + Arena Chat */}
+          <div className="lg:col-span-3 space-y-4">
+            <Card variant="glass" className="flex flex-col items-center gap-4">
+              <DiceRoller
+                value={matchState.diceValue}
+                activeColor={activePlayer.color}
+                canRoll={canRoll}
+                isRolling={isRolling}
+                animationsEnabled={animationsEnabled}
+                label={diceLabel}
+                onRoll={handleDiceClick}
+              />
+
+              {canMove && legalMoves.length > 0 && (
+                <div className="w-full space-y-2 border-t border-violet-400/25 pt-3">
+                  <p className="text-[11px] font-bold text-violet-200 text-center uppercase">
+                    Tap a glowing token or pick below
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {legalMoves.map((m) => (
+                      <Button
+                        key={m.tokenIndex}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleSelectToken(m.tokenIndex)}
+                      >
+                        Token #{m.tokenIndex + 1} {m.capturedTokens.length > 0 ? '(KO!)' : ''}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="w-full border-t border-violet-400/25 pt-3 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    aria-pressed={soundEnabled}
+                    className="game-audio-toggle"
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="h-3.5 w-3.5 text-white" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 text-violet-300/60" />
+                    )}
+                    <span>SFX {soundEnabled ? 'On' : 'Off'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleMusic}
+                    aria-pressed={musicEnabled}
+                    className="game-audio-toggle"
+                  >
+                    <Music className={`h-3.5 w-3.5 ${musicEnabled ? 'text-white' : 'text-violet-300/60'}`} />
+                    <span>Music {musicEnabled ? 'On' : 'Off'}</span>
+                  </button>
+                </div>
+                <label className="flex items-center justify-between gap-2 text-[11px] font-semibold text-violet-200">
+                  <span>Volume ({Math.round(volume * 100)}%)</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(volume * 100)}
+                    onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                    aria-label="Master audio volume"
+                    className="w-28 accent-violet-400"
+                  />
+                </label>
+              </div>
+            </Card>
+
+            <Card
+              variant="glass"
+              className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex flex-col gap-3`}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-violet-300" aria-hidden="true" />
+                  <span>Arena Chat</span>
+                </h2>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Anti-spam active</span>
+                </span>
+              </div>
+
+              <div className="h-40 overflow-y-auto space-y-2.5 rounded-xl bg-[#160738]/90 border border-violet-400/25 p-3">
+                {chatMessages.map((msg) => (
+                  <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
+                    <Avatar name={msg.sender} preset="crown" size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-amber-300">{msg.sender}:</p>
+                      <p className="text-violet-100 break-words">{msg.content}</p>
+                      <p className="mt-0.5 text-[10px] text-violet-300/75 text-right">
+                        {msg.timestamp}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <form onSubmit={handleSendChat} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Type a message..."
+                  maxLength={240}
+                  aria-label="Chat message"
+                  className="flex-1 min-h-[40px] rounded-xl bg-[#160738]/90 border border-violet-400/35 px-3 text-xs text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none"
+                />
+                <Button type="submit" size="sm" variant="primary" aria-label="Send message">
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </form>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => void handleQuickReaction(phrase)}
+                    className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-violet-400/30 bg-[#230E52]/90 px-2.5 py-1.5 text-[11px] font-bold text-white hover:border-violet-300/65 hover:bg-[#31176D] cursor-pointer transition-colors"
+                  >
+                    <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        open={matchState.phase === 'FINISHED'}
+        onClose={() => navigate('/lobby')}
+        title="Match Complete!"
+        description={matchState.lastEvent.message}
+      >
+        <div className="space-y-5">
+          <div className="flex items-center justify-center">
+            <div className="h-16 w-16 rounded-2xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300">
+              <Trophy className="h-8 w-8" aria-hidden="true" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {matchState.placements.map((color, idx) => {
+              const p = matchState.players.find((pl) => pl.color === color);
+              if (!p) return null;
+              return (
+                <div
+                  key={color}
+                  className="flex items-center justify-between rounded-xl bg-[#1B0A42]/85 border border-violet-400/30 px-4 py-2.5 text-sm"
+                >
+                  <span className="font-bold text-white">
+                    #{idx + 1} &bull; {p.displayName} ({color.toUpperCase()})
+                  </span>
+                  <span className="text-xs text-violet-200">{p.capturesCount} Captures</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={handleRematch}
+              leftIcon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            >
+              {isOnline ? 'New Online Match' : 'Play Rematch'}
+            </Button>
+            <Button variant="secondary" fullWidth onClick={() => navigate('/lobby')}>
+              Return to Lobby
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </AppShell>
+  );
+}

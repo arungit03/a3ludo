@@ -1,0 +1,582 @@
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Award, Ban, Edit3, Flag, Flame, LogOut, ShieldCheck, Trophy, Upload, UserPlus } from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { Card } from '@/components/common/Card';
+import { Button } from '@/components/common/Button';
+import { Badge } from '@/components/common/Badge';
+import { Avatar } from '@/components/common/Avatar';
+import { Modal } from '@/components/common/Modal';
+import { AVATAR_PRESETS } from '@/utils/avatars';
+import { useAuthStore } from '@/stores/authStore';
+import { useToastStore } from '@/stores/toastStore';
+import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { blockPlayer, sendFriendRequest, submitUserReport, uploadProfileAvatar } from '@/services/social';
+import { profileUpdateSchema, reportUserSchema } from '@/utils/validation';
+import { getLevelProgress } from '@/utils/xp';
+import type { MatchSummary, PlayerStats, UserProfile } from '@/types/domain';
+
+interface AchievementRow {
+  code: string;
+  title: string;
+  description: string;
+  progress: number;
+  targetValue: number;
+  unlockedAt: string | null;
+}
+
+export default function ProfilePage() {
+  const { userId: routeUserId } = useParams();
+  const navigate = useNavigate();
+  const authProfile = useAuthStore((s) => s.profile);
+  const authStats = useAuthStore((s) => s.stats);
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const refreshProfile = useAuthStore((s) => s.refreshProfile);
+  const signOut = useAuthStore((s) => s.signOut);
+  const pushToast = useToastStore((s) => s.pushToast);
+
+  const isOwnProfile = !routeUserId || routeUserId === authProfile?.id;
+
+  const [viewedProfile, setViewedProfile] = useState<UserProfile | null>(null);
+  const [viewedStats, setViewedStats] = useState<PlayerStats | null>(null);
+  const [achievements, setAchievements] = useState<AchievementRow[]>([]);
+  const [matchHistory, setMatchHistory] = useState<MatchSummary[]>([]);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editUsername, setEditUsername] = useState('');
+  const [editDisplay, setEditDisplay] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [editPreset, setEditPreset] = useState('crown');
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<'harassment' | 'cheating' | 'spam' | 'inappropriate_name' | 'other'>('cheating');
+  const [reportDetails, setReportDetails] = useState('');
+
+  const targetProfile = isOwnProfile ? authProfile : viewedProfile;
+  const targetStats = isOwnProfile ? authStats : viewedStats;
+
+  const loadExtendedProfileData = useCallback(async (uid: string) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !isSupabaseConfigured) return;
+
+    const [{ data: prof }, { data: stat }, { data: achRows }, { data: histRows }] =
+      await Promise.all([
+        !isOwnProfile
+          ? supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
+          : Promise.resolve({ data: null }),
+        !isOwnProfile
+          ? supabase.from('player_statistics').select('*').eq('user_id', uid).maybeSingle()
+          : Promise.resolve({ data: null }),
+        supabase
+          .from('achievements')
+          .select('id, code, title, description, target_value, player_achievements(progress, unlocked_at)')
+          .order('target_value', { ascending: true }),
+        supabase
+          .from('match_players')
+          .select(
+            'placement, coins_earned, xp_earned, matches(id, mode, status, player_count, winner_user_id, winner_color, ended_at, created_at)'
+          )
+          .eq('user_id', uid)
+          .order('created_at', { ascending: false })
+          .limit(10),
+      ]);
+
+    if (!isOwnProfile && prof) {
+      setViewedProfile({
+        id: String(prof.id),
+        playerCode: String(prof.player_code),
+        username: String(prof.username),
+        displayName: String(prof.display_name),
+        avatarUrl: prof.avatar_url ? String(prof.avatar_url) : null,
+        avatarPreset: String(prof.avatar_preset ?? 'crown'),
+        bio: String(prof.bio ?? ''),
+        level: Number(prof.level ?? 1),
+        xp: Number(prof.xp ?? 0),
+        coins: Number(prof.coins ?? 0),
+        skillRating: Number(prof.skill_rating ?? 1000),
+        role: prof.role,
+        isBanned: Boolean(prof.is_banned),
+        isGuest: false,
+        emailVerified: true,
+        lastDailyClaimAt: null,
+        createdAt: String(prof.created_at),
+      });
+    }
+
+    if (!isOwnProfile && stat) {
+      const total = Number(stat.total_matches ?? 0);
+      const wins = Number(stat.wins ?? 0);
+      setViewedStats({
+        userId: uid,
+        totalMatches: total,
+        wins,
+        losses: Number(stat.losses ?? 0),
+        winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
+        currentStreak: Number(stat.current_streak ?? 0),
+        bestStreak: Number(stat.best_streak ?? 0),
+        capturesMade: Number(stat.captures_made ?? 0),
+        tokensFinished: Number(stat.tokens_finished ?? 0),
+        rankPosition: stat.rank_position != null ? Number(stat.rank_position) : null,
+      });
+    }
+
+    if (Array.isArray(achRows)) {
+      setAchievements(
+        achRows.map((row) => {
+          const paList = row.player_achievements as Array<Record<string, unknown>> | null;
+          const pa = paList?.[0];
+          return {
+            code: String(row.code),
+            title: String(row.title),
+            description: String(row.description),
+            targetValue: Number(row.target_value),
+            progress: Number(pa?.progress ?? 0),
+            unlockedAt: pa?.unlocked_at ? String(pa.unlocked_at) : null,
+          };
+        })
+      );
+    }
+
+    if (Array.isArray(histRows)) {
+      setMatchHistory(
+        histRows
+          .map((row) => {
+            const m = (row as Record<string, unknown>).matches as Record<string, unknown> | null;
+            if (!m) return null;
+            return {
+              id: String(m.id),
+              mode: m.mode as MatchSummary['mode'],
+              status: m.status as MatchSummary['status'],
+              playerCount: (Number(m.player_count) || 4) as MatchSummary['playerCount'],
+              winnerUserId: m.winner_user_id ? String(m.winner_user_id) : null,
+              winnerColor: (m.winner_color as MatchSummary['winnerColor']) ?? null,
+              placement: row.placement != null ? Number(row.placement) : null,
+              coinsEarned: Number(row.coins_earned ?? 0),
+              xpEarned: Number(row.xp_earned ?? 0),
+              endedAt: m.ended_at ? String(m.ended_at) : null,
+              createdAt: String(m.created_at),
+            };
+          })
+          .filter((x): x is MatchSummary => x !== null)
+      );
+    }
+  }, [isOwnProfile]);
+
+  useEffect(() => {
+    const uid = routeUserId ?? authProfile?.id;
+    if (!uid || authProfile?.isGuest) return;
+    void Promise.resolve().then(() => loadExtendedProfileData(uid));
+  }, [routeUserId, authProfile, loadExtendedProfileData]);
+
+  if (!targetProfile) {
+    return (
+      <AppShell>
+        <div className="mx-auto max-w-4xl px-4 py-12 text-center font-medium text-violet-200">
+          Loading player profile...
+        </div>
+      </AppShell>
+    );
+  }
+
+  const xpInfo = getLevelProgress(targetProfile.xp);
+
+  const openEditModal = () => {
+    setEditUsername(targetProfile.username);
+    setEditDisplay(targetProfile.displayName);
+    setEditBio(targetProfile.bio);
+    setEditPreset(targetProfile.avatarPreset);
+    setEditOpen(true);
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = profileUpdateSchema.safeParse({
+      username: editUsername,
+      displayName: editDisplay,
+      bio: editBio,
+      avatarPreset: editPreset,
+    });
+    if (!parsed.success) {
+      pushToast({
+        title: 'Validation error',
+        description: parsed.error.issues[0]?.message,
+        variant: 'warning',
+      });
+      return;
+    }
+
+    const res = await updateProfile(parsed.data);
+    if (!res.ok) {
+      pushToast({ title: 'Update failed', description: res.error, variant: 'error' });
+      return;
+    }
+    pushToast({ title: 'Profile updated!', variant: 'success' });
+    setEditOpen(false);
+  };
+
+  const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !authProfile || authProfile.isGuest) return;
+    try {
+      await uploadProfileAvatar(authProfile.id, file);
+      await refreshProfile();
+      pushToast({ title: 'Avatar uploaded!', variant: 'success' });
+    } catch (err) {
+      pushToast({
+        title: 'Upload failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleSubmitReport = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = reportUserSchema.safeParse({
+      reportedUserId: targetProfile.id,
+      reason: reportReason,
+      details: reportDetails,
+    });
+    if (!parsed.success) {
+      pushToast({
+        title: 'Invalid report',
+        description: parsed.error.issues[0]?.message,
+        variant: 'warning',
+      });
+      return;
+    }
+    try {
+      await submitUserReport(parsed.data);
+      pushToast({ title: 'Report submitted for moderation review.', variant: 'success' });
+      setReportOpen(false);
+      setReportDetails('');
+    } catch (err) {
+      pushToast({
+        title: 'Report failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'error',
+      });
+    }
+  };
+
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+        <Card variant="glass" padding="lg" className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center gap-5">
+            <Avatar
+              name={targetProfile.displayName}
+              preset={targetProfile.avatarPreset}
+              imageUrl={targetProfile.avatarUrl}
+              size="xl"
+              isOnline={!targetProfile.isGuest}
+            />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                  {targetProfile.displayName}
+                </h1>
+                <Badge tone="indigo">Lv. {xpInfo.level}</Badge>
+                {targetProfile.role === 'admin' && (
+                  <Badge tone="amber">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Admin</span>
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-violet-200">
+                @{targetProfile.username} &bull; Player ID:{' '}
+                <span className="font-mono-code font-semibold text-amber-300">{targetProfile.playerCode}</span>
+                &bull; SR {targetProfile.skillRating}
+              </p>
+              {targetProfile.bio && (
+                <p className="text-sm text-violet-200 max-w-xl">{targetProfile.bio}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isOwnProfile ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={openEditModal}
+                  leftIcon={<Edit3 className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Edit Profile
+                </Button>
+                {!targetProfile.isGuest && (
+                  <label className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-violet-400/40 bg-[#251156]/90 px-4 text-sm font-semibold text-white hover:border-violet-300 cursor-pointer shadow-sm">
+                    <Upload className="h-4 w-4 text-violet-300" aria-hidden="true" />
+                    <span>Upload Avatar</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleAvatarUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="sm:hidden"
+                  onClick={() => void signOut().then(() => navigate('/'))}
+                  leftIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  onClick={async () => {
+                    if (!authProfile || authProfile.isGuest) return;
+                    try {
+                      await sendFriendRequest(authProfile.id, targetProfile.id);
+                      pushToast({ title: 'Friend request sent', variant: 'success' });
+                    } catch (err) {
+                      pushToast({
+                        title: 'Request failed',
+                        description: err instanceof Error ? err.message : undefined,
+                        variant: 'warning',
+                      });
+                    }
+                  }}
+                  leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Add Friend
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    if (!authProfile || authProfile.isGuest) return;
+                    await blockPlayer(authProfile.id, targetProfile.id);
+                    pushToast({ title: 'Player blocked', variant: 'info' });
+                  }}
+                  leftIcon={<Ban className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Block
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setReportOpen(true)}
+                  leftIcon={<Flag className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Report
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
+
+        {/* Career Stats Grid */}
+        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: 'Matches', value: targetStats?.totalMatches ?? 0 },
+            { label: 'Wins', value: targetStats?.wins ?? 0 },
+            { label: 'Losses', value: targetStats?.losses ?? 0 },
+            { label: 'Win Rate', value: `${targetStats?.winRate ?? 0}%` },
+            { label: 'Best Streak', value: targetStats?.bestStreak ?? 0 },
+            {
+              label: 'Global Rank',
+              value: targetStats?.rankPosition ? `#${targetStats.rankPosition}` : 'Unranked',
+            },
+          ].map((stat) => (
+            <Card key={stat.label} variant="glass" padding="sm" className="text-center">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                {stat.label}
+              </p>
+              <p className="mt-1 font-display text-2xl font-extrabold text-white">{stat.value}</p>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Achievements */}
+          <Card variant="glass" className="lg:col-span-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-amber-300" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-white">Achievements</h2>
+            </div>
+            {achievements.length === 0 ? (
+              <p className="text-xs text-violet-200">
+                Complete online matches to unlock competitive Arena achievements.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {achievements.map((ach) => {
+                  const pct = Math.min(100, Math.round((ach.progress / ach.targetValue) * 100));
+                  return (
+                    <div
+                      key={ach.code}
+                      className="rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3.5 space-y-2 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-white flex items-center gap-1.5">
+                          <Flame className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                          <span>{ach.title}</span>
+                        </span>
+                        <Badge tone={ach.unlockedAt ? 'emerald' : 'slate'}>
+                          {ach.unlockedAt ? 'Unlocked' : `${ach.progress}/${ach.targetValue}`}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-violet-200">{ach.description}</p>
+                      <div className="h-1.5 w-full rounded-full bg-[#12052C] overflow-hidden">
+                        <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* Match History */}
+          <Card variant="glass" className="lg:col-span-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Trophy className="h-5 w-5 text-violet-300" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-white">Match History</h2>
+            </div>
+            {matchHistory.length === 0 ? (
+              <p className="text-xs text-violet-200">No recorded online match history yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {matchHistory.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3 text-xs shadow-sm"
+                  >
+                    <div>
+                      <p className="font-bold text-white capitalize">
+                        {m.mode.replace(/_/g, ' ')} &bull; {m.playerCount}P
+                      </p>
+                      <p className="text-violet-300 font-medium">
+                        {new Date(m.createdAt).toLocaleDateString()} &bull; +{m.xpEarned} XP
+                      </p>
+                    </div>
+                    <Badge tone={m.placement === 1 ? 'emerald' : 'slate'}>
+                      {m.placement === 1 ? 'Victory' : m.placement ? `#${m.placement}` : m.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {/* Edit Profile Modal */}
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Profile">
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <div>
+            <label htmlFor="edit-username" className="block text-xs font-bold text-violet-100 mb-1">
+              Username
+            </label>
+            <input
+              id="edit-username"
+              type="text"
+              value={editUsername}
+              onChange={(e) => setEditUsername(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit-display" className="block text-xs font-bold text-violet-100 mb-1">
+              Display Name
+            </label>
+            <input
+              id="edit-display"
+              type="text"
+              value={editDisplay}
+              onChange={(e) => setEditDisplay(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+            />
+          </div>
+
+          <div>
+            <span className="block text-xs font-bold text-violet-100 mb-1.5">Avatar Emblem</span>
+            <div className="grid grid-cols-3 gap-2">
+              {AVATAR_PRESETS.map(({ id, label, bg, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setEditPreset(id)}
+                  className={`flex items-center gap-2 rounded-xl border p-2 text-xs font-semibold cursor-pointer ${
+                    editPreset === id
+                      ? 'border-violet-300 bg-violet-500/30 text-white'
+                      : 'border-violet-400/30 bg-[#1B0A42]/85 text-violet-200 hover:border-violet-300/60'
+                  }`}
+                >
+                  <span className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br ${bg} text-white`}>
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="edit-bio" className="block text-xs font-bold text-violet-100 mb-1">
+              Bio
+            </label>
+            <textarea
+              id="edit-bio"
+              rows={2}
+              value={editBio}
+              onChange={(e) => setEditBio(e.target.value)}
+              className="w-full rounded-xl bg-[#160738]/90 border border-violet-400/40 p-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+            />
+          </div>
+
+          <Button type="submit" variant="primary" fullWidth>
+            Save Changes
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Report Player Modal */}
+      <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report Player">
+        <form onSubmit={handleSubmitReport} className="space-y-4">
+          <div>
+            <label htmlFor="report-reason" className="block text-xs font-bold text-violet-100 mb-1">
+              Reason
+            </label>
+            <select
+              id="report-reason"
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value as typeof reportReason)}
+              className="w-full min-h-[44px] rounded-xl bg-[#160738] border border-violet-400/40 px-3 text-sm text-white focus:border-violet-300 focus:outline-none"
+            >
+              <option value="cheating">Suspicious / Unfair Play</option>
+              <option value="harassment">Harassment or Abuse</option>
+              <option value="spam">Chat Spam</option>
+              <option value="inappropriate_name">Inappropriate Username</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="report-details" className="block text-xs font-bold text-violet-100 mb-1">
+              Details (min 10 characters)
+            </label>
+            <textarea
+              id="report-details"
+              rows={3}
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+              className="w-full rounded-xl bg-[#160738]/90 border border-violet-400/40 p-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+            />
+          </div>
+
+          <Button type="submit" variant="danger" fullWidth>
+            Submit Report
+          </Button>
+        </form>
+      </Modal>
+    </AppShell>
+  );
+}

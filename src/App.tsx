@@ -1,0 +1,42 @@
+import { useEffect } from 'react';
+import { MotionConfig } from 'framer-motion';
+import { AppRouter } from '@/app/AppRouter';
+import { ToastContainer } from '@/components/common/ToastContainer';
+import { PwaInstallPrompt } from '@/components/common/PwaInstallPrompt';
+import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { soundEngine } from '@/utils/soundEngine';
+
+export function App() {
+  const initializeAuth = useAuthStore((s) => s.initialize);
+  const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
+  const musicEnabled = useSettingsStore((s) => s.musicEnabled);
+  const volume = useSettingsStore((s) => s.volume);
+
+  useEffect(() => {
+    void initializeAuth();
+  }, [initializeAuth]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', !animationsEnabled);
+  }, [animationsEnabled]);
+
+  useEffect(() => {
+    soundEngine.syncAmbientMusic();
+    return () => {
+      soundEngine.stopAmbientMusic();
+    };
+  }, [musicEnabled, volume]);
+
+  return (
+    <MotionConfig skipAnimations={!animationsEnabled} reducedMotion={animationsEnabled ? 'user' : 'always'}>
+      <>
+        <AppRouter />
+        <PwaInstallPrompt />
+        <ToastContainer />
+      </>
+    </MotionConfig>
+  );
+}
+
+export default App;

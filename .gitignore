@@ -1,0 +1,28 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment Secrets
+.env
+.env.local
+.env.*.local
+
+# Testing & Reports
+coverage/
+playwright-report/
+test-results/
+
+# Android Native Build Outputs
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/*.keystore
+android/*.jks
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

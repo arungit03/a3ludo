@@ -1,0 +1,474 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  BarChart3,
+  Bell,
+  ChevronDown,
+  Coins,
+  Crown,
+  Gamepad2,
+  Home,
+  LogOut,
+  Megaphone,
+  Music,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { BrandLogo } from '@/components/common/BrandLogo';
+import { Avatar } from '@/components/common/Avatar';
+import { Button } from '@/components/common/Button';
+import { Modal } from '@/components/common/Modal';
+import { Footer } from '@/components/layout/Footer';
+import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { getSupabaseClient, isSupabaseConfigured } from '@/services/supabase';
+import { formatCoins } from '@/utils/xp';
+import type { NotificationItem } from '@/types/domain';
+
+interface AppShellProps {
+  children: ReactNode;
+  showFooter?: boolean;
+  hideMobileNav?: boolean;
+}
+
+const navItems = [
+  { to: '/dashboard', label: 'Dashboard', Icon: Home },
+  { to: '/lobby', label: 'Play', Icon: Gamepad2 },
+  { to: '/tournaments', label: 'Tournaments', Icon: Trophy },
+  { to: '/leaderboard', label: 'Ranks', Icon: BarChart3 },
+  { to: '/friends', label: 'Social', Icon: Users },
+];
+
+export function AppShell({ children, showFooter = false, hideMobileNav = false }: AppShellProps) {
+  const profile = useAuthStore((s) => s.profile);
+  const signOut = useAuthStore((s) => s.signOut);
+
+  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
+  const toggleSound = useSettingsStore((s) => s.toggleSound);
+  const musicEnabled = useSettingsStore((s) => s.musicEnabled);
+  const toggleMusic = useSettingsStore((s) => s.toggleMusic);
+  const volume = useSettingsStore((s) => s.volume);
+  const setVolume = useSettingsStore((s) => s.setVolume);
+  const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
+  const setAnimationsEnabled = useSettingsStore((s) => s.setAnimationsEnabled);
+  const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
+  const setHapticsEnabled = useSettingsStore((s) => s.setHapticsEnabled);
+
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isGameScreen = location.pathname.startsWith('/play');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !/jsdom/i.test(window.navigator.userAgent)) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [location.pathname]);
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !isSupabaseConfigured || !profile || profile.isGuest) return;
+    let active = true;
+    (async () => {
+      const { data } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(8);
+      if (active && Array.isArray(data)) {
+        setNotifications(
+          data.map((n) => ({
+            id: String(n.id),
+            title: String(n.title),
+            body: String(n.body),
+            kind: n.kind as NotificationItem['kind'],
+            isRead: Boolean(n.is_read),
+            actionUrl: n.action_url ? String(n.action_url) : undefined,
+            createdAt: String(n.created_at),
+          }))
+        );
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [profile]);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const markNotificationsRead = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !profile || profile.isGuest || unreadCount === 0) return;
+    await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', profile.id)
+      .eq('is_read', false);
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <header className="app-header sticky top-0 z-40 safe-pt">
+        <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <BrandLogo size="sm" to={profile ? '/dashboard' : '/'} />
+
+          <nav
+            aria-label="Primary navigation"
+            className="app-primary-nav hidden lg:flex items-center gap-1 p-1"
+          >
+            {navItems.map(({ to, label, Icon }) => {
+              const active = location.pathname.startsWith(to);
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors min-h-[40px] ${
+                    active ? 'text-white' : 'text-violet-100/75 hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="app-nav-active absolute inset-0 rounded-lg"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 h-4 w-4 ${label === 'Tournaments' && !active ? 'text-amber-300' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10">{label}</span>
+                </NavLink>
+              );
+            })}
+            {profile?.role === 'admin' && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors min-h-[40px] ${
+                    isActive
+                      ? 'bg-amber-400 text-[#22094B] shadow-md'
+                      : 'text-amber-300 hover:bg-amber-400/15'
+                  }`
+                }
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Admin</span>
+              </NavLink>
+            )}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            {profile && (
+              <Link
+                to="/rewards"
+                className="app-coins-link hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all min-h-[42px]"
+                title="Coins & Daily Rewards"
+              >
+                <Coins className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <span>{formatCoins(profile.coins)}</span>
+                <span className="text-amber-300 font-black ml-0.5">+</span>
+              </Link>
+            )}
+
+            {profile && !profile.isGuest && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(true);
+                  void markNotificationsRead();
+                }}
+                aria-label="Open notifications"
+                className="app-icon-button relative inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center ring-2 ring-[#140533]">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Audio and arena settings"
+              className="app-icon-button inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            {profile ? (
+              <>
+                <Link
+                  to="/profile"
+                  className="app-profile-link inline-flex items-center gap-2 rounded-xl pl-1.5 pr-3 py-1 transition-colors min-h-[42px]"
+                >
+                  <Avatar
+                    name={profile.displayName}
+                    preset={profile.avatarPreset}
+                    imageUrl={profile.avatarUrl}
+                    size="sm"
+                    isOnline={!profile.isGuest}
+                  />
+                  <span className="hidden lg:flex flex-col text-left leading-tight">
+                    <span className="text-xs font-bold text-white max-w-[110px] truncate">
+                      {profile.displayName}
+                    </span>
+                    <span className="text-[11px] font-semibold text-violet-200/70">
+                      Lv.{profile.level}
+                    </span>
+                  </span>
+                  <ChevronDown className="hidden lg:block h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void signOut().then(() => navigate('/'));
+                  }}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="app-icon-button hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={() => navigate('/auth')}>
+                  Sign In
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => navigate('/lobby')}>
+                  Play Now
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {profile?.isGuest && (
+          <div className="px-4 sm:px-6 pb-2.5">
+            <div className="guest-banner mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2 text-xs text-violet-100">
+              <span className="flex items-center gap-2">
+                <Megaphone className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>
+                  Guest Mode active: Pass &amp; Play and Computer Bots unlocked. Create a free account for online multiplayer, coins, friends, and tournaments.
+                </span>
+              </span>
+              <Link
+                to="/auth?mode=register"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-violet-200/25 bg-violet-600 px-3.5 py-1 text-xs font-bold text-white transition-colors hover:bg-violet-500"
+              >
+                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Create Account</span>
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main id="main-content" tabIndex={-1} className={`app-content flex-1 ${!hideMobileNav && !isGameScreen ? 'pb-24 lg:pb-0' : ''}`}>
+        {children}
+      </main>
+
+      {showFooter && <Footer />}
+
+      {!hideMobileNav && !isGameScreen && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="app-mobile-nav fixed bottom-0 inset-x-0 z-40 lg:hidden safe-pb"
+        >
+          <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-6' : 'grid-cols-5'} px-1.5 py-1`}>
+            {navItems.map(({ to, label, Icon }) => {
+              const mobileLabel =
+                label === 'Dashboard' ? 'Home' : label === 'Tournaments' ? 'Events' : label === 'Social' ? 'Friends' : label;
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold min-h-[54px] transition-all ${
+                      isActive
+                        ? 'app-mobile-nav-active text-white'
+                        : 'text-violet-200/70 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span>{mobileLabel}</span>
+                </NavLink>
+              );
+            })}
+            {profile?.role === 'admin' && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold min-h-[54px] transition-all ${
+                    isActive ? 'app-mobile-nav-active text-white' : 'text-violet-200/70 hover:text-white'
+                  }`
+                }
+              >
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                <span>Admin</span>
+              </NavLink>
+            )}
+          </div>
+        </nav>
+      )}
+
+      {/* Global Settings Modal */}
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Arena Audio & Preferences"
+        description="Customize sound effects, ambient music, haptics, and animations."
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+                soundEnabled
+                  ? 'border-violet-400 bg-violet-500/25 text-white'
+                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {soundEnabled ? <Volume2 className="h-4 w-4 text-violet-300" /> : <VolumeX className="h-4 w-4" />}
+                <span>Sound FX</span>
+              </span>
+              <span>{soundEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-pressed={musicEnabled}
+              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+                musicEnabled
+                  ? 'border-violet-400 bg-violet-500/25 text-white'
+                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Music className="h-4 w-4 text-violet-300" />
+                <span>Music</span>
+              </span>
+              <span>{musicEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          </div>
+
+          <label className="block rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs">
+            <div className="flex justify-between font-bold text-white mb-2">
+              <span>Master Volume</span>
+              <span className="font-mono-code text-violet-300">{Math.round(volume * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(volume * 100)}
+              onChange={(e) => setVolume(Number(e.target.value) / 100)}
+              className="w-full accent-violet-500"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setAnimationsEnabled(!animationsEnabled)}
+              aria-pressed={animationsEnabled}
+              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+                animationsEnabled
+                  ? 'border-violet-300/50 bg-violet-500/25 text-violet-100'
+                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4" />
+                <span>Motion FX</span>
+              </span>
+              <span>{animationsEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHapticsEnabled(!hapticsEnabled)}
+              aria-pressed={hapticsEnabled}
+              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+                hapticsEnabled
+                  ? 'border-violet-300/50 bg-violet-500/25 text-violet-100'
+                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+              }`}
+            >
+              <span>Haptics</span>
+              <span>{hapticsEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Notifications Modal */}
+      <Modal
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        title="Arena Notifications"
+        description="Friend approvals, private room invites, and reward alerts."
+      >
+        {notifications.length === 0 ? (
+          <p className="text-sm text-violet-200 py-4 text-center">
+            All caught up! New invites and reward alerts will appear here.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {notifications.map((n) => (
+              <div
+                key={n.id}
+                className="rounded-xl border border-violet-400/30 bg-[#1B0B42]/80 p-3.5 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white">{n.title}</span>
+                  <span className="text-[10px] text-violet-300">
+                    {new Date(n.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="text-violet-200">{n.body}</p>
+                {n.actionUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate(n.actionUrl!);
+                    }}
+                    className="text-amber-300 font-bold hover:text-amber-200 cursor-pointer"
+                  >
+                    Open &rarr;
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+    </div>
+  );
+}

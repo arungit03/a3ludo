@@ -1,0 +1,143 @@
+import { motion } from 'framer-motion';
+import type { PlayerColor } from '@/game-engine';
+
+const PIP_LAYOUTS: Record<number, Array<[number, number]>> = {
+  1: [[50, 50]],
+  2: [
+    [28, 28],
+    [72, 72],
+  ],
+  3: [
+    [28, 28],
+    [50, 50],
+    [72, 72],
+  ],
+  4: [
+    [28, 28],
+    [72, 28],
+    [28, 72],
+    [72, 72],
+  ],
+  5: [
+    [28, 28],
+    [72, 28],
+    [50, 50],
+    [28, 72],
+    [72, 72],
+  ],
+  6: [
+    [28, 24],
+    [72, 24],
+    [28, 50],
+    [72, 50],
+    [28, 76],
+    [72, 76],
+  ],
+};
+
+const COLOR_AURA: Record<PlayerColor, string> = {
+  red: 'from-rose-500/30 via-purple-600/25 to-violet-900/35 border-rose-400/55 shadow-[0_0_38px_rgba(244,63,94,0.35)]',
+  green: 'from-emerald-500/30 via-purple-600/25 to-violet-900/35 border-emerald-400/55 shadow-[0_0_38px_rgba(34,197,94,0.32)]',
+  yellow: 'from-amber-400/30 via-purple-600/25 to-violet-900/35 border-amber-400/60 shadow-[0_0_38px_rgba(245,158,11,0.35)]',
+  blue: 'from-sky-500/30 via-purple-600/25 to-violet-900/35 border-sky-400/55 shadow-[0_0_38px_rgba(59,130,246,0.35)]',
+};
+
+interface DiceRollerProps {
+  value: number | null;
+  activeColor: PlayerColor;
+  canRoll: boolean;
+  isRolling: boolean;
+  animationsEnabled: boolean;
+  label: string;
+  onRoll: () => void;
+}
+
+export function DiceRoller({
+  value,
+  activeColor,
+  canRoll,
+  isRolling,
+  animationsEnabled,
+  label,
+  onRoll,
+}: DiceRollerProps) {
+  const shownFace = value ?? 5;
+  const pips = PIP_LAYOUTS[shownFace] ?? PIP_LAYOUTS[5]!;
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      <div
+        className={`relative flex items-center justify-center rounded-full p-5 bg-gradient-to-br border-2 transition-all ${COLOR_AURA[activeColor]} ${
+          canRoll ? 'ring-4 ring-violet-400/35' : 'opacity-85'
+        }`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-1 rounded-full bg-violet-400/25 blur-xl"
+        />
+        <motion.button
+          type="button"
+          disabled={!canRoll || isRolling}
+          onClick={onRoll}
+          animate={
+            isRolling && animationsEnabled
+              ? { rotate: [0, 110, 230, 360], scale: [1, 1.16, 0.92, 1.08, 1] }
+              : { rotate: -6, scale: 1 }
+          }
+          transition={{ duration: 0.42 }}
+          aria-label={canRoll ? 'Roll dice' : label}
+          className={`relative h-20 w-20 rounded-2xl p-1.5 shadow-[0_14px_30px_rgba(10,2,32,0.65)] transition-transform cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+            canRoll ? 'hover:scale-105 active:scale-95' : ''
+          }`}
+        >
+          <svg viewBox="0 0 100 100" className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="dieFaceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="100%" stopColor="#DDD6FE" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="4"
+              y="4"
+              width="92"
+              height="92"
+              rx="22"
+              fill="url(#dieFaceGrad)"
+              stroke="#C4B5FD"
+              strokeWidth="4"
+            />
+            <rect
+              x="11"
+              y="11"
+              width="78"
+              height="78"
+              rx="16"
+              fill="#FFFFFF"
+              stroke="#EDE9FE"
+              strokeWidth="2"
+            />
+            {pips.map(([cx, cy], idx) => (
+              <circle
+                key={idx}
+                cx={cx}
+                cy={cy}
+                r={shownFace === 1 ? 13 : 9.2}
+                fill={shownFace === 6 || shownFace === 1 ? '#DC2626' : '#1E0B4B'}
+              />
+            ))}
+          </svg>
+        </motion.button>
+      </div>
+
+      <div className="text-center space-y-0.5">
+        <p className="font-display text-sm font-black tracking-wider text-white uppercase">
+          {canRoll ? 'ROLL DICE' : label}
+        </p>
+        <p className="text-[11px] font-medium text-violet-200">
+          {canRoll ? 'Click dice or press [Space]' : label}
+        </p>
+      </div>
+    </div>
+  );
+}
