@@ -26,51 +26,61 @@
   --ludo-red-400: #f87171;
   --ludo-red-500: #ef4444;
   --ludo-red-600: #dc2626;
+  --ludo-red-700: #b91c1c;
   --ludo-green-400: #4ade80;
   --ludo-green-500: #22c55e;
+  --ludo-green-600: #15803d;
   --ludo-yellow-400: #fcd34d;
   --ludo-yellow-500: #f59e0b;
   --ludo-blue-400: #60a5fa;
   --ludo-blue-500: #3b82f6;
   --ludo-blue-600: #2563eb;
 
-  /* Surface Primitives */
-  --surface-darkest: #08041c;
-  --surface-dark: #0c0628;
-  --surface-elevated: #170e42;
-  --surface-card: #1d124c;
-  --surface-glass: rgba(27, 16, 68, 0.78);
-  --surface-glass-strong: rgba(34, 20, 82, 0.92);
-  --surface-control: #140b38;
+  /* Surface Primitives — Royal Velvet Violet depths */
+  --surface-darkest: #0a021b;
+  --surface-dark: #12052c;
+  --surface-elevated: #1d0842;
+  --surface-card: #260c57;
+  --surface-glass: rgba(41, 13, 89, 0.76);
+  --surface-glass-strong: rgba(52, 17, 110, 0.9);
+  --surface-control: #1c0840;
+
+  /* Premium gradient palette — Royal Amethyst, Orchid & Champagne Gold */
+  --grad-arena: linear-gradient(135deg, #a855f7 0%, #7c3aed 48%, #c026d3 100%);
+  --grad-premium-dark: linear-gradient(160deg, #12042b 0%, #240954 54%, #100324 100%);
+  --grad-gold: linear-gradient(135deg, #fef08a 0%, #fbbf24 46%, #d97706 100%);
+  --grad-violet-gold: linear-gradient(135deg, #a855f7 0%, #e879f9 45%, #fbbf24 100%);
+  --grad-card: linear-gradient(155deg, rgba(56, 20, 116, 0.86), rgba(29, 9, 64, 0.94));
+  --grad-bezel: linear-gradient(145deg, rgba(147, 51, 234, 0.45), rgba(24, 7, 54, 0.96), rgba(217, 70, 239, 0.34));
 
   /* ===== Layer 2: Semantic Tokens ===== */
   --color-bg-canvas: var(--surface-dark);
   --color-bg-elevated: var(--surface-elevated);
   --color-bg-surface: var(--surface-glass);
   --color-bg-surface-strong: var(--surface-glass-strong);
-  --color-bg-overlay: rgba(7, 3, 22, 0.84);
+  --color-bg-overlay: rgba(10, 2, 27, 0.88);
 
-  --color-border-subtle: rgba(165, 180, 252, 0.2);
-  --color-border-medium: rgba(167, 139, 250, 0.34);
-  --color-border-strong: rgba(196, 181, 253, 0.68);
-  --color-border-glow: rgba(139, 92, 246, 0.65);
-  --color-border-gold: rgba(251, 191, 36, 0.45);
+  --color-border-subtle: rgba(216, 180, 254, 0.22);
+  --color-border-medium: rgba(192, 132, 252, 0.38);
+  --color-border-strong: rgba(233, 213, 255, 0.72);
+  --color-border-glow: rgba(168, 85, 247, 0.7);
+  --color-border-gold: rgba(251, 191, 36, 0.55);
 
   --color-text-primary: #ffffff;
-  --color-text-secondary: #e2d9fa;
-  --color-text-muted: #bfb2eb;
-  --color-text-dim: #9585cb;
+  --color-text-secondary: #efe5ff;
+  --color-text-muted: #cfb8fa;
+  --color-text-dim: #a587e0;
 
-  --color-primary: #8b5cf6;
-  --color-primary-glow: rgba(124, 58, 237, 0.56);
+  --color-primary: #9333ea;
+  --color-primary-glow: rgba(147, 51, 234, 0.65);
   --color-secondary: #fbbf24;
-  --color-accent: #7dd3fc;
+  --color-accent: #e879f9;
   --color-success: var(--ludo-green-500);
-  --color-success-glow: rgba(34, 197, 94, 0.35);
+  --color-success-glow: rgba(34, 197, 94, 0.38);
   --color-warning: var(--gold-400);
-  --color-warning-glow: rgba(251, 191, 36, 0.35);
+  --color-warning-glow: rgba(251, 191, 36, 0.42);
   --color-danger: #f43f5e;
-  --color-danger-glow: rgba(244, 63, 94, 0.35);
+  --color-danger-glow: rgba(244, 63, 94, 0.38);
 
   /* ===== Layer 3: Typography ===== */
   --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
@@ -78,42 +88,48 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* ===== Layer 4: Component Tokens ===== */
-  --glass-blur-light: 8px;
-  --glass-blur: 12px;
-  --glass-blur-heavy: 18px;
+  --glass-blur-light: 10px;
+  --glass-blur: 14px;
+  --glass-blur-heavy: 22px;
   --arena-radius-xs: 0.5rem;
   --arena-radius-sm: 0.75rem;
-  --radius-card: 1.25rem;
+  --radius-card: 1.5rem;
   --radius-control: 0.75rem;
-  --arena-radius-lg: 1.5rem;
-  --arena-radius-xl: 2rem;
+  --arena-radius-lg: 1.75rem;
+  --arena-radius-xl: 2.25rem;
+  --arena-radius-full: 9999px;
 
-  --touch-target-min: 48px;
+  --touch-target-min: 52px;
 
-  --shadow-sm: 0 6px 18px -10px rgba(7, 2, 16, 0.72);
-  --shadow-md: 0 14px 32px -18px rgba(5, 1, 14, 0.8), 0 10px 26px -22px rgba(139, 92, 246, 0.58);
-  --shadow-lg: 0 24px 58px -32px rgba(5, 1, 14, 0.86), 0 18px 42px -30px rgba(139, 92, 246, 0.36);
-  --shadow-glow-primary: 0 12px 34px -14px rgba(153, 102, 250, 0.68);
-  --shadow-glow-gold: 0 10px 28px -18px rgba(242, 198, 109, 0.35);
-  --shadow-glow-red: 0 10px 28px -18px rgba(239, 68, 68, 0.3);
-  --shadow-glow-emerald: 0 10px 28px -18px rgba(34, 197, 94, 0.28);
-  --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-sm: 0 6px 18px -10px rgba(7, 2, 16, 0.75);
+  --shadow-md: 0 14px 34px -18px rgba(5, 1, 14, 0.82), 0 10px 26px -22px rgba(139, 92, 246, 0.55);
+  --shadow-lg: 0 24px 60px -32px rgba(5, 1, 14, 0.88), 0 18px 42px -30px rgba(139, 92, 246, 0.4);
+  --shadow-xl: 0 32px 72px -36px rgba(5, 1, 14, 0.92), 0 20px 48px -32px rgba(139, 92, 246, 0.45);
+  --shadow-glow-primary: 0 14px 38px -14px rgba(153, 102, 250, 0.7);
+  --shadow-glow-gold: 0 12px 32px -18px rgba(242, 198, 109, 0.4);
+  --shadow-glow-red: 0 12px 32px -18px rgba(239, 68, 68, 0.35);
+  --shadow-glow-emerald: 0 12px 32px -18px rgba(34, 197, 94, 0.3);
+  --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --shadow-token-rim: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
 
   /* Border width tokens */
   --border-hair: 0.5px;
   --border-thin: 1px;
   --border-medium: 2px;
+  --border-thick: 3px;
 
   /* ===== Layer 5: Motion & Animation Tokens ===== */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-ceramic: cubic-bezier(0.165, 0.84, 0.44, 1);
 
-  --duration-fast: 150ms;
-  --duration-normal: 300ms;
-  --duration-slow: 500ms;
-  --duration-slower: 800ms;
+  --duration-fast: 120ms;
+  --duration-normal: 260ms;
+  --duration-slow: 450ms;
+  --duration-slower: 700ms;
+  --duration-ceramic: 550ms;
 
   /* Z-index scale */
   --z-dropdown: 100;

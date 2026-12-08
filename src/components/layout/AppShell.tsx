@@ -511,23 +511,23 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     aria-pressed={active}
                     className={`rounded-xl border px-2 py-2.5 text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-amber-300 bg-indigo-500/30 text-white shadow-sm'
-                        : 'border-indigo-300/20 bg-[#0F072B]/85 text-indigo-200 hover:border-indigo-300/50'
+                        ? 'border-amber-300 bg-violet-600/35 text-white shadow-sm'
+                        : 'border-violet-300/25 bg-[#1D0846]/85 text-violet-200 hover:border-violet-300/55'
                     }`}
                   >
                     <p className="font-bold text-[11px] truncate">{info.label}</p>
-                    <p className="text-[10px] text-indigo-200/80 truncate">{info.badge}</p>
+                    <p className="text-[10px] text-violet-200/80 truncate">{info.badge}</p>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs space-y-2.5">
+          <div className="rounded-xl border border-violet-300/25 bg-[#200A4D]/82 p-3.5 text-xs space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-white">Auto-Move Single Choice</p>
-                <p className="text-[11px] text-indigo-200/80">
+                <p className="text-[11px] text-violet-200/80">
                   Automatically play when only 1 legal token option exists
                 </p>
               </div>
@@ -537,15 +537,15 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                 aria-pressed={autoMoveSingle}
                 className={`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
                   autoMoveSingle
-                    ? 'border-indigo-300/60 bg-indigo-500/30 text-white'
-                    : 'border-indigo-300/25 bg-[#0F072B] text-indigo-200'
+                    ? 'border-violet-300/65 bg-violet-600/40 text-white'
+                    : 'border-violet-300/25 bg-[#19073E] text-violet-200'
                 }`}
               >
                 {autoMoveSingle ? 'ON' : 'OFF'}
               </button>
             </div>
 
-            <div className="pt-2 border-t border-indigo-300/15">
+            <div className="pt-2 border-t border-violet-300/15">
               <p className="font-bold text-white mb-2">Computer AI Difficulty</p>
               <div className="grid grid-cols-3 gap-2">
                 {(['casual', 'tactical', 'master'] as BotDifficulty[]).map((diff) => (
@@ -556,8 +556,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     aria-pressed={botDifficulty === diff}
                     className={`rounded-xl border py-2 text-[11px] font-bold capitalize cursor-pointer transition-all ${
                       botDifficulty === diff
-                        ? 'border-amber-300 bg-indigo-500/30 text-white shadow-sm'
-                        : 'border-indigo-300/20 bg-[#0F072B]/85 text-indigo-200 hover:border-indigo-300/50'
+                        ? 'border-amber-300 bg-violet-600/35 text-white shadow-sm'
+                        : 'border-violet-300/25 bg-[#1D0846]/85 text-violet-200 hover:border-violet-300/55'
                     }`}
                   >
                     {diff}
@@ -567,7 +567,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-300/25 bg-[#200A4D]/82 p-3.5 text-xs">
             <div>
               <p className="font-bold text-white">App Version v{CURRENT_APP_VERSION}</p>
               <p className="text-[11px] text-violet-300">Sync website changes to mobile</p>

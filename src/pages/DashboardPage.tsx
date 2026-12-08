@@ -345,7 +345,7 @@ export default function DashboardPage() {
                 placeholder="E.g. ARENA7"
                 maxLength={8}
                 aria-label="Room code"
-                className="w-full min-h-[46px] rounded-xl bg-[#0F072B]/90 border border-indigo-300/30 px-4 font-mono-code text-sm tracking-[0.22em] uppercase text-white placeholder:text-indigo-200/55 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full min-h-[46px] rounded-xl bg-[#1C0744]/90 border border-violet-300/35 px-4 font-mono-code text-sm tracking-[0.22em] uppercase text-white placeholder:text-violet-200/55 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/35"
               />
               <Button type="submit" variant="primary" fullWidth>
                 Join Private Room
@@ -365,7 +365,7 @@ export default function DashboardPage() {
             </div>
 
             {profile.isGuest ? (
-              <div className="rounded-xl bg-[#0F072B]/85 border border-indigo-300/20 p-4 text-xs text-indigo-100/85">
+              <div className="rounded-xl bg-[#1C0744]/85 border border-violet-300/25 p-4 text-xs text-violet-100/85">
                 Sign in with an Arena account to add friends, view live online status, and send room invites.
               </div>
             ) : loadingActivity ? (
@@ -374,7 +374,7 @@ export default function DashboardPage() {
                 <Skeleton className="h-12" />
               </div>
             ) : onlineFriends.length === 0 ? (
-              <div className="rounded-xl bg-[#0F072B]/85 border border-indigo-300/20 p-4 text-xs text-indigo-100/85 space-y-2">
+              <div className="rounded-xl bg-[#1C0744]/85 border border-violet-300/25 p-4 text-xs text-violet-100/85 space-y-2">
                 <p>No friends added yet.</p>
                 <Link to="/friends" className="inline-block font-bold text-amber-300 hover:text-amber-200">
                   Search players &amp; send requests &rarr;

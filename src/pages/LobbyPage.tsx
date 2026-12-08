@@ -616,7 +616,7 @@ export default function LobbyPage() {
                 })}
               </div>
 
-              <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/20 p-4">
+              <div className="rounded-2xl bg-[#1C0744]/88 border border-violet-300/25 p-4">
                 <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5 mb-2">
                   <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{RULE_PRESET_DESCRIPTIONS[rulePreset].title} Specifications</span>
@@ -667,7 +667,7 @@ export default function LobbyPage() {
                     id="tokens-to-win"
                     value={tokensToWin}
                     onChange={(e) => setTokensToWin(Number(e.target.value))}
-                    className="rounded-lg bg-[#0F072B] border border-indigo-300/30 px-2 py-1 text-white"
+                    className="rounded-lg bg-[#1C0744] border border-violet-300/35 px-2 py-1 text-white"
                   >
                     <option value={1}>1 Token</option>
                     <option value={2}>2 Tokens</option>
@@ -678,7 +678,7 @@ export default function LobbyPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0F072B]/88 border border-indigo-300/20 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#1C0744]/88 border border-violet-300/25 px-4 py-3">
               <div>
                 <p className="text-xs font-bold text-white">Optional Match Duration</p>
                 <p className="text-[11px] text-indigo-200/80">Highest progress wins if clock reaches 0</p>

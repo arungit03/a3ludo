@@ -9,30 +9,30 @@ const COLOR_BADGE: Record<
   red: {
     dot: 'bg-[#FF3B4E]',
     activeWrap:
-      'bg-gradient-to-r from-[#8E1B3A]/80 via-[#5B1647]/70 to-[#22114F]/92 border-rose-400/75 shadow-[0_0_28px_-4px_rgba(244,63,94,0.52)]',
+      'bg-gradient-to-r from-[#8E1B3A]/85 via-[#5B1647]/75 to-[#15072E]/94 border-rose-400/80 shadow-[0_0_32px_-4px_rgba(244,63,94,0.6)]',
     bar: 'bg-gradient-to-r from-rose-400 via-red-400 to-amber-300',
-    pill: 'bg-rose-600 border-rose-300/60 shadow-[0_4px_12px_rgba(225,29,72,0.65)]',
+    pill: 'bg-rose-600 border-rose-300/70 shadow-[0_4px_14px_rgba(225,29,72,0.7)]',
   },
   green: {
     dot: 'bg-[#16C759]',
     activeWrap:
-      'bg-gradient-to-r from-emerald-700/75 via-teal-800/65 to-[#22114F]/92 border-emerald-400/75 shadow-[0_0_28px_-4px_rgba(34,197,94,0.48)]',
+      'bg-gradient-to-r from-emerald-700/80 via-teal-800/70 to-[#15072E]/94 border-emerald-400/80 shadow-[0_0_32px_-4px_rgba(34,197,94,0.55)]',
     bar: 'bg-gradient-to-r from-emerald-400 via-green-400 to-lime-300',
-    pill: 'bg-emerald-600 border-emerald-300/60 shadow-[0_4px_12px_rgba(22,163,74,0.65)]',
+    pill: 'bg-emerald-600 border-emerald-300/70 shadow-[0_4px_14px_rgba(22,163,74,0.7)]',
   },
   yellow: {
     dot: 'bg-[#FBBF24]',
     activeWrap:
-      'bg-gradient-to-r from-amber-700/75 via-orange-800/65 to-[#22114F]/92 border-amber-400/80 shadow-[0_0_28px_-4px_rgba(245,158,11,0.5)]',
+      'bg-gradient-to-r from-amber-700/80 via-orange-800/70 to-[#15072E]/94 border-amber-400/85 shadow-[0_0_32px_-4px_rgba(245,158,11,0.55)]',
     bar: 'bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400',
-    pill: 'bg-amber-600 border-amber-200/70 shadow-[0_4px_12px_rgba(217,119,6,0.65)]',
+    pill: 'bg-amber-600 border-amber-200/75 shadow-[0_4px_14px_rgba(217,119,6,0.7)]',
   },
   blue: {
     dot: 'bg-[#38BDF8]',
     activeWrap:
-      'bg-gradient-to-r from-blue-700/75 via-indigo-800/70 to-[#22114F]/92 border-sky-400/75 shadow-[0_0_28px_-4px_rgba(59,130,246,0.52)]',
+      'bg-gradient-to-r from-blue-700/80 via-indigo-800/75 to-[#15072E]/94 border-sky-400/80 shadow-[0_0_32px_-4px_rgba(59,130,246,0.58)]',
     bar: 'bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400',
-    pill: 'bg-blue-600 border-sky-300/60 shadow-[0_4px_12px_rgba(37,99,235,0.65)]',
+    pill: 'bg-blue-600 border-sky-300/70 shadow-[0_4px_14px_rgba(37,99,235,0.7)]',
   },
 };
 
@@ -71,10 +71,10 @@ export function PlayerHudCard({
 
   return (
     <div
-      className={`relative rounded-xl sm:rounded-2xl p-2 sm:p-3.5 border transition-all min-w-0 ${
+      className={`relative rounded-xl sm:rounded-2xl p-2 sm:p-3.5 border transition-all duration-300 min-w-0 ${
         isCurrentTurn
           ? `${palette.activeWrap} sm:mb-1.5`
-          : 'bg-[#1B1044]/82 border-indigo-300/20 hover:border-indigo-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+          : 'glass-card border-violet-300/25 hover:border-violet-300/55 hover:-translate-y-1 hover:shadow-lg shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
       }`}
     >
       {activeEmote && (

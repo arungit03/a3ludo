@@ -669,7 +669,7 @@ export default function AuthPage() {
               <div className="w-full border-t border-indigo-300/20" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-[#180D3E] border border-indigo-300/20 px-3 py-0.5 font-semibold text-indigo-200 rounded-full">Or continue with</span>
+              <span className="bg-[#230B52] border border-violet-300/30 px-3 py-0.5 font-semibold text-violet-100 rounded-full">Or continue with</span>
             </div>
           </div>
 

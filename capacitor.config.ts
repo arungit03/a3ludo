@@ -10,13 +10,13 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 1500,
-      backgroundColor: '#10091E',
+      backgroundColor: '#12052C',
       showSpinner: false,
       androidScaleType: 'CENTER_CROP',
     },
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#10091E',
+      backgroundColor: '#12052C',
     },
     Keyboard: {
       resize: 'body',

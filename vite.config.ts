@@ -100,8 +100,8 @@ export default defineConfig({
         short_name: 'LUDO ARENA',
         description:
           'Real-time multiplayer Ludo gaming platform powered by Firebase with private rooms, matchmaking, tournaments, and AI bots.',
-        theme_color: '#0C0628',
-        background_color: '#0C0628',
+        theme_color: '#12052C',
+        background_color: '#12052C',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

@@ -49,17 +49,17 @@ const FACE_CUBE_TRANSFORM: Record<number, { rx: number; ry: number }> = {
 const ALL_FACES = [1, 2, 3, 4, 5, 6] as const;
 
 const COLOR_AURA: Record<PlayerColor, string> = {
-  red: 'from-rose-500/45 via-indigo-600/35 to-sky-500/30 border-rose-300/65 shadow-[0_0_46px_rgba(244,63,94,0.48)]',
-  green: 'from-emerald-500/45 via-indigo-600/35 to-sky-500/30 border-emerald-300/65 shadow-[0_0_46px_rgba(34,197,94,0.44)]',
-  yellow: 'from-amber-400/45 via-indigo-600/35 to-sky-500/30 border-amber-300/70 shadow-[0_0_46px_rgba(245,158,11,0.48)]',
-  blue: 'from-sky-400/50 via-indigo-600/35 to-violet-600/40 border-sky-300/70 shadow-[0_0_46px_rgba(56,189,248,0.5)]',
+  red: 'from-rose-500/48 via-purple-700/42 to-fuchsia-600/36 border-rose-300/70 shadow-[0_0_52px_rgba(244,63,94,0.55)]',
+  green: 'from-emerald-500/48 via-purple-700/42 to-violet-600/36 border-emerald-300/70 shadow-[0_0_52px_rgba(34,197,94,0.5)]',
+  yellow: 'from-amber-400/48 via-purple-700/42 to-fuchsia-600/36 border-amber-300/75 shadow-[0_0_52px_rgba(245,158,11,0.55)]',
+  blue: 'from-sky-400/48 via-violet-700/45 to-purple-600/42 border-violet-300/75 shadow-[0_0_52px_rgba(168,85,247,0.58)]',
 };
 
 const SHOCKWAVE_RING: Record<PlayerColor, string> = {
-  red: 'border-rose-300/80',
-  green: 'border-emerald-300/80',
-  yellow: 'border-amber-300/85',
-  blue: 'border-sky-300/85',
+  red: 'border-rose-400/90',
+  green: 'border-emerald-400/90',
+  yellow: 'border-amber-400/90',
+  blue: 'border-sky-400/90',
 };
 
 interface DiceRollerProps {
@@ -76,35 +76,55 @@ function DieFaceArtwork({ face }: { face: number }) {
   const pips = PIP_LAYOUTS[face] ?? PIP_LAYOUTS[5]!;
   return (
     <svg viewBox="0 0 100 100" className="w-[88%] h-[88%]" aria-hidden="true">
+      <defs>
+        <radialGradient id="dieFaceGrad" cx="40%" cy="40%" r="60%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+          <stop offset="60%" stopColor="#F3F4FF" />
+          <stop offset="100%" stopColor="#D7DEFE" />
+        </radialGradient>
+      </defs>
       <rect
-        x="7"
-        y="7"
-        width="86"
-        height="86"
-        rx="18"
-        fill="#FFFFFF"
+        x="6"
+        y="6"
+        width="88"
+        height="88"
+        rx="20"
+        fill="url(#dieFaceGrad)"
         stroke="#E0E7FF"
-        strokeWidth="2.2"
+        strokeWidth="2.5"
+        strokeOpacity="0.9"
+      />
+      {/* Bevel rim */}
+      <rect
+        x="6"
+        y="6"
+        width="88"
+        height="88"
+        rx="20"
+        fill="none"
+        stroke="rgba(255,255,255,0.8)"
+        strokeWidth="1"
+        paintOrder="stroke"
       />
       {pips.map(([cx, cy], idx) => (
         <g key={idx}>
           <circle
             cx={cx}
             cy={cy + 1.5}
-            r={face === 1 ? 13.5 : 9.6}
-            fill="rgba(15, 23, 42, 0.16)"
+            r={face === 1 ? 14 : 10}
+            fill="rgba(15, 23, 42, 0.18)"
           />
           <circle
             cx={cx}
             cy={cy}
-            r={face === 1 ? 13.2 : 9.4}
+            r={face === 1 ? 13.6 : 9.6}
             fill={face === 6 || face === 1 ? '#DC2626' : '#1E1B4B'}
           />
           <circle
-            cx={cx - 2.2}
-            cy={cy - 2.2}
-            r={face === 1 ? 3.2 : 2.1}
-            fill="rgba(255, 255, 255, 0.45)"
+            cx={cx - 2}
+            cy={cy - 2}
+            r={face === 1 ? 3.6 : 2.4}
+            fill="rgba(255, 255, 255, 0.5)"
           />
         </g>
       ))}
@@ -150,23 +170,27 @@ export function DiceRoller({
     <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3 w-full">
       <div
         className={`relative flex items-center justify-center rounded-full p-4 sm:p-4.5 lg:p-5 bg-gradient-to-br border-2 transition-all shrink-0 ${COLOR_AURA[activeColor]} ${
-          canRoll ? 'ring-4 ring-sky-400/35' : 'opacity-95'
+          canRoll ? 'ring-4 ring-violet-400/45' : 'opacity-95'
         }`}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-2.5 rounded-full bg-gradient-to-tr from-sky-400/35 via-violet-500/40 to-fuchsia-500/30 blur-xl"
+          className="pointer-events-none absolute -inset-2.5 rounded-full bg-gradient-to-tr from-violet-500/45 via-purple-500/48 to-fuchsia-500/38 blur-2xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-1.5 rounded-full border border-sky-300/45"
+          className="pointer-events-none absolute inset-1.5 rounded-full border border-violet-300/50"
         />
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-full border-2 border-dashed border-cyan-300/45 ${
+          className={`pointer-events-none absolute inset-0 rounded-full border-2 border-dashed border-fuchsia-300/48 ${
             (canRoll || isRolling) && animationsEnabled ? 'animate-spin' : ''
           }`}
-          style={{ animationDuration: isRolling ? '1.2s' : '8s' }}
+          style={{ animationDuration: isRolling ? '1.1s' : '7s' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-full border border-white/10"
         />
 
         {/* Landing Shockwave Pulse */}
@@ -199,7 +223,7 @@ export function DiceRoller({
           disabled={!canRoll || isRolling}
           onClick={onRoll}
           aria-label={canRoll ? 'Roll dice' : label}
-          className={`ludo-dice-scene relative flex flex-col items-center justify-center p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-2xl ${
+          className={`ludo-dice-scene relative flex flex-col items-center justify-center p-1 sm:p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-[22px] sm:rounded-[26px] ${
             canRoll ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : 'cursor-default'
           }`}
         >

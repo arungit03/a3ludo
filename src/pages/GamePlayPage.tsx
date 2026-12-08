@@ -635,9 +635,9 @@ export default function GamePlayPage() {
     <AppShell hideMobileNav>
       <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 sm:py-4 space-y-2.5 sm:space-y-4">
         {isOnline && !realtimeConnected && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100 shadow-glow-amber">
             <span className="flex items-center gap-2 font-semibold">
-              <WifiOff className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+              <WifiOff className="h-4 w-4 text-amber-300 shrink-0 animate-pulse" aria-hidden="true" />
               <span>Connection interrupted — resynchronizing...</span>
             </span>
             <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
@@ -646,7 +646,7 @@ export default function GamePlayPage() {
           </div>
         )}
 
-        <div className="rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
+        <div className="rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5 border-violet-300/25">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
@@ -853,10 +853,10 @@ export default function GamePlayPage() {
           </div>
 
           {/* Center Interactive Ludo Board */}
-          <div className="lg:col-span-6 relative flex flex-col items-center gap-4">
+          <div className="lg:col-span-6 relative flex flex-col items-center gap-6">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[82%] w-[88%] rounded-full bg-gradient-to-tr from-sky-500/20 via-indigo-500/22 to-fuchsia-500/20 blur-3xl"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[90%] w-[94%] rounded-full bg-gradient-to-tr from-sky-500/22 via-indigo-500/26 to-fuchsia-500/24 blur-[80px]"
             />
             {callout && (
               <div
@@ -872,18 +872,22 @@ export default function GamePlayPage() {
                 {callout.text}
               </div>
             )}
-            <LudoBoardSVG
-              matchState={matchState}
-              legalMoves={legalMoves}
-              canInteract={canMove}
-              animationsEnabled={animationsEnabled}
-              theme={boardTheme}
-              highlightedTokenIdx={canMove ? highlightedTokenIdx : null}
-              onSelectToken={(idx) => {
-                setHighlightedTokenIdx(null);
-                handleSelectToken(idx);
-              }}
-            />
+            <div className="arena-bezel-glow relative p-1 sm:p-1.5 rounded-[26px] sm:rounded-[30px]">
+              <div className="relative z-10">
+                <LudoBoardSVG
+                  matchState={matchState}
+                  legalMoves={legalMoves}
+                  canInteract={canMove}
+                  animationsEnabled={animationsEnabled}
+                  theme={boardTheme}
+                  highlightedTokenIdx={canMove ? highlightedTokenIdx : null}
+                  onSelectToken={(idx) => {
+                    setHighlightedTokenIdx(null);
+                    handleSelectToken(idx);
+                  }}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Right Dice Vault + Arena Chat */}
@@ -973,7 +977,7 @@ export default function GamePlayPage() {
               className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex sm:p-4 flex-col gap-2.5`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center rounded-full bg-[#0F072B]/90 border border-indigo-300/20 p-0.5">
+                <div className="inline-flex items-center rounded-full bg-[#1C0744]/90 border border-violet-300/25 p-0.5">
                   <button
                     type="button"
                     onClick={() => setRightTab('chat')}
@@ -1006,13 +1010,13 @@ export default function GamePlayPage() {
               </div>
 
               {rightTab === 'log' ? (
-                <div className="h-48 overflow-y-auto space-y-1.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
+                <div className="h-48 overflow-y-auto space-y-1.5 rounded-2xl bg-[#1C0744]/90 border border-violet-300/25 p-3">
                   {[...replayFrames].reverse().slice(0, 30).map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-start justify-between gap-2 rounded-xl bg-[#180E42]/85 px-2.5 py-1.5 text-[11px]"
+                      className="flex items-start justify-between gap-2 rounded-xl bg-[#270D5C]/85 px-2.5 py-1.5 text-[11px]"
                     >
-                      <span className="text-indigo-100 leading-snug">{f.event.message}</span>
+                      <span className="text-violet-100 leading-snug">{f.event.message}</span>
                       <span className="font-mono-code text-[10px] text-amber-300 shrink-0">
                         T{f.turnNumber}
                       </span>
@@ -1021,7 +1025,7 @@ export default function GamePlayPage() {
                 </div>
               ) : (
                 <>
-                  <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
+                  <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#1C0744]/90 border border-violet-300/25 p-3">
                     {chatMessages.map((msg) => (
                       <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
                         <Avatar name={msg.sender} preset="crown" size="sm" />

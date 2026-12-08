@@ -112,7 +112,7 @@ export default function LandingPage() {
       <section className="arena-landing-hero relative overflow-hidden px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[calc(100svh_-_80px)] lg:py-12">
         <div className="relative mx-auto max-w-7xl grid items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-[#150B3B]/85 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-indigo-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#230B52]/88 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-violet-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
               <img
                 src="/icons/logo-crest.png"
                 alt=""
@@ -164,7 +164,7 @@ export default function LandingPage() {
               initial={{ opacity: 0.92, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.28 }}
-              className="arena-bezel rounded-[28px] p-4 sm:p-6 relative overflow-hidden"
+              className="arena-bezel rounded-[28px] p-4 sm:p-6 relative overflow-hidden shadow-glow-gold"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
                 <div className="flex items-center gap-2 min-w-0">
@@ -382,25 +382,25 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
-              <div className="rounded-2xl bg-[#0F072B]/90 border border-indigo-300/25 p-4">
-                <p className="text-xs font-bold text-indigo-200 uppercase">Native Wrapper</p>
+              <div className="rounded-2xl bg-[#20094D]/90 border border-violet-300/30 p-4">
+                <p className="text-xs font-bold text-violet-200 uppercase">Native Wrapper</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Capacitor 8</p>
-                <p className="mt-1 text-xs text-indigo-100/80">Haptics, deep links, status bar &amp; back nav</p>
+                <p className="mt-1 text-xs text-violet-100/85">Haptics, deep links, status bar &amp; back nav</p>
               </div>
-              <div className="rounded-2xl bg-[#0F072B]/90 border border-emerald-400/35 p-4">
+              <div className="rounded-2xl bg-[#20094D]/90 border border-emerald-400/35 p-4">
                 <p className="text-xs font-bold text-emerald-300 uppercase">Offline Mode</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Bots &amp; Local</p>
-                <p className="mt-1 text-xs text-indigo-100/80">Pass &amp; Play works with zero internet</p>
+                <p className="mt-1 text-xs text-violet-100/85">Pass &amp; Play works with zero internet</p>
               </div>
-              <div className="rounded-2xl bg-[#0F072B]/90 border border-amber-400/35 p-4">
+              <div className="rounded-2xl bg-[#20094D]/90 border border-amber-400/35 p-4">
                 <p className="text-xs font-bold text-amber-300 uppercase">Room Invites</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Deep Links</p>
-                <p className="mt-1 text-xs text-indigo-100/80">ludoarena://room/CODE jumps straight in</p>
+                <p className="mt-1 text-xs text-violet-100/85">ludoarena://room/CODE jumps straight in</p>
               </div>
-              <div className="rounded-2xl bg-[#0F072B]/90 border border-sky-400/35 p-4">
-                <p className="text-xs font-bold text-sky-300 uppercase">Security</p>
+              <div className="rounded-2xl bg-[#20094D]/90 border border-fuchsia-400/40 p-4">
+                <p className="text-xs font-bold text-fuchsia-300 uppercase">Security</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Firebase Auth + Rules</p>
-                <p className="mt-1 text-xs text-indigo-100/80">Authoritative server validation everywhere</p>
+                <p className="mt-1 text-xs text-violet-100/85">Authoritative server validation everywhere</p>
               </div>
             </div>
           </Card>
