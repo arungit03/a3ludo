@@ -46,10 +46,12 @@ test.describe('LUDO ARENA End-to-End Platform Verification', () => {
       page.getByRole('img', { name: /ludo arena interactive 15 by 15 game board/i })
     ).toBeVisible();
 
-    // Roll dice interactively
+    // Roll dice interactively and verify 3D tumbling cube activates and settles
     const rollBtn = page.getByRole('button', { name: /roll dice/i });
     await expect(rollBtn).toBeVisible();
     await rollBtn.click();
+    await expect(page.locator('.ludo-dice-cube.is-rolling')).toBeVisible();
+    await expect(page.locator('.ludo-dice-cube.is-rolling')).toBeHidden({ timeout: 5000 });
 
     // Verify zero uncaught JS errors
     expect(pageErrors).toEqual([]);

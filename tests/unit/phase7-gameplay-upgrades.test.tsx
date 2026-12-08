@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/game-engine';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
 import { MatchReplayModal } from '@/components/game/MatchReplayModal';
+import { DiceRoller } from '@/components/game/DiceRoller';
 import LobbyPage from '@/pages/LobbyPage';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useGameStore } from '@/stores/gameStore';
@@ -182,5 +183,41 @@ describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', 
     expect(screen.getByRole('button', { name: /interactive tutorial/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /master/i })).toBeInTheDocument();
     expect(screen.getByText(/match replay & mvp summary/i)).toBeInTheDocument();
+  });
+
+  it('renders 6-face 3D DiceRoller cube with active rolling animation and landed face transform', () => {
+    const onRoll = vi.fn();
+    const { container, rerender } = render(
+      <DiceRoller
+        value={null}
+        activeColor="red"
+        canRoll={true}
+        isRolling={true}
+        animationsEnabled={true}
+        label="Your Turn"
+        onRoll={onRoll}
+      />
+    );
+
+    expect(screen.getByText('ROLLING...')).toBeInTheDocument();
+    expect(container.querySelectorAll('.ludo-dice-face')).toHaveLength(6);
+    expect(container.querySelector('.ludo-dice-cube.is-rolling')).toBeInTheDocument();
+
+    rerender(
+      <DiceRoller
+        value={6}
+        activeColor="red"
+        canRoll={false}
+        isRolling={false}
+        animationsEnabled={true}
+        label="Bonus Turn"
+        onRoll={onRoll}
+      />
+    );
+
+    expect(screen.getByText('Rolled 6')).toBeInTheDocument();
+    const cube = container.querySelector('.ludo-dice-cube') as HTMLElement;
+    expect(cube).not.toHaveClass('is-rolling');
+    expect(cube.style.transform).toContain('rotateY(180deg)');
   });
 });

@@ -98,7 +98,7 @@ export function PlayerHudCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
               {isCurrentTurn ? (
-                <Crown className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <Crown className="h-3.5 w-3.5 text-amber-300 shrink-0 animate-bounce" style={{ animationDuration: '1.6s' }} aria-hidden="true" />
               ) : (
                 <span className={`h-2 w-2 rounded-full shrink-0 ${palette.dot}`} />
               )}

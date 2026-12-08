@@ -271,12 +271,19 @@ export default function GamePlayPage() {
 
     if (isOnline && mySeatIndex !== 0) return;
 
-    const delay = matchState.phase === 'ROLL' ? 520 : 420;
+    const delay = matchState.phase === 'ROLL' ? (animationsEnabled ? 520 : 80) : 420;
+    let rollStartTimer: number | null = null;
+    if (matchState.phase === 'ROLL' && animationsEnabled) {
+      rollStartTimer = window.setTimeout(() => setRolling(true), 40);
+    }
+
     const timer = window.setTimeout(() => {
       if (!isOnline) {
         runBotStep(botDifficulty);
       } else if (matchState.phase === 'ROLL') {
-        void rollOnlineDice(matchState.matchId, matchState.version).catch(() => {});
+        void rollOnlineDice(matchState.matchId, matchState.version)
+          .catch(() => {})
+          .finally(() => setRolling(false));
       } else if (matchState.phase === 'MOVE') {
         const chosen = chooseBotMove(matchState, botDifficulty) ?? legalMoves[0];
         if (chosen) {
@@ -288,8 +295,14 @@ export default function GamePlayPage() {
         }
       }
     }, delay);
-    return () => window.clearTimeout(timer);
-  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep, botDifficulty]);
+    return () => {
+      if (rollStartTimer !== null) window.clearTimeout(rollStartTimer);
+      window.clearTimeout(timer);
+      if (matchState.phase === 'ROLL') {
+        setRolling(false);
+      }
+    };
+  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep, botDifficulty, animationsEnabled, setRolling]);
 
   useEffect(() => {
     if (!matchState) return;
@@ -463,7 +476,7 @@ export default function GamePlayPage() {
     if (!isOnline) {
       window.setTimeout(() => {
         rollLocalDice(activeTutorial?.requiredDice);
-      }, animationsEnabled ? 220 : 20);
+      }, animationsEnabled ? 560 : 20);
       return;
     }
 

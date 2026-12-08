@@ -35,6 +35,7 @@ interface CaptureBurstEffect {
   x: number;
   y: number;
   color: PlayerColor;
+  kind: 'capture' | 'spawn' | 'finish';
 }
 
 const CELL = 40; // 15 * 40 = 600px viewBox
@@ -180,53 +181,78 @@ export function LudoBoardSVG({
       for (const token of player.tokens) {
         nextMap.set(token.id, token.progress);
         const oldProg = prevMap.get(token.id);
-        if (
-          animationsEnabled &&
-          oldProg !== undefined &&
-          oldProg >= 0 &&
-          token.progress > oldProg &&
-          token.progress - oldProg <= 6
-        ) {
-          const steps = getMoveStepProgressPath(oldProg, token.progress);
-          const startGrid = resolveBoardCoord(token.color, token.index, oldProg);
-          const startPx = cellCenter(startGrid.row, startGrid.col);
-          const xFrames = [startPx.x];
-          const yFrames = [startPx.y];
-          const scaleFrames = [1];
-
-          for (const stepProg of steps) {
-            const g = resolveBoardCoord(token.color, token.index, stepProg);
-            const pt = cellCenter(g.row, g.col);
-            xFrames.push(pt.x);
-            yFrames.push(pt.y - 3);
-            scaleFrames.push(1.16);
-          }
-          // Settle gently on final square
-          const lastIdx = yFrames.length - 1;
-          yFrames[lastIdx] = (yFrames[lastIdx] ?? startPx.y) + 3;
-          scaleFrames[lastIdx] = 1;
-
-          detectedHop = {
-            tokenId: token.id,
-            xFrames,
-            yFrames,
-            scaleFrames,
-            durationSec: Math.max(0.18, steps.length * 0.085),
-          };
-
-          if (
-            matchState.lastEvent.type === 'TOKEN_MOVED' &&
-            (matchState.lastEvent.capturedCount ?? 0) > 0 &&
-            matchState.lastEvent.color === token.color
-          ) {
-            const endGrid = resolveBoardCoord(token.color, token.index, token.progress);
-            const endPt = cellCenter(endGrid.row, endGrid.col);
+        if (animationsEnabled && oldProg !== undefined && token.progress > oldProg) {
+          if (oldProg === -1 && token.progress >= 0) {
+            const yardPt = resolveBoardCoord(token.color, token.index, -1);
+            const startGrid = cellCenter(yardPt.row, yardPt.col);
+            const destGrid = resolveBoardCoord(token.color, token.index, token.progress);
+            const endPt = cellCenter(destGrid.row, destGrid.col);
+            detectedHop = {
+              tokenId: token.id,
+              xFrames: [startGrid.x, (startGrid.x + endPt.x) / 2, endPt.x],
+              yFrames: [startGrid.y, Math.min(startGrid.y, endPt.y) - 18, endPt.y],
+              scaleFrames: [0.85, 1.32, 1],
+              durationSec: 0.34,
+            };
             detectedCapture = {
-              id: `${matchState.version}-${token.id}`,
+              id: `spawn-${matchState.version}-${token.id}`,
               x: endPt.x,
               y: endPt.y,
               color: token.color,
+              kind: 'spawn',
             };
+          } else if (oldProg >= 0 && token.progress - oldProg <= 6) {
+            const steps = getMoveStepProgressPath(oldProg, token.progress);
+            const startGrid = resolveBoardCoord(token.color, token.index, oldProg);
+            const startPx = cellCenter(startGrid.row, startGrid.col);
+            const xFrames = [startPx.x];
+            const yFrames = [startPx.y];
+            const scaleFrames = [1];
+
+            for (const stepProg of steps) {
+              const g = resolveBoardCoord(token.color, token.index, stepProg);
+              const pt = cellCenter(g.row, g.col);
+              xFrames.push(pt.x);
+              yFrames.push(pt.y - 4);
+              scaleFrames.push(1.18);
+            }
+            // Settle gently on final square
+            const lastIdx = yFrames.length - 1;
+            yFrames[lastIdx] = (yFrames[lastIdx] ?? startPx.y) + 4;
+            scaleFrames[lastIdx] = 1;
+
+            detectedHop = {
+              tokenId: token.id,
+              xFrames,
+              yFrames,
+              scaleFrames,
+              durationSec: Math.max(0.22, steps.length * 0.095),
+            };
+
+            const endGrid = resolveBoardCoord(token.color, token.index, token.progress);
+            const endPt = cellCenter(endGrid.row, endGrid.col);
+
+            if (
+              matchState.lastEvent.type === 'TOKEN_MOVED' &&
+              (matchState.lastEvent.capturedCount ?? 0) > 0 &&
+              matchState.lastEvent.color === token.color
+            ) {
+              detectedCapture = {
+                id: `${matchState.version}-${token.id}`,
+                x: endPt.x,
+                y: endPt.y,
+                color: token.color,
+                kind: 'capture',
+              };
+            } else if (token.progress === FINISH_PROGRESS) {
+              detectedCapture = {
+                id: `finish-${matchState.version}-${token.id}`,
+                x: endPt.x,
+                y: endPt.y,
+                color: token.color,
+                kind: 'finish',
+              };
+            }
           }
         }
       }
@@ -590,16 +616,22 @@ export function LudoBoardSVG({
                     }
                   : {
                       x,
-                      y: isHighlighted ? y - 3 : y,
-                      scale: isHighlighted ? 1.15 : isInteractive ? 1.08 : 1,
+                      y: isHighlighted ? y - 4 : isInteractive && animationsEnabled ? [y, y - 3.5, y] : y,
+                      scale: isHighlighted ? 1.16 : isInteractive ? 1.09 : 1,
                     }
               }
               transition={
                 hop
                   ? { duration: hop.durationSec, ease: 'easeInOut' }
-                  : animationsEnabled
-                    ? { type: 'spring', stiffness: 360, damping: 24 }
-                    : { duration: 0 }
+                  : isInteractive && !isHighlighted && animationsEnabled
+                    ? {
+                        y: { duration: 1.15, repeat: Infinity, ease: 'easeInOut' },
+                        x: { type: 'spring', stiffness: 360, damping: 24 },
+                        scale: { type: 'spring', stiffness: 360, damping: 24 },
+                      }
+                    : animationsEnabled
+                      ? { type: 'spring', stiffness: 360, damping: 24 }
+                      : { duration: 0 }
               }
               style={{ cursor: isInteractive ? 'pointer' : 'default' }}
               role={isInteractive ? 'button' : undefined}
@@ -689,29 +721,58 @@ export function LudoBoardSVG({
             </motion.g>
           );
         })}
-        {/* Capture Shockwave FX */}
+        {/* Capture, Spawn & Home-Finish Burst FX */}
         {captureBurst && (
           <g key={captureBurst.id} pointerEvents="none">
             <motion.circle
               cx={captureBurst.x}
               cy={captureBurst.y}
-              initial={{ r: 10, opacity: 0.95 }}
-              animate={{ r: 38, opacity: 0 }}
-              transition={{ duration: 0.75, ease: 'easeOut' }}
+              initial={{ r: 8, opacity: 0.95 }}
+              animate={{ r: captureBurst.kind === 'spawn' ? 28 : 40, opacity: 0 }}
+              transition={{ duration: 0.72, ease: 'easeOut' }}
               fill="none"
-              stroke="#FDE047"
-              strokeWidth={4}
+              stroke={captureBurst.kind === 'spawn' ? COLOR_HEX[captureBurst.color].bright : '#FDE047'}
+              strokeWidth={captureBurst.kind === 'finish' ? 4.5 : 3.5}
             />
             <motion.circle
               cx={captureBurst.x}
               cy={captureBurst.y}
-              initial={{ r: 6, opacity: 0.9 }}
-              animate={{ r: 28, opacity: 0 }}
+              initial={{ r: 5, opacity: 0.9 }}
+              animate={{ r: captureBurst.kind === 'spawn' ? 20 : 30, opacity: 0 }}
               transition={{ duration: 0.55, ease: 'easeOut' }}
-              fill="rgba(239, 68, 68, 0.35)"
-              stroke="#EF4444"
+              fill={
+                captureBurst.kind === 'capture'
+                  ? 'rgba(239, 68, 68, 0.35)'
+                  : captureBurst.kind === 'finish'
+                    ? 'rgba(251, 191, 36, 0.38)'
+                    : 'rgba(139, 92, 246, 0.25)'
+              }
+              stroke={
+                captureBurst.kind === 'capture'
+                  ? '#EF4444'
+                  : captureBurst.kind === 'finish'
+                    ? '#FBBF24'
+                    : '#A78BFA'
+              }
               strokeWidth={2.5}
             />
+            {captureBurst.kind !== 'spawn' &&
+              [0, 60, 120, 180, 240, 300].map((deg) => {
+                const rad = (deg * Math.PI) / 180;
+                const tx = captureBurst.x + Math.cos(rad) * 32;
+                const ty = captureBurst.y + Math.sin(rad) * 32;
+                return (
+                  <motion.circle
+                    key={deg}
+                    cx={captureBurst.x}
+                    cy={captureBurst.y}
+                    initial={{ cx: captureBurst.x, cy: captureBurst.y, opacity: 1, r: 3.4 }}
+                    animate={{ cx: tx, cy: ty, opacity: 0, r: 1.2 }}
+                    transition={{ duration: 0.65, ease: 'easeOut' }}
+                    fill={captureBurst.kind === 'finish' ? '#FDE047' : '#FB7185'}
+                  />
+                );
+              })}
           </g>
         )}
       </svg>
