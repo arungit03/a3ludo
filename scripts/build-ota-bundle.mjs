@@ -17,7 +17,7 @@ const zip = new JSZip();
 
 function addDirectoryToZip(currentDir, relativeBase = '') {
   for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
-    if (entry.name === 'ota' && currentDir === distDir) continue;
+    if ((entry.name === 'ota' || entry.name === 'downloads') && currentDir === distDir) continue;
     const fullPath = path.join(currentDir, entry.name);
     const relPath = relativeBase ? `${relativeBase}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {

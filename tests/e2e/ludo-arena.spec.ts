@@ -15,6 +15,20 @@ test.describe('LUDO ARENA End-to-End Platform Verification', () => {
     );
     expect(overflow).toBe(false);
 
+    // Website bottom install strip & APK download endpoint work cleanly
+    const footerInstall = page.locator('#install-app');
+    await footerInstall.scrollIntoViewIfNeeded();
+    await expect(footerInstall.getByRole('button', { name: /^install app$/i })).toBeVisible();
+    await expect(footerInstall.getByRole('button', { name: /^android apk$/i })).toBeVisible();
+    await footerInstall.getByRole('button', { name: /^install app$/i }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    const apkHead = await page.request.head('/downloads/ludo-arena.apk');
+    expect(apkHead.status()).toBe(200);
+    expect(apkHead.headers()['content-type']).toContain('application/vnd.android.package-archive');
+
     // Enter Guest mode via Auth page
     await page.goto('/auth');
     await page.getByRole('button', { name: /continue as guest/i }).click();

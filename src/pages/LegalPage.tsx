@@ -1,7 +1,9 @@
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Shield, Smartphone, FileText, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Download, Shield, Smartphone, FileText, HelpCircle } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
+import { Button } from '@/components/common/Button';
+import { useInstallStore } from '@/stores/installStore';
 
 const supportEntry = {
   title: 'Help, Support & Android Install',
@@ -70,6 +72,9 @@ const legalContent: Record<
 export default function LegalPage() {
   const { doc = 'support' } = useParams();
   const entry = legalContent[doc] ?? supportEntry;
+  const isDownloadingApk = useInstallStore((s) => s.isDownloadingApk);
+  const triggerWebInstall = useInstallStore((s) => s.triggerWebInstall);
+  const downloadAndroidApk = useInstallStore((s) => s.downloadAndroidApk);
 
   const Icon =
     doc === 'terms'
@@ -113,6 +118,31 @@ export default function LegalPage() {
                 <p className="text-sm text-violet-200 leading-relaxed">{section.body}</p>
               </section>
             ))}
+
+            {doc === 'support' && (
+              <div
+                id="android-download"
+                className="rounded-2xl border border-violet-400/30 bg-[#120A31]/80 p-4 flex flex-wrap items-center gap-3"
+              >
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => void triggerWebInstall()}
+                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Install Web App
+                </Button>
+                <Button
+                  variant="gold"
+                  size="md"
+                  isLoading={isDownloadingApk}
+                  onClick={() => void downloadAndroidApk()}
+                  leftIcon={<Smartphone className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Download Android APK
+                </Button>
+              </div>
+            )}
           </div>
         </Card>
       </div>

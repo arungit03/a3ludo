@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-ssr/
+downloads/
 *.local
 
 # Environment Secrets

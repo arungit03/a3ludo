@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -26,6 +26,52 @@ function emitVersionManifestPlugin() {
         releaseNotes: 'Latest LUDO ARENA web improvements, balance updates, and mobile refinements.',
       };
       fs.writeFileSync(path.join(distDir, 'version.json'), JSON.stringify(manifest, null, 2));
+    },
+  };
+}
+
+function serveDownloadsPlugin(): Plugin {
+  const localDownloadApk = path.resolve(import.meta.dirname, './downloads/ludo-arena.apk');
+  const gradleDebugApk = path.resolve(
+    import.meta.dirname,
+    './android/app/build/outputs/apk/debug/app-debug.apk'
+  );
+  const handler = (
+    req: { url?: string; method?: string },
+    res: {
+      statusCode: number;
+      setHeader: (name: string, value: string | number) => void;
+      end: (chunk?: Buffer) => void;
+    },
+    next: () => void
+  ) => {
+    const apkFile = fs.existsSync(localDownloadApk)
+      ? localDownloadApk
+      : fs.existsSync(gradleDebugApk)
+        ? gradleDebugApk
+        : null;
+    if (!req.url?.startsWith('/downloads/ludo-arena.apk') || !apkFile) {
+      next();
+      return;
+    }
+    const stat = fs.statSync(apkFile);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="LUDO-ARENA.apk"');
+    res.setHeader('Content-Length', stat.size);
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(apkFile).pipe(res as unknown as NodeJS.WritableStream);
+  };
+  return {
+    name: 'serve-apk-downloads',
+    configureServer(server) {
+      server.middlewares.use(handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler);
     },
   };
 }
@@ -82,9 +128,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/, /^\/ota\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/, /^\/ota\//, /^\/downloads\//],
       },
     }),
+    serveDownloadsPlugin(),
     emitVersionManifestPlugin(),
   ],
   resolve: {

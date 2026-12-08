@@ -11,8 +11,21 @@
       name="description"
       content="LUDO ARENA — Real-time multiplayer Ludo platform with private rooms, matchmaking, tournaments, bots, and cross-platform Android & PWA play."
     />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>
+      window.__ludoDeferredInstallPrompt = null;
+      window.__ludoAppInstalled = false;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__ludoDeferredInstallPrompt = event;
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__ludoDeferredInstallPrompt = null;
+        window.__ludoAppInstalled = true;
+      });
+    </script>
     <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />

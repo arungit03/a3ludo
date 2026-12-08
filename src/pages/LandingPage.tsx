@@ -19,6 +19,7 @@ import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { useAuthStore } from '@/stores/authStore';
+import { useInstallStore } from '@/stores/installStore';
 
 const features = [
   {
@@ -86,6 +87,11 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const profile = useAuthStore((s) => s.profile);
   const enterGuestMode = useAuthStore((s) => s.enterGuestMode);
+  const isInstalled = useInstallStore((s) => s.isInstalled);
+  const isDownloadingApk = useInstallStore((s) => s.isDownloadingApk);
+  const triggerWebInstall = useInstallStore((s) => s.triggerWebInstall);
+  const downloadAndroidApk = useInstallStore((s) => s.downloadAndroidApk);
+  const openInstallGuide = useInstallStore((s) => s.openInstallGuide);
 
   const handlePlayNow = () => {
     if (profile) {
@@ -342,18 +348,34 @@ export default function LandingPage() {
                 Play Seamlessly on Web, PWA &amp; Android
               </h2>
               <p className="text-sm sm:text-base text-violet-200 leading-relaxed">
-                Install straight from Chrome/Edge as a standalone PWA or build our Capacitor Android APK (`com.ludoarena.app`). One unified Firebase account syncs your coins, XP, friends, live rooms, and OTA updates across devices.
+                Install straight from Chrome/Edge/Safari as a standalone Web App (PWA) or download our Capacitor Android APK (`com.ludoarena.app`). One unified Firebase account syncs your coins, XP, friends, live rooms, and OTA updates across devices.
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={() => navigate('/legal/support#android-download')}
+                  onClick={() => void triggerWebInstall()}
                   leftIcon={<Download className="h-5 w-5" aria-hidden="true" />}
                 >
-                  Android APK Guide
+                  {isInstalled ? 'Web App Installed' : 'Install Web App'}
                 </Button>
-                <Button variant="secondary" size="lg" onClick={() => navigate('/auth')}>
+                <Button
+                  variant="gold"
+                  size="lg"
+                  isLoading={isDownloadingApk}
+                  onClick={() => void downloadAndroidApk()}
+                  leftIcon={<Smartphone className="h-5 w-5" aria-hidden="true" />}
+                >
+                  Download Android APK
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => openInstallGuide()}
+                >
+                  Install Guide
+                </Button>
+                <Button variant="ghost" size="lg" onClick={() => navigate('/auth')}>
                   Sign In &amp; Sync Account
                 </Button>
               </div>
