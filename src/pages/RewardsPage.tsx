@@ -142,7 +142,7 @@ export default function RewardsPage() {
             <p className="font-display text-xl font-black text-white">
               {xpInfo.currentLevelXp} / {xpInfo.nextLevelXp} XP
             </p>
-            <div className="h-2.5 w-full rounded-full bg-[#11042A] border border-violet-400/25 overflow-hidden p-0.5">
+            <div className="h-2.5 w-full rounded-full bg-[#09041D] border border-indigo-300/25 overflow-hidden p-0.5">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400"
                 style={{ width: `${xpInfo.percent}%` }}
@@ -188,7 +188,7 @@ export default function RewardsPage() {
                 className={`rounded-xl p-2 sm:p-2.5 text-center border text-xs ${
                   idx === 0 && claimedDailyToday
                     ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
-                    : 'border-violet-400/25 bg-[#19083E]/85 text-violet-200'
+                    : 'border-indigo-300/20 bg-[#150B3B]/88 text-indigo-100'
                 }`}
               >
                 <p className="text-[10px] font-bold uppercase whitespace-nowrap">{m.day}</p>

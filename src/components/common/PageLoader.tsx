@@ -12,21 +12,22 @@ export function PageLoader({ label = 'Preparing Arena...' }: PageLoaderProps) {
       aria-live="polite"
     >
       <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
-        className="relative grid h-16 w-16 grid-cols-2 gap-1.5 rounded-2xl bg-[#220E50] p-2.5 border-2 border-violet-400/70 shadow-[0_12px_36px_rgba(139,92,246,0.45)]"
+        animate={{ scale: [1, 1.05, 1] }}
+        transition={{ repeat: Infinity, duration: 1.8, ease: 'easeInOut' }}
+        className="relative h-20 w-20 rounded-2xl border border-amber-300/50 bg-[#111113] p-1 shadow-[0_0_32px_rgba(251,191,36,0.3)]"
         aria-hidden="true"
       >
-        <span className="rounded-md bg-red-500" />
-        <span className="rounded-md bg-green-500" />
-        <span className="rounded-md bg-blue-500" />
-        <span className="rounded-md bg-amber-400" />
+        <img
+          src="/icons/logo-full.png"
+          alt=""
+          className="h-full w-full rounded-xl object-cover"
+        />
       </motion.div>
       <div>
         <p className="font-display text-sm font-bold tracking-widest text-white uppercase">
           {label}
         </p>
-        <p className="mt-1 text-xs text-violet-200">Synchronizing board assets &amp; engine</p>
+        <p className="mt-1 text-xs text-indigo-200/85">Synchronizing board assets &amp; engine</p>
       </div>
     </div>
   );

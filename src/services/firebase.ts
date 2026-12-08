@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } from 'firebase/analytics';
+import type { Analytics } from 'firebase/analytics';
 import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import { connectDatabaseEmulator, getDatabase, type Database } from 'firebase/database';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
@@ -90,9 +90,9 @@ export function getFirebaseServices(): FirebaseServices | null {
       firebaseConfig.measurementId
     ) {
       analyticsInitStarted = true;
-      void isAnalyticsSupported()
-        .then((supported) => {
-          if (supported && appInstance) {
+      void import('firebase/analytics')
+        .then(async ({ getAnalytics, isSupported }) => {
+          if ((await isSupported()) && appInstance) {
             analyticsInstance = getAnalytics(appInstance);
           }
         })

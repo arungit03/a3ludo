@@ -412,8 +412,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               aria-pressed={soundEnabled}
               className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
                 soundEnabled
-                  ? 'border-violet-400 bg-violet-500/25 text-white'
-                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+                  ? 'border-indigo-300/60 bg-indigo-500/25 text-white'
+                  : 'border-indigo-300/20 bg-[#140B38]/80 text-indigo-200'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -480,8 +480,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               aria-pressed={hapticsEnabled}
               className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
                 hapticsEnabled
-                  ? 'border-violet-300/50 bg-violet-500/25 text-violet-100'
-                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+                  ? 'border-indigo-300/60 bg-indigo-500/25 text-indigo-100'
+                  : 'border-indigo-300/20 bg-[#140B38]/80 text-indigo-200'
               }`}
             >
               <span>Haptics</span>
@@ -489,7 +489,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </button>
           </div>
 
-          <div className="rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs space-y-2.5">
+          <div className="rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs space-y-2.5">
             <div className="flex items-center gap-2 font-bold text-white">
               <Palette className="h-4 w-4 text-amber-300" aria-hidden="true" />
               <span>Board Surface Theme</span>
@@ -506,19 +506,19 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     aria-pressed={active}
                     className={`rounded-xl border px-2 py-2.5 text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-amber-300 bg-violet-500/30 text-white shadow-sm'
-                        : 'border-violet-400/25 bg-[#140735]/80 text-violet-200 hover:border-violet-300/50'
+                        ? 'border-amber-300 bg-indigo-500/30 text-white shadow-sm'
+                        : 'border-indigo-300/20 bg-[#0F072B]/85 text-indigo-200 hover:border-indigo-300/50'
                     }`}
                   >
                     <p className="font-bold text-[11px] truncate">{info.label}</p>
-                    <p className="text-[10px] text-violet-300 truncate">{info.badge}</p>
+                    <p className="text-[10px] text-indigo-200/80 truncate">{info.badge}</p>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs">
             <div>
               <p className="font-bold text-white">App Version v{CURRENT_APP_VERSION}</p>
               <p className="text-[11px] text-violet-300">Sync website changes to mobile</p>
@@ -554,7 +554,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             {visibleNotifications.map((n) => (
               <div
                 key={n.id}
-                className="rounded-xl border border-violet-400/30 bg-[#1B0B42]/80 p-3.5 text-xs space-y-1"
+                className="rounded-xl border border-indigo-300/25 bg-[#140B38]/85 p-3.5 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white">{n.title}</span>

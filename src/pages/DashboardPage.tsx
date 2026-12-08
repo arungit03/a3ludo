@@ -208,9 +208,9 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="space-y-2 rounded-2xl bg-[#160738]/85 border border-violet-400/25 p-4">
+            <div className="space-y-2 rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 p-4">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-display font-bold text-violet-200">
+                <span className="font-display font-bold text-indigo-200">
                   SEASON XP &bull; LEVEL {xpProgress.level}
                 </span>
                 <span className="font-mono-code font-semibold text-white">
@@ -218,7 +218,7 @@ export default function DashboardPage() {
                 </span>
               </div>
               <div
-                className="h-3 w-full overflow-hidden rounded-full bg-[#11042A] border border-violet-400/30 p-0.5"
+                className="h-3 w-full overflow-hidden rounded-full bg-[#09041D] border border-indigo-300/25 p-0.5"
                 role="progressbar"
                 aria-valuenow={xpProgress.percent}
                 aria-valuemin={0}
@@ -245,7 +245,7 @@ export default function DashboardPage() {
                   <span>{formatCoins(profile.coins)}</span>
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#160738]/85 border border-violet-400/30 px-3.5 py-2 text-right">
+              <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 px-3.5 py-2 text-right">
                 <p className="text-[10px] font-bold uppercase text-violet-300">Win Rate</p>
                 <p className="font-display text-xl font-black text-white">
                   {stats?.winRate ?? 0}%
@@ -345,7 +345,7 @@ export default function DashboardPage() {
                 placeholder="E.g. ARENA7"
                 maxLength={8}
                 aria-label="Room code"
-                className="w-full min-h-[46px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-4 font-mono-code text-sm tracking-[0.22em] uppercase text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                className="w-full min-h-[46px] rounded-xl bg-[#0F072B]/90 border border-indigo-300/30 px-4 font-mono-code text-sm tracking-[0.22em] uppercase text-white placeholder:text-indigo-200/55 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
               <Button type="submit" variant="primary" fullWidth>
                 Join Private Room
@@ -365,7 +365,7 @@ export default function DashboardPage() {
             </div>
 
             {profile.isGuest ? (
-              <div className="rounded-xl bg-[#160738]/80 border border-violet-400/25 p-4 text-xs text-violet-200">
+              <div className="rounded-xl bg-[#0F072B]/85 border border-indigo-300/20 p-4 text-xs text-indigo-100/85">
                 Sign in with an Arena account to add friends, view live online status, and send room invites.
               </div>
             ) : loadingActivity ? (
@@ -374,7 +374,7 @@ export default function DashboardPage() {
                 <Skeleton className="h-12" />
               </div>
             ) : onlineFriends.length === 0 ? (
-              <div className="rounded-xl bg-[#160738]/80 border border-violet-400/25 p-4 text-xs text-violet-200 space-y-2">
+              <div className="rounded-xl bg-[#0F072B]/85 border border-indigo-300/20 p-4 text-xs text-indigo-100/85 space-y-2">
                 <p>No friends added yet.</p>
                 <Link to="/friends" className="inline-block font-bold text-amber-300 hover:text-amber-200">
                   Search players &amp; send requests &rarr;
@@ -385,7 +385,7 @@ export default function DashboardPage() {
                 {onlineFriends.map((friend) => (
                   <li
                     key={friend.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1F0B4A]/90 border border-violet-400/25 px-3 py-2 shadow-sm"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#170E42]/90 border border-indigo-300/25 px-3 py-2 shadow-sm"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar

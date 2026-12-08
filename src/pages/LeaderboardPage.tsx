@@ -92,7 +92,7 @@ export default function LeaderboardPage() {
               <Button
                 key={s.id}
                 size="sm"
-                className="justify-center whitespace-nowrap !px-2 sm:!px-3.5"
+                className="justify-center whitespace-nowrap rounded-full !px-2.5 sm:!px-4"
                 variant={sortBy === s.id ? 'primary' : 'secondary'}
                 onClick={() => {
                   setSortBy(s.id as SortTab);
@@ -116,6 +116,7 @@ export default function LeaderboardPage() {
             <Button
               key={p.id}
               size="sm"
+              className="rounded-full"
               variant={period === p.id ? 'primary' : 'ghost'}
               onClick={() => {
                 setPeriod(p.id as PeriodTab);
@@ -157,7 +158,7 @@ export default function LeaderboardPage() {
                     </Link>
                     <p className="text-xs text-violet-300 font-medium">@{champ.username} &bull; Lv.{champ.level}</p>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#160738]/85 border border-violet-400/25 p-2 text-[11px]">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#0F072B]/88 border border-indigo-300/20 p-2 text-[11px]">
                     <div>
                       <p className="text-violet-300 font-medium">Wins</p>
                       <p className="font-bold text-emerald-300">{champ.wins}</p>

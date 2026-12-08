@@ -553,8 +553,8 @@ export default function LobbyPage() {
                       onClick={() => setRulePreset(preset)}
                       className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
                         active
-                          ? 'border-violet-300 bg-violet-500/25 text-white shadow-md'
-                          : 'border-violet-400/30 bg-[#17063A]/80 text-violet-100 hover:border-violet-300/55'
+                          ? 'border-indigo-300/65 bg-indigo-500/25 text-white shadow-[0_6px_20px_-8px_rgba(124,58,237,0.7)]'
+                          : 'border-indigo-300/20 bg-[#120934]/85 text-indigo-100 hover:border-indigo-300/50'
                       }`}
                     >
                       <p className="font-display text-sm font-bold text-white">{info.title}</p>
@@ -566,7 +566,7 @@ export default function LobbyPage() {
                 })}
               </div>
 
-              <div className="rounded-2xl bg-[#160738]/85 border border-violet-400/25 p-4">
+              <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/20 p-4">
                 <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5 mb-2">
                   <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{RULE_PRESET_DESCRIPTIONS[rulePreset].title} Specifications</span>
@@ -617,7 +617,7 @@ export default function LobbyPage() {
                     id="tokens-to-win"
                     value={tokensToWin}
                     onChange={(e) => setTokensToWin(Number(e.target.value))}
-                    className="rounded-lg bg-[#160738] border border-violet-400/40 px-2 py-1 text-white"
+                    className="rounded-lg bg-[#0F072B] border border-indigo-300/30 px-2 py-1 text-white"
                   >
                     <option value={1}>1 Token</option>
                     <option value={2}>2 Tokens</option>
@@ -628,10 +628,10 @@ export default function LobbyPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#160738]/85 border border-violet-400/25 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0F072B]/88 border border-indigo-300/20 px-4 py-3">
               <div>
                 <p className="text-xs font-bold text-white">Optional Match Duration</p>
-                <p className="text-[11px] text-violet-200">Highest progress wins if clock reaches 0</p>
+                <p className="text-[11px] text-indigo-200/80">Highest progress wins if clock reaches 0</p>
               </div>
               <select
                 aria-label="Match duration"
@@ -640,7 +640,7 @@ export default function LobbyPage() {
                   const val = Number(e.target.value);
                   setMatchDurationMinutes(val === 0 ? null : val);
                 }}
-                className="min-h-[40px] rounded-xl bg-[#1F0B4A] border border-violet-400/40 px-3 text-xs font-semibold text-white"
+                className="min-h-[40px] rounded-xl bg-[#170E42] border border-indigo-300/30 px-3 text-xs font-semibold text-white"
               >
                 <option value={0}>Unlimited</option>
                 <option value={8}>8 Minutes</option>
@@ -674,7 +674,7 @@ export default function LobbyPage() {
                   return (
                     <div
                       key={color}
-                      className="flex items-center gap-3 rounded-xl bg-[#1B0944]/90 border border-violet-400/30 px-3.5 py-2.5"
+                      className="flex items-center gap-3 rounded-xl bg-[#170E42]/90 border border-indigo-300/25 px-3.5 py-2.5"
                     >
                       <span className={`h-3.5 w-3.5 rounded-full shrink-0 ${dotClass}`} />
                       <div className="flex-1 min-w-0">
@@ -715,7 +715,7 @@ export default function LobbyPage() {
               </div>
 
               {(selectedMode === 'private_room' || selectedMode === 'play_with_friends') && (
-                <div className="rounded-2xl bg-[#160738]/85 border border-violet-400/30 p-4 space-y-3">
+                <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 p-4 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
                     <DoorOpen className="h-4 w-4" aria-hidden="true" />
                     <span>Join Existing Room Code</span>
@@ -727,7 +727,7 @@ export default function LobbyPage() {
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                       placeholder="Enter Room Code"
                       maxLength={8}
-                      className="flex-1 min-h-[42px] rounded-xl bg-[#1E0C47] border border-violet-400/40 px-3 font-mono-code text-xs uppercase text-white placeholder:text-violet-300/60"
+                      className="flex-1 min-h-[42px] rounded-xl bg-[#170E42] border border-indigo-300/30 px-3 font-mono-code text-xs uppercase text-white placeholder:text-indigo-200/55"
                     />
                     <Button size="sm" variant="secondary" isLoading={isBusy} onClick={handleJoinCodeSubmit}>
                       Join

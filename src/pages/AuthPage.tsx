@@ -346,24 +346,32 @@ export default function AuthPage() {
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 grid gap-6 lg:grid-cols-12 items-start">
         {/* Left Auth Card */}
         <Card variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
-          <div>
-            <h1 className="font-display text-2xl font-extrabold text-white">
-              {tab === 'login'
-                ? 'Sign In to LUDO ARENA'
-                : tab === 'register'
-                  ? 'Create Arena Account'
-                  : 'Reset Your Password'}
-            </h1>
-            <p className="mt-1 text-sm text-violet-200">
-              Sync progress, coins, ranks, and rooms across Web &amp; Android.
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/icons/logo-crest.png"
+              alt=""
+              aria-hidden="true"
+              className="h-12 w-12 rounded-2xl object-cover border border-amber-300/45 shadow-[0_6px_18px_rgba(251,191,36,0.24)] shrink-0"
+            />
+            <div>
+              <h1 className="font-display text-2xl font-extrabold text-white">
+                {tab === 'login'
+                  ? 'Sign In to LUDO ARENA'
+                  : tab === 'register'
+                    ? 'Create Arena Account'
+                    : 'Reset Your Password'}
+              </h1>
+              <p className="mt-1 text-sm text-indigo-200/85">
+                Sync progress, coins, ranks, and rooms across Web &amp; Android.
+              </p>
+            </div>
           </div>
 
           {/* Tabs */}
           <div
             role="tablist"
             aria-label="Authentication modes"
-            className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#17063A]/90 p-1.5 border border-violet-400/30"
+            className="grid grid-cols-3 gap-1.5 rounded-full bg-[#0F072B]/90 p-1.5 border border-indigo-300/25"
           >
             {[
               { id: 'login', label: 'Sign In' },
@@ -376,10 +384,10 @@ export default function AuthPage() {
                 type="button"
                 aria-selected={tab === item.id}
                 onClick={() => switchTab(item.id as AuthTab)}
-                className={`min-h-[42px] rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`min-h-[40px] rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   tab === item.id
                     ? 'gradient-arena-btn text-white shadow-md'
-                    : 'text-violet-200 hover:text-white'
+                    : 'text-indigo-200/80 hover:text-white'
                 }`}
               >
                 {item.label}
@@ -658,10 +666,10 @@ export default function AuthPage() {
 
           <div className="relative py-1">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-violet-400/25" />
+              <div className="w-full border-t border-indigo-300/20" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-[#230E52] px-3 font-semibold text-violet-200 rounded-full">Or continue with</span>
+              <span className="bg-[#180D3E] border border-indigo-300/20 px-3 py-0.5 font-semibold text-indigo-200 rounded-full">Or continue with</span>
             </div>
           </div>
 

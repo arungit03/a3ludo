@@ -318,7 +318,7 @@ export default function FriendsPage() {
             <Button
               key={id}
               size="sm"
-              className="justify-center sm:justify-start whitespace-nowrap"
+              className="justify-center sm:justify-start whitespace-nowrap rounded-full"
               variant={tab === id ? 'primary' : 'secondary'}
               onClick={() => setTab(id as SocialTab)}
               leftIcon={<Icon className="h-4 w-4" aria-hidden="true" />}

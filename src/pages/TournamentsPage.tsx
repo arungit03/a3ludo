@@ -161,8 +161,8 @@ export default function TournamentsPage() {
                     onClick={() => setSelectedId(t.id)}
                     className={`w-full text-left rounded-2xl p-4 border transition-all cursor-pointer ${
                       selected
-                        ? 'glass-card border-violet-300 shadow-lg ring-2 ring-violet-400/35'
-                        : 'bg-[#1F0B4A]/90 border-violet-400/28 hover:border-violet-300/60 shadow-sm'
+                        ? 'glass-card border-indigo-300/70 shadow-lg ring-2 ring-indigo-400/35'
+                        : 'bg-[#150B3B]/88 border-indigo-300/22 hover:border-indigo-300/55 shadow-sm'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -252,7 +252,7 @@ export default function TournamentsPage() {
                             .map((m) => (
                               <div
                                 key={m.id}
-                                className="rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3 text-xs space-y-1.5 shadow-sm"
+                                className="rounded-xl bg-[#150B3B]/88 border border-indigo-300/25 p-3 text-xs space-y-1.5 shadow-sm"
                               >
                                 <div className="flex justify-between">
                                   <span className="font-bold text-white">

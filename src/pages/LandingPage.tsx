@@ -106,7 +106,13 @@ export default function LandingPage() {
       <section className="arena-landing-hero relative overflow-hidden px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[calc(100svh_-_80px)] lg:py-12">
         <div className="relative mx-auto max-w-7xl grid items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/10 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-violet-100">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-[#150B3B]/85 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-indigo-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+              <img
+                src="/icons/logo-crest.png"
+                alt=""
+                aria-hidden="true"
+                className="h-5 w-5 rounded-full object-cover border border-amber-300/50 shrink-0"
+              />
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
               <span>SEASON 1 ARENA &bull; WEB, PWA &amp; ANDROID</span>
             </div>
@@ -149,9 +155,9 @@ export default function LandingPage() {
           {/* Elevated 3D-Styled Live Arena Board Showcase */}
           <div className="lg:col-span-6">
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0.92, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55 }}
+              transition={{ duration: 0.28 }}
               className="arena-bezel rounded-[28px] p-4 sm:p-6 relative overflow-hidden"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
@@ -212,7 +218,7 @@ export default function LandingPage() {
                   <polygon points="60,60 90,60 75,75" fill="#22C55E" />
                   <polygon points="90,60 90,90 75,75" fill="#F59E0B" />
                   <polygon points="60,90 90,90 75,75" fill="#3B82F6" />
-                  <circle cx="75" cy="75" r="9" fill="#160738" stroke="#FBBF24" strokeWidth="1.8" />
+                  <circle cx="75" cy="75" r="9" fill="#0F072B" stroke="#FBBF24" strokeWidth="1.8" />
 
                   <rect x="10" y="70" width="50" height="10" fill="#EF4444" />
                   <rect x="70" y="10" width="10" height="50" fill="#22C55E" />
@@ -246,9 +252,9 @@ export default function LandingPage() {
                 </svg>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#19083E]/90 border border-violet-400/35 px-4 py-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/25 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-9 w-9 rounded-xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200">
+                  <div className="h-9 w-9 rounded-xl bg-indigo-500/25 border border-indigo-300/40 flex items-center justify-center text-indigo-100">
                     <Dice5 className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
@@ -256,7 +262,7 @@ export default function LandingPage() {
                     <p className="text-[11px] font-semibold text-emerald-300">Bonus roll unlocked + capture threat</p>
                   </div>
                 </div>
-                <Button size="sm" variant="primary" onClick={() => navigate('/play/local')} leftIcon={<Zap className="h-3.5 w-3.5" />}>
+                <Button size="sm" variant="primary" className="rounded-full" onClick={() => navigate('/play/local')} leftIcon={<Zap className="h-3.5 w-3.5" />}>
                   Play Demo Board
                 </Button>
               </div>
@@ -295,7 +301,7 @@ export default function LandingPage() {
       </section>
 
       {/* How to Play */}
-      <section id="how-to-play" className="py-16 px-4 sm:px-6 bg-[#180e2b] border-t border-violet-300/12">
+      <section id="how-to-play" className="py-16 px-4 sm:px-6 bg-[#0E0729]/75 border-t border-indigo-300/15">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
@@ -354,25 +360,25 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
-              <div className="rounded-2xl bg-[#19083E]/85 border border-violet-400/30 p-4">
-                <p className="text-xs font-bold text-violet-300 uppercase">Native Wrapper</p>
+              <div className="rounded-2xl bg-[#0F072B]/90 border border-indigo-300/25 p-4">
+                <p className="text-xs font-bold text-indigo-200 uppercase">Native Wrapper</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Capacitor 8</p>
-                <p className="mt-1 text-xs text-violet-200">Haptics, deep links, status bar &amp; back nav</p>
+                <p className="mt-1 text-xs text-indigo-100/80">Haptics, deep links, status bar &amp; back nav</p>
               </div>
-              <div className="rounded-2xl bg-[#19083E]/85 border border-emerald-400/35 p-4">
+              <div className="rounded-2xl bg-[#0F072B]/90 border border-emerald-400/35 p-4">
                 <p className="text-xs font-bold text-emerald-300 uppercase">Offline Mode</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Bots &amp; Local</p>
-                <p className="mt-1 text-xs text-violet-200">Pass &amp; Play works with zero internet</p>
+                <p className="mt-1 text-xs text-indigo-100/80">Pass &amp; Play works with zero internet</p>
               </div>
-              <div className="rounded-2xl bg-[#19083E]/85 border border-amber-400/35 p-4">
+              <div className="rounded-2xl bg-[#0F072B]/90 border border-amber-400/35 p-4">
                 <p className="text-xs font-bold text-amber-300 uppercase">Room Invites</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Deep Links</p>
-                <p className="mt-1 text-xs text-violet-200">ludoarena://room/CODE jumps straight in</p>
+                <p className="mt-1 text-xs text-indigo-100/80">ludoarena://room/CODE jumps straight in</p>
               </div>
-              <div className="rounded-2xl bg-[#19083E]/85 border border-sky-400/35 p-4">
+              <div className="rounded-2xl bg-[#0F072B]/90 border border-sky-400/35 p-4">
                 <p className="text-xs font-bold text-sky-300 uppercase">Security</p>
                 <p className="mt-1 font-display text-lg font-extrabold text-white">Firebase Auth + Rules</p>
-                <p className="mt-1 text-xs text-violet-200">Authoritative server validation everywhere</p>
+                <p className="mt-1 text-xs text-indigo-100/80">Authoritative server validation everywhere</p>
               </div>
             </div>
           </Card>
