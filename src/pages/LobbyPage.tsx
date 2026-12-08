@@ -7,6 +7,7 @@ import {
   DoorOpen,
   Gamepad2,
   Globe,
+  GraduationCap,
   Lock,
   Play,
   Sliders,
@@ -22,9 +23,11 @@ import {
   RULE_PRESET_DESCRIPTIONS,
   createRulesConfig,
   getSeatColorsForCount,
+  type BotDifficulty,
 } from '@/game-engine';
 import { useAuthStore } from '@/stores/authStore';
 import { useGameStore } from '@/stores/gameStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useToastStore } from '@/stores/toastStore';
 import { isFirebaseConfigured } from '@/services/firebase';
 import {
@@ -99,6 +102,9 @@ export default function LobbyPage() {
 
   const profile = useAuthStore((s) => s.profile);
   const startLocalMatch = useGameStore((s) => s.startLocalMatch);
+  const startTutorialLesson = useGameStore((s) => s.startTutorialLesson);
+  const botDifficulty = useSettingsStore((s) => s.botDifficulty);
+  const setBotDifficulty = useSettingsStore((s) => s.setBotDifficulty);
   const pushToast = useToastStore((s) => s.pushToast);
 
   const initialModeParam =
@@ -463,8 +469,21 @@ export default function LobbyPage() {
               Configure Your Ludo Match
             </h1>
           </div>
-          {routeRoomCode && (
+          {routeRoomCode ? (
             <Badge tone="amber">Room Code: {routeRoomCode.toUpperCase()}</Badge>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="rounded-full"
+              onClick={() => {
+                startTutorialLesson(0);
+                navigate('/play/local');
+              }}
+              leftIcon={<GraduationCap className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+            >
+              Interactive Tutorial
+            </Button>
           )}
         </div>
 
@@ -537,6 +556,37 @@ export default function LobbyPage() {
                 ))}
               </div>
             </div>
+
+            {selectedMode === 'computer' && (
+              <div className="space-y-2.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-indigo-200">
+                  AI Bot Difficulty
+                </span>
+                <div className="grid grid-cols-3 gap-3">
+                  {(
+                    [
+                      { id: 'casual', title: 'Casual', desc: 'Relaxed turns' },
+                      { id: 'tactical', title: 'Tactical', desc: 'Balanced play' },
+                      { id: 'master', title: 'Master', desc: 'Threat lookahead' },
+                    ] as Array<{ id: BotDifficulty; title: string; desc: string }>
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setBotDifficulty(item.id)}
+                      className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                        botDifficulty === item.id
+                          ? 'border-amber-300/70 bg-indigo-500/25 text-white shadow-sm'
+                          : 'border-indigo-300/20 bg-[#120934]/85 text-indigo-100 hover:border-indigo-300/50'
+                      }`}
+                    >
+                      <p className="font-display text-sm font-bold text-white">{item.title}</p>
+                      <p className="text-[11px] text-indigo-200/80">{item.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3">
               <span className="block text-xs font-bold uppercase tracking-wider text-violet-200">

@@ -3,7 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
+  ArrowRight,
   Crown,
+  Film,
+  GraduationCap,
+  History,
   MessageSquare,
   Music,
   Palette,
@@ -28,7 +32,8 @@ import { Avatar } from '@/components/common/Avatar';
 import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
 import { DiceRoller } from '@/components/game/DiceRoller';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
-import { chooseBotMove } from '@/game-engine';
+import { MatchReplayModal } from '@/components/game/MatchReplayModal';
+import { TUTORIAL_LESSONS, chooseBotMove, computeMatchMvpStats } from '@/game-engine';
 import { createQuickDemoMatch, useGameStore } from '@/stores/gameStore';
 import { useAuthStore } from '@/stores/authStore';
 import { BOARD_THEME_META, useSettingsStore } from '@/stores/settingsStore';
@@ -69,12 +74,17 @@ export default function GamePlayPage() {
   const isOnline = useGameStore((s) => s.isOnline);
   const mySeatIndex = useGameStore((s) => s.mySeatIndex);
   const legalMoves = useGameStore((s) => s.legalMoves);
+  const replayFrames = useGameStore((s) => s.replayFrames);
+  const isTutorial = useGameStore((s) => s.isTutorial);
+  const tutorialStepIndex = useGameStore((s) => s.tutorialStepIndex);
   const isRolling = useGameStore((s) => s.isRolling);
   const rollLocalDice = useGameStore((s) => s.rollLocalDice);
   const moveLocalToken = useGameStore((s) => s.moveLocalToken);
   const runBotStep = useGameStore((s) => s.runBotStep);
   const timeoutLocalTurn = useGameStore((s) => s.timeoutLocalTurn);
   const startLocalMatch = useGameStore((s) => s.startLocalMatch);
+  const advanceTutorialLesson = useGameStore((s) => s.advanceTutorialLesson);
+  const clearMatch = useGameStore((s) => s.clearMatch);
   const setOnlineMatchState = useGameStore((s) => s.setOnlineMatchState);
   const setRolling = useGameStore((s) => s.setRolling);
 
@@ -88,13 +98,20 @@ export default function GamePlayPage() {
   const setAnimationsEnabled = useSettingsStore((s) => s.setAnimationsEnabled);
   const boardTheme = useSettingsStore((s) => s.boardTheme);
   const cycleBoardTheme = useSettingsStore((s) => s.cycleBoardTheme);
+  const botDifficulty = useSettingsStore((s) => s.botDifficulty);
+  const autoMoveSingle = useSettingsStore((s) => s.autoMoveSingle);
   const pushToast = useToastStore((s) => s.pushToast);
 
   const lastSoundVersionRef = useRef<number>(-1);
+  const emoteTimersRef = useRef<Map<number, number>>(new Map());
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [realtimeConnected, setRealtimeConnected] = useState(true);
   const [chatOpenMobile, setChatOpenMobile] = useState(false);
+  const [rightTab, setRightTab] = useState<'chat' | 'log'>('chat');
+  const [replayOpen, setReplayOpen] = useState(false);
+  const [callout, setCallout] = useState<{ text: string; tone: 'gold' | 'red' | 'indigo' } | null>(null);
+  const [playerEmotes, setPlayerEmotes] = useState<Record<number, string>>({});
   const [highlightedTokenIdx, setHighlightedTokenIdx] = useState<number | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<DisplayChatMsg[]>([
@@ -105,6 +122,31 @@ export default function GamePlayPage() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
+
+  const triggerSeatEmote = useCallback((seatIndex: number, text: string) => {
+    const existing = emoteTimersRef.current.get(seatIndex);
+    if (existing) window.clearTimeout(existing);
+    setPlayerEmotes((prev) => ({ ...prev, [seatIndex]: text }));
+    const timer = window.setTimeout(() => {
+      setPlayerEmotes((prev) => {
+        const next = { ...prev };
+        delete next[seatIndex];
+        return next;
+      });
+      emoteTimersRef.current.delete(seatIndex);
+    }, 2600);
+    emoteTimersRef.current.set(seatIndex, timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = emoteTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const isRemoteMatch = Boolean(matchId && matchId !== 'local');
 
@@ -232,11 +274,11 @@ export default function GamePlayPage() {
     const delay = matchState.phase === 'ROLL' ? 520 : 420;
     const timer = window.setTimeout(() => {
       if (!isOnline) {
-        runBotStep();
+        runBotStep(botDifficulty);
       } else if (matchState.phase === 'ROLL') {
         void rollOnlineDice(matchState.matchId, matchState.version).catch(() => {});
       } else if (matchState.phase === 'MOVE') {
-        const chosen = chooseBotMove(matchState) ?? legalMoves[0];
+        const chosen = chooseBotMove(matchState, botDifficulty) ?? legalMoves[0];
         if (chosen) {
           void moveOnlineToken(
             matchState.matchId,
@@ -247,7 +289,7 @@ export default function GamePlayPage() {
       }
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep]);
+  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep, botDifficulty]);
 
   useEffect(() => {
     if (!matchState) return;
@@ -255,13 +297,23 @@ export default function GamePlayPage() {
     lastSoundVersionRef.current = matchState.version;
 
     const evt = matchState.lastEvent;
+    let banner: { text: string; tone: 'gold' | 'red' | 'indigo' } | null = null;
+
     if (evt.type === 'DICE_ROLLED') {
       soundEngine.playDiceRoll();
       void triggerHaptic('light');
+    } else if (evt.type === 'TRIPLE_SIX_FORFEIT') {
+      soundEngine.playForfeit();
+      banner = { text: 'Triple 6 — Turn Forfeited!', tone: 'red' };
     } else if (evt.type === 'TOKEN_MOVED') {
       if ((evt.capturedCount ?? 0) > 0) {
         soundEngine.playTokenCapture();
         void triggerHaptic('heavy');
+        banner = { text: 'KO Capture! +Bonus Turn', tone: 'red' };
+      } else if (evt.message.toLowerCase().includes('finish')) {
+        soundEngine.playTokenFinish();
+        void triggerHaptic('medium');
+        banner = { text: 'Token Crowned! +Bonus Turn', tone: 'gold' };
       } else {
         soundEngine.playTokenMove();
       }
@@ -285,7 +337,22 @@ export default function GamePlayPage() {
         soundEngine.playDefeat();
       }
     }
+
+    if (!banner) return;
+    const showTimer = window.setTimeout(() => setCallout(banner), 0);
+    const hideTimer = window.setTimeout(() => setCallout(null), 1800);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(hideTimer);
+    };
   }, [matchState, isOnline, mySeatIndex, animationsEnabled]);
+
+  const activeTutorial = isTutorial ? TUTORIAL_LESSONS[tutorialStepIndex] : undefined;
+  const tutorialLessonCompleted = Boolean(
+    isTutorial &&
+      matchState &&
+      (matchState.lastEvent.type === 'TOKEN_MOVED' || matchState.lastEvent.type === 'MATCH_WON')
+  );
 
   const activePlayer = matchState ? matchState.players[matchState.currentTurnSeat] : undefined;
   const isHumanTurn = Boolean(
@@ -293,34 +360,88 @@ export default function GamePlayPage() {
       activePlayer &&
       matchState.phase !== 'FINISHED' &&
       !activePlayer.isBot &&
+      !tutorialLessonCompleted &&
       (!isOnline || mySeatIndex === activePlayer.seatIndex)
   );
 
   const canRoll = Boolean(matchState && isHumanTurn && matchState.phase === 'ROLL');
   const canMove = Boolean(matchState && isHumanTurn && matchState.phase === 'MOVE');
 
+  // Auto-Move when there is only 1 effective legal option (single move or all options inside yard -1)
+  useEffect(() => {
+    if (!matchState || !canMove || !autoMoveSingle || isTutorial || isRolling) return;
+    if (legalMoves.length === 0) return;
+
+    const allYardIdentical = legalMoves.every((m) => m.fromProgress < 0);
+    if (legalMoves.length !== 1 && !allYardIdentical) return;
+
+    const autoTarget = legalMoves[0]!;
+    const timer = window.setTimeout(() => {
+      if (!isOnline) {
+        moveLocalToken(autoTarget.tokenIndex);
+      } else {
+        const actionId = createActionId('move');
+        void moveOnlineToken(
+          matchState.matchId,
+          matchState.version,
+          autoTarget.tokenIndex,
+          actionId
+        ).catch(() => {});
+      }
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [matchState, canMove, autoMoveSingle, isTutorial, isRolling, legalMoves, isOnline, moveLocalToken]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || !matchState) return;
+      if (!matchState) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
-      if (!canRoll || isRolling) return;
-      e.preventDefault();
-      setRolling(true);
-      if (!isOnline) {
-        window.setTimeout(() => {
-          rollLocalDice();
-        }, animationsEnabled ? 220 : 20);
-      } else {
-        const actionId = createActionId('roll');
-        void rollOnlineDice(matchState.matchId, matchState.version, actionId).finally(() =>
-          setRolling(false)
-        );
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+
+      if (e.code === 'Space' && canRoll && !isRolling) {
+        e.preventDefault();
+        setRolling(true);
+        if (!isOnline) {
+          window.setTimeout(() => {
+            rollLocalDice(activeTutorial?.requiredDice);
+          }, animationsEnabled ? 220 : 20);
+        } else {
+          const actionId = createActionId('roll');
+          void rollOnlineDice(matchState.matchId, matchState.version, actionId).finally(() =>
+            setRolling(false)
+          );
+        }
+        return;
+      }
+
+      if (canMove && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4')) {
+        const requestedIdx = Number(e.key) - 1;
+        const matched = legalMoves.find((m) => m.tokenIndex === requestedIdx);
+        if (!matched) return;
+        e.preventDefault();
+        if (!isOnline) {
+          moveLocalToken(matched.tokenIndex);
+        } else {
+          const actionId = createActionId('move');
+          void moveOnlineToken(matchState.matchId, matchState.version, matched.tokenIndex, actionId).catch(() => {});
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canRoll, isRolling, isOnline, animationsEnabled, matchState, rollLocalDice, setRolling]);
+  }, [
+    canRoll,
+    canMove,
+    isRolling,
+    isOnline,
+    animationsEnabled,
+    matchState,
+    legalMoves,
+    activeTutorial,
+    rollLocalDice,
+    moveLocalToken,
+    setRolling,
+  ]);
 
   if (!matchState || !activePlayer) {
     return (
@@ -341,7 +462,7 @@ export default function GamePlayPage() {
 
     if (!isOnline) {
       window.setTimeout(() => {
-        rollLocalDice();
+        rollLocalDice(activeTutorial?.requiredDice);
       }, animationsEnabled ? 220 : 20);
       return;
     }
@@ -408,6 +529,8 @@ export default function GamePlayPage() {
       return;
     }
 
+    const senderSeat = isOnline && mySeatIndex !== null ? mySeatIndex : activePlayer.seatIndex;
+    triggerSeatEmote(senderSeat, parsed.data.content);
     setChatMessages((prev) => [
       ...prev.slice(-40),
       {
@@ -423,6 +546,9 @@ export default function GamePlayPage() {
   const handleQuickReaction = async (text: string) => {
     if (isOnline && profile && !profile.isGuest) {
       try {
+        if (mySeatIndex !== null) {
+          triggerSeatEmote(mySeatIndex, text);
+        }
         await sendMatchChat({
           matchId: matchState.matchId,
           senderId: profile.id,
@@ -439,6 +565,7 @@ export default function GamePlayPage() {
       }
       return;
     }
+    triggerSeatEmote(activePlayer.seatIndex, text);
     setChatMessages((prev) => [
       ...prev.slice(-40),
       {
@@ -617,6 +744,54 @@ export default function GamePlayPage() {
           </div>
         </div>
 
+        {activeTutorial && (
+          <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#281563]/95 via-[#1C104A]/95 to-[#160C3D]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Interactive Tutorial &bull; Lesson {activeTutorial.stepNumber} of {TUTORIAL_LESSONS.length}: {activeTutorial.title}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-medium text-white">
+                {tutorialLessonCompleted ? activeTutorial.completionMessage : activeTutorial.instruction}
+              </p>
+              {!tutorialLessonCompleted && (
+                <p className="text-[11px] font-semibold text-indigo-200">{activeTutorial.hint}</p>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {tutorialLessonCompleted && (
+                <Button
+                  size="sm"
+                  variant="gold"
+                  onClick={() => {
+                    if (tutorialStepIndex >= TUTORIAL_LESSONS.length - 1) {
+                      clearMatch();
+                      navigate('/lobby');
+                    } else {
+                      advanceTutorialLesson();
+                    }
+                  }}
+                  rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  {tutorialStepIndex >= TUTORIAL_LESSONS.length - 1 ? 'Finish Tutorial' : 'Next Lesson'}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  clearMatch();
+                  navigate('/lobby');
+                }}
+              >
+                Exit
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3 sm:gap-5 lg:grid-cols-12 items-start">
           {/* Left Player Stack + Cosmic Showcase Footer */}
           <div className="lg:col-span-3 space-y-2 sm:space-y-3">
@@ -635,6 +810,7 @@ export default function GamePlayPage() {
                     matchState.currentTurnSeat === player.seatIndex ? secondsLeft : undefined
                   }
                   turnTimeoutSeconds={matchState.rules.turnTimeoutSeconds}
+                  activeEmote={playerEmotes[player.seatIndex] ?? null}
                 />
               ))}
             </div>
@@ -669,6 +845,20 @@ export default function GamePlayPage() {
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[82%] w-[88%] rounded-full bg-gradient-to-tr from-sky-500/20 via-indigo-500/22 to-fuchsia-500/20 blur-3xl"
             />
+            {callout && (
+              <div
+                role="status"
+                className={`animate-scale-in pointer-events-none absolute top-3 z-20 rounded-full border px-4 py-1.5 text-xs font-black uppercase tracking-wider shadow-lg ${
+                  callout.tone === 'red'
+                    ? 'border-rose-300/75 bg-rose-600/95 text-white'
+                    : callout.tone === 'gold'
+                      ? 'border-amber-200/80 bg-gradient-to-b from-amber-300 to-amber-500 text-[#1F1206]'
+                      : 'border-indigo-300/65 bg-indigo-600/95 text-white'
+                }`}
+              >
+                {callout.text}
+              </div>
+            )}
             <LudoBoardSVG
               matchState={matchState}
               legalMoves={legalMoves}
@@ -769,66 +959,106 @@ export default function GamePlayPage() {
               padding="sm"
               className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex sm:p-4 flex-col gap-2.5`}
             >
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-violet-300" aria-hidden="true" />
-                  <span>Arena Chat</span>
-                </h2>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center rounded-full bg-[#0F072B]/90 border border-indigo-300/20 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setRightTab('chat')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                      rightTab === 'chat'
+                        ? 'bg-violet-600 text-white shadow-sm'
+                        : 'text-indigo-200/80 hover:text-white'
+                    }`}
+                  >
+                    <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                    <span>Arena Chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightTab('log')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                      rightTab === 'log'
+                        ? 'bg-violet-600 text-white shadow-sm'
+                        : 'text-indigo-200/80 hover:text-white'
+                    }`}
+                  >
+                    <History className="h-3 w-3" aria-hidden="true" />
+                    <span>Log ({replayFrames.length})</span>
+                  </button>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 shrink-0">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Anti-spam active</span>
+                  <span className="hidden xl:inline">Anti-spam active</span>
                 </span>
               </div>
 
-              <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
-                {chatMessages.map((msg) => (
-                  <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
-                    <Avatar name={msg.sender} preset="crown" size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-amber-300">{msg.sender}:</p>
-                      <p className="text-indigo-50 break-words">{msg.content}</p>
-                      <p className="mt-0.5 text-[10px] text-indigo-300/70 text-right">
-                        {msg.timestamp}
-                      </p>
+              {rightTab === 'log' ? (
+                <div className="h-48 overflow-y-auto space-y-1.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
+                  {[...replayFrames].reverse().slice(0, 30).map((f) => (
+                    <div
+                      key={f.id}
+                      className="flex items-start justify-between gap-2 rounded-xl bg-[#180E42]/85 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="text-indigo-100 leading-snug">{f.event.message}</span>
+                      <span className="font-mono-code text-[10px] text-amber-300 shrink-0">
+                        T{f.turnNumber}
+                      </span>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              <form onSubmit={handleSendChat} className="flex items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Smile
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-indigo-300/75"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="Type a message..."
-                    maxLength={240}
-                    aria-label="Chat message"
-                    className="w-full min-h-[42px] rounded-full bg-[#110833]/92 border border-indigo-300/30 pl-9 pr-3.5 text-xs text-white placeholder:text-indigo-200/60 focus:border-indigo-300 focus:outline-none"
-                  />
+                  ))}
                 </div>
-                <Button type="submit" size="sm" variant="primary" className="rounded-xl px-3.5" aria-label="Send message">
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </form>
+              ) : (
+                <>
+                  <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3">
+                    {chatMessages.map((msg) => (
+                      <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
+                        <Avatar name={msg.sender} preset="crown" size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-amber-300">{msg.sender}:</p>
+                          <p className="text-indigo-50 break-words">{msg.content}</p>
+                          <p className="mt-0.5 text-[10px] text-indigo-300/70 text-right">
+                            {msg.timestamp}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => void handleQuickReaction(phrase)}
-                    className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-indigo-300/25 bg-[#1D0F4A]/90 px-2.5 py-2 text-[11px] font-bold text-white hover:border-indigo-300/60 hover:bg-[#2B1768] cursor-pointer transition-colors"
-                  >
-                    <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
+                  <form onSubmit={handleSendChat} className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Smile
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-indigo-300/75"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder="Type a message..."
+                        maxLength={240}
+                        aria-label="Chat message"
+                        className="w-full min-h-[42px] rounded-full bg-[#110833]/92 border border-indigo-300/30 pl-9 pr-3.5 text-xs text-white placeholder:text-indigo-200/60 focus:border-indigo-300 focus:outline-none"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" variant="primary" className="rounded-xl px-3.5" aria-label="Send message">
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </form>
+
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => void handleQuickReaction(phrase)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-indigo-300/25 bg-[#1D0F4A]/90 px-2.5 py-2 text-[11px] font-bold text-white hover:border-indigo-300/60 hover:bg-[#2B1768] cursor-pointer transition-colors"
+                      >
+                        <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </Card>
           </div>
         </div>
@@ -851,21 +1081,36 @@ export default function GamePlayPage() {
             {matchState.placements.map((color, idx) => {
               const p = matchState.players.find((pl) => pl.color === color);
               if (!p) return null;
+              const statsRow = computeMatchMvpStats(replayFrames, matchState).find(
+                (s) => s.seatIndex === p.seatIndex
+              );
               return (
                 <div
                   key={color}
-                  className="flex items-center justify-between rounded-xl bg-[#1B0A42]/85 border border-violet-400/30 px-4 py-2.5 text-sm"
+                  className="flex items-center justify-between rounded-xl bg-[#150B3B]/90 border border-indigo-300/25 px-4 py-2.5 text-sm"
                 >
                   <span className="font-bold text-white">
                     #{idx + 1} &bull; {p.displayName} ({color.toUpperCase()})
                   </span>
-                  <span className="text-xs text-violet-200">{p.capturesCount} Captures</span>
+                  <span className="font-mono-code text-xs text-indigo-200">
+                    {p.capturesCount} KO &bull; {statsRow?.sixesCount ?? 0}x6 &bull; {statsRow?.rollsCount ?? 0} Rolls
+                  </span>
                 </div>
               );
             })}
           </div>
 
           <div className="flex flex-wrap gap-3">
+            {replayFrames.length > 1 && (
+              <Button
+                variant="gold"
+                fullWidth
+                onClick={() => setReplayOpen(true)}
+                leftIcon={<Film className="h-4 w-4" aria-hidden="true" />}
+              >
+                Watch Match Replay ({replayFrames.length} steps)
+              </Button>
+            )}
             <Button
               variant="primary"
               fullWidth
@@ -880,6 +1125,14 @@ export default function GamePlayPage() {
           </div>
         </div>
       </Modal>
+
+      <MatchReplayModal
+        open={replayOpen}
+        onClose={() => setReplayOpen(false)}
+        frames={replayFrames}
+        currentState={matchState}
+        boardTheme={boardTheme}
+      />
     </AppShell>
   );
 }

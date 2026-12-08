@@ -29,6 +29,7 @@ import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Footer } from '@/components/layout/Footer';
 import { collection, doc, getDocs, limit, orderBy, query, updateDoc, where } from 'firebase/firestore';
+import type { BotDifficulty } from '@/game-engine';
 import { useAuthStore } from '@/stores/authStore';
 import { BOARD_THEME_META, useSettingsStore, type BoardTheme } from '@/stores/settingsStore';
 import { CURRENT_APP_VERSION } from '@/services/appUpdater';
@@ -66,6 +67,10 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const setHapticsEnabled = useSettingsStore((s) => s.setHapticsEnabled);
   const boardTheme = useSettingsStore((s) => s.boardTheme);
   const setBoardTheme = useSettingsStore((s) => s.setBoardTheme);
+  const botDifficulty = useSettingsStore((s) => s.botDifficulty);
+  const setBotDifficulty = useSettingsStore((s) => s.setBotDifficulty);
+  const autoMoveSingle = useSettingsStore((s) => s.autoMoveSingle);
+  const setAutoMoveSingle = useSettingsStore((s) => s.setAutoMoveSingle);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -515,6 +520,50 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-white">Auto-Move Single Choice</p>
+                <p className="text-[11px] text-indigo-200/80">
+                  Automatically play when only 1 legal token option exists
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoMoveSingle(!autoMoveSingle)}
+                aria-pressed={autoMoveSingle}
+                className={`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                  autoMoveSingle
+                    ? 'border-indigo-300/60 bg-indigo-500/30 text-white'
+                    : 'border-indigo-300/25 bg-[#0F072B] text-indigo-200'
+                }`}
+              >
+                {autoMoveSingle ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-indigo-300/15">
+              <p className="font-bold text-white mb-2">Computer AI Difficulty</p>
+              <div className="grid grid-cols-3 gap-2">
+                {(['casual', 'tactical', 'master'] as BotDifficulty[]).map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    onClick={() => setBotDifficulty(diff)}
+                    aria-pressed={botDifficulty === diff}
+                    className={`rounded-xl border py-2 text-[11px] font-bold capitalize cursor-pointer transition-all ${
+                      botDifficulty === diff
+                        ? 'border-amber-300 bg-indigo-500/30 text-white shadow-sm'
+                        : 'border-indigo-300/20 bg-[#0F072B]/85 text-indigo-200 hover:border-indigo-300/50'
+                    }`}
+                  >
+                    {diff}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

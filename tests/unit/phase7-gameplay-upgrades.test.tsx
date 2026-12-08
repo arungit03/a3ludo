@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  TUTORIAL_LESSONS,
+  appendReplayFrame,
+  applyDiceRoll,
+  applyTokenMove,
+  chooseBotMove,
+  computeMatchMvpStats,
+  createInitialReplayFrames,
+  createRulesConfig,
+  createTutorialLessonState,
+  getFinishSlotGridCoord,
+  getMoveStepProgressPath,
+  initializeGame,
+  MAX_REPLAY_FRAMES,
+} from '@/game-engine';
+import { PlayerHudCard } from '@/components/game/PlayerHudCard';
+import { MatchReplayModal } from '@/components/game/MatchReplayModal';
+import LobbyPage from '@/pages/LobbyPage';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useGameStore } from '@/stores/gameStore';
+
+describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', () => {
+  it('computes intermediate square-by-square progress paths and distinct home-finish wedge coordinates', () => {
+    expect(getMoveStepProgressPath(3, 7)).toEqual([4, 5, 6, 7]);
+    expect(getMoveStepProgressPath(-1, 0)).toEqual([0]);
+    expect(getMoveStepProgressPath(18, -1)).toEqual([-1]);
+    expect(getMoveStepProgressPath(5, 5)).toEqual([]);
+
+    const finishCoords = [0, 1, 2, 3].map((idx) => getFinishSlotGridCoord('red', idx));
+    const uniqueKeys = new Set(finishCoords.map((c) => `${c.row},${c.col}`));
+    expect(uniqueKeys.size).toBe(4);
+  });
+
+  it('supports casual, tactical, and master bot difficulties with forward danger avoidance in master mode', () => {
+    const rules = createRulesConfig('classic', 2);
+    const base = initializeGame({
+      matchId: 'bot-master-1',
+      rules,
+      seats: [
+        { userId: 'u1', displayName: 'Master Bot', isBot: true },
+        { userId: 'u2', displayName: 'Human', isBot: false },
+      ],
+    });
+
+    // Red token 0 at progress 10 (can move +4 -> 14, landing 2 steps ahead of Yellow at track 12)
+    // Red token 1 at progress 50 (can move +4 -> 54 safely inside Home Column)
+    // Give opponent Yellow a pawn at trackIndex 12 -> Yellow progress = (12 - 26 + 52) % 52 = 38
+    const setupState = {
+      ...base,
+      phase: 'MOVE' as const,
+      diceValue: 4,
+      players: base.players.map((p, idx) =>
+        idx === 0
+          ? {
+              ...p,
+              tokens: p.tokens.map((t, ti) =>
+                ti === 0 ? { ...t, progress: 10 } : ti === 1 ? { ...t, progress: 49 } : t
+              ),
+            }
+          : {
+              ...p,
+              tokens: p.tokens.map((t, ti) => (ti === 0 ? { ...t, progress: 38 } : t)),
+            }
+      ),
+    };
+
+    const masterMove = chooseBotMove(setupState, 'master');
+    expect(masterMove?.tokenIndex).toBe(1);
+
+    const casualMove = chooseBotMove(setupState, 'casual');
+    const tacticalMove = chooseBotMove(setupState, 'tactical');
+    expect(casualMove).not.toBeNull();
+    expect(tacticalMove).not.toBeNull();
+  });
+
+  it('records bounded replay frames and computes accurate player MVP stats', () => {
+    const rules = createRulesConfig('classic', 2);
+    let state = initializeGame({
+      matchId: 'replay-1',
+      rules,
+      seats: [
+        { userId: 'p1', displayName: 'Alpha', isBot: false },
+        { userId: 'p2', displayName: 'Beta', isBot: false },
+      ],
+    });
+    let frames = createInitialReplayFrames(state);
+    expect(frames).toHaveLength(1);
+
+    const rollRes = applyDiceRoll(state, 6, 'r1');
+    state = rollRes.state;
+    frames = appendReplayFrame(frames, state);
+
+    const moveRes = applyTokenMove(state, 0, 'm1');
+    state = moveRes.state;
+    frames = appendReplayFrame(frames, state);
+
+    const stats = computeMatchMvpStats(frames, state);
+    expect(stats[0]?.sixesCount).toBe(1);
+    expect(stats[0]?.rollsCount).toBe(1);
+
+    for (let i = 0; i < MAX_REPLAY_FRAMES + 20; i++) {
+      frames = appendReplayFrame(frames, { ...state, version: state.version + i + 10 });
+    }
+    expect(frames.length).toBeLessThanOrEqual(MAX_REPLAY_FRAMES);
+  });
+
+  it('provides 4 deterministic interactive tutorial lessons guiding deploy, safe star, capture, and exact home', () => {
+    expect(TUTORIAL_LESSONS).toHaveLength(4);
+    for (let i = 0; i < TUTORIAL_LESSONS.length; i++) {
+      const lesson = createTutorialLessonState(i);
+      const rolled = applyDiceRoll(lesson.initialState, lesson.requiredDice, `tut-r-${i}`);
+      expect(rolled.ok).toBe(true);
+      const moved = applyTokenMove(rolled.state, lesson.allowedTokenIndex, `tut-m-${i}`);
+      expect(moved.ok).toBe(true);
+    }
+  });
+
+  it('persists botDifficulty and autoMoveSingle in settingsStore and tracks replayFrames and tutorial state in gameStore', () => {
+    const settings = useSettingsStore.getState();
+    expect(settings.botDifficulty).toBe('tactical');
+    expect(settings.autoMoveSingle).toBe(true);
+
+    settings.setBotDifficulty('master');
+    settings.setAutoMoveSingle(false);
+    expect(useSettingsStore.getState().botDifficulty).toBe('master');
+    expect(useSettingsStore.getState().autoMoveSingle).toBe(false);
+    useSettingsStore.getState().setBotDifficulty('tactical');
+    useSettingsStore.getState().setAutoMoveSingle(true);
+
+    const gameStore = useGameStore.getState();
+    gameStore.startTutorialLesson(0);
+    expect(useGameStore.getState().isTutorial).toBe(true);
+    expect(useGameStore.getState().tutorialStepIndex).toBe(0);
+    expect(useGameStore.getState().replayFrames).toHaveLength(1);
+
+    gameStore.rollLocalDice(6);
+    expect(useGameStore.getState().replayFrames).toHaveLength(2);
+    gameStore.moveLocalToken(0);
+    expect(useGameStore.getState().replayFrames).toHaveLength(3);
+
+    gameStore.clearMatch();
+    expect(useGameStore.getState().matchState).toBeNull();
+    expect(useGameStore.getState().isTutorial).toBe(false);
+    expect(useGameStore.getState().replayFrames).toEqual([]);
+  });
+
+  it('renders floating emote bubbles on PlayerHudCard, Interactive Tutorial + AI tiers in LobbyPage, and MatchReplayModal', () => {
+    const rules = createRulesConfig('classic', 2);
+    const base = initializeGame({
+      matchId: 'ui-p7',
+      rules,
+      seats: [
+        { userId: 'u1', displayName: 'Alice', isBot: false },
+        { userId: 'u2', displayName: 'Vortex Bot', isBot: true },
+      ],
+    });
+    const frames = createInitialReplayFrames(base);
+
+    render(
+      <MemoryRouter>
+        <PlayerHudCard
+          player={base.players[0]!}
+          isCurrentTurn={true}
+          tokensToWin={4}
+          activeEmote="GG!"
+        />
+        <LobbyPage />
+        <MatchReplayModal
+          open={true}
+          onClose={() => {}}
+          frames={frames}
+          currentState={base}
+          boardTheme="ivory"
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('GG!')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /interactive tutorial/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /master/i })).toBeInTheDocument();
+    expect(screen.getByText(/match replay & mvp summary/i)).toBeInTheDocument();
+  });
+});

@@ -151,6 +151,33 @@ export const FINISH_TARGET_COORDS: Record<PlayerColor, GridCoord> = {
   blue: { row: 7.85, col: 7 },
 };
 
+export const FINISH_SLOT_COORDS: Record<PlayerColor, readonly GridCoord[]> = {
+  red: [
+    { row: 6.35, col: 5.84 },
+    { row: 6.78, col: 6.08 },
+    { row: 7.22, col: 6.08 },
+    { row: 7.65, col: 5.84 },
+  ],
+  green: [
+    { row: 5.84, col: 6.35 },
+    { row: 6.08, col: 6.78 },
+    { row: 6.08, col: 7.22 },
+    { row: 5.84, col: 7.65 },
+  ],
+  yellow: [
+    { row: 6.35, col: 8.16 },
+    { row: 6.78, col: 7.92 },
+    { row: 7.22, col: 7.92 },
+    { row: 7.65, col: 8.16 },
+  ],
+  blue: [
+    { row: 8.16, col: 6.35 },
+    { row: 7.92, col: 6.78 },
+    { row: 7.92, col: 7.22 },
+    { row: 8.16, col: 7.65 },
+  ],
+};
+
 export function getSeatColorsForCount(count: PlayerCount): PlayerColor[] {
   if (count === 2) return ['red', 'yellow'];
   if (count === 3) return ['red', 'green', 'yellow'];
@@ -184,6 +211,11 @@ export function isSafeProgress(
   return isSafeTrackIndex(trackIndex, rules);
 }
 
+export function getFinishSlotGridCoord(color: PlayerColor, tokenIndex: number): GridCoord {
+  const finishSlots = FINISH_SLOT_COORDS[color];
+  return finishSlots[tokenIndex % finishSlots.length] ?? FINISH_TARGET_COORDS[color];
+}
+
 export function getTokenGridCoord(
   color: PlayerColor,
   tokenIndex: number,
@@ -202,4 +234,17 @@ export function getTokenGridCoord(
     return HOME_COLUMN_COORDS[color][stretchIdx] ?? FINISH_TARGET_COORDS[color];
   }
   return FINISH_TARGET_COORDS[color];
+}
+
+export function getMoveStepProgressPath(fromProgress: number, toProgress: number): number[] {
+  if (fromProgress === toProgress) return [];
+  if (fromProgress < 0 || toProgress < 0 || toProgress < fromProgress) {
+    return [toProgress];
+  }
+  const steps: number[] = [];
+  const limit = Math.min(toProgress - fromProgress, 12);
+  for (let i = 1; i <= limit; i += 1) {
+    steps.push(fromProgress + i);
+  }
+  return steps;
 }

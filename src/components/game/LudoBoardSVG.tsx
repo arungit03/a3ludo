@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  FINISH_PROGRESS,
   HOME_COLUMN_COORDS,
   OUTER_TRACK_COORDS,
   STAR_TRACK_INDICES,
   START_TRACK_INDICES,
+  getFinishSlotGridCoord,
+  getMoveStepProgressPath,
   getTokenGridCoord,
   type EngineMatchState,
   type LegalMove,
@@ -12,6 +15,27 @@ import {
   type TokenState,
 } from '@/game-engine';
 import type { BoardTheme } from '@/stores/settingsStore';
+
+function resolveBoardCoord(color: PlayerColor, tokenIndex: number, progress: number) {
+  return progress >= FINISH_PROGRESS
+    ? getFinishSlotGridCoord(color, tokenIndex)
+    : getTokenGridCoord(color, tokenIndex, progress);
+}
+
+interface ActiveHopAnimation {
+  tokenId: string;
+  xFrames: number[];
+  yFrames: number[];
+  scaleFrames: number[];
+  durationSec: number;
+}
+
+interface CaptureBurstEffect {
+  id: string;
+  x: number;
+  y: number;
+  color: PlayerColor;
+}
 
 const CELL = 40; // 15 * 40 = 600px viewBox
 
@@ -136,6 +160,110 @@ export function LudoBoardSVG({
   onSelectToken,
 }: LudoBoardSVGProps) {
   const [hoveredTokenIdx, setHoveredTokenIdx] = useState<number | null>(null);
+  const [activeHop, setActiveHop] = useState<ActiveHopAnimation | null>(null);
+  const [captureBurst, setCaptureBurst] = useState<CaptureBurstEffect | null>(null);
+  const prevProgressRef = useRef<Map<string, number>>(new Map());
+  const prevMatchIdRef = useRef<string>(matchState.matchId);
+
+  useEffect(() => {
+    if (prevMatchIdRef.current !== matchState.matchId) {
+      prevMatchIdRef.current = matchState.matchId;
+      prevProgressRef.current = new Map();
+    }
+
+    const prevMap = prevProgressRef.current;
+    const nextMap = new Map<string, number>();
+    let detectedHop: ActiveHopAnimation | null = null;
+    let detectedCapture: CaptureBurstEffect | null = null;
+
+    for (const player of matchState.players) {
+      for (const token of player.tokens) {
+        nextMap.set(token.id, token.progress);
+        const oldProg = prevMap.get(token.id);
+        if (
+          animationsEnabled &&
+          oldProg !== undefined &&
+          oldProg >= 0 &&
+          token.progress > oldProg &&
+          token.progress - oldProg <= 6
+        ) {
+          const steps = getMoveStepProgressPath(oldProg, token.progress);
+          const startGrid = resolveBoardCoord(token.color, token.index, oldProg);
+          const startPx = cellCenter(startGrid.row, startGrid.col);
+          const xFrames = [startPx.x];
+          const yFrames = [startPx.y];
+          const scaleFrames = [1];
+
+          for (const stepProg of steps) {
+            const g = resolveBoardCoord(token.color, token.index, stepProg);
+            const pt = cellCenter(g.row, g.col);
+            xFrames.push(pt.x);
+            yFrames.push(pt.y - 3);
+            scaleFrames.push(1.16);
+          }
+          // Settle gently on final square
+          const lastIdx = yFrames.length - 1;
+          yFrames[lastIdx] = (yFrames[lastIdx] ?? startPx.y) + 3;
+          scaleFrames[lastIdx] = 1;
+
+          detectedHop = {
+            tokenId: token.id,
+            xFrames,
+            yFrames,
+            scaleFrames,
+            durationSec: Math.max(0.18, steps.length * 0.085),
+          };
+
+          if (
+            matchState.lastEvent.type === 'TOKEN_MOVED' &&
+            (matchState.lastEvent.capturedCount ?? 0) > 0 &&
+            matchState.lastEvent.color === token.color
+          ) {
+            const endGrid = resolveBoardCoord(token.color, token.index, token.progress);
+            const endPt = cellCenter(endGrid.row, endGrid.col);
+            detectedCapture = {
+              id: `${matchState.version}-${token.id}`,
+              x: endPt.x,
+              y: endPt.y,
+              color: token.color,
+            };
+          }
+        }
+      }
+    }
+
+    prevProgressRef.current = nextMap;
+
+    const hopTimer = detectedHop
+      ? window.setTimeout(() => {
+          setActiveHop(detectedHop);
+        }, 0)
+      : null;
+    const clearHopTimer = detectedHop
+      ? window.setTimeout(() => {
+          setActiveHop(null);
+        }, Math.round(detectedHop.durationSec * 1000) + 60)
+      : null;
+
+    const burstTimer = detectedCapture
+      ? window.setTimeout(() => {
+          setCaptureBurst(detectedCapture);
+        }, 0)
+      : null;
+    const clearBurstTimer = detectedCapture
+      ? window.setTimeout(() => {
+          setCaptureBurst(null);
+        }, 900)
+      : null;
+
+    return () => {
+      if (hopTimer) window.clearTimeout(hopTimer);
+      if (clearHopTimer) window.clearTimeout(clearHopTimer);
+      if (burstTimer) window.clearTimeout(burstTimer);
+      if (clearBurstTimer) window.clearTimeout(clearBurstTimer);
+    };
+  }, [matchState, animationsEnabled]);
+
   const surface = BOARD_SURFACE_THEME[theme] ?? BOARD_SURFACE_THEME.ivory;
   const activePlayer = matchState.players[matchState.currentTurnSeat];
 
@@ -162,16 +290,16 @@ export function LudoBoardSVG({
   const previewStart =
     previewSourceToken && activePlayer
       ? cellCenter(
-          getTokenGridCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).row,
-          getTokenGridCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).col
+          resolveBoardCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).row,
+          resolveBoardCoord(activePlayer.color, previewSourceToken.index, previewSourceToken.progress).col
         )
       : null;
 
   const previewDest =
     previewMove && activePlayer
       ? cellCenter(
-          getTokenGridCoord(activePlayer.color, previewMove.tokenIndex, previewMove.toProgress).row,
-          getTokenGridCoord(activePlayer.color, previewMove.tokenIndex, previewMove.toProgress).col
+          resolveBoardCoord(activePlayer.color, previewMove.tokenIndex, previewMove.toProgress).row,
+          resolveBoardCoord(activePlayer.color, previewMove.tokenIndex, previewMove.toProgress).col
         )
       : null;
 
@@ -187,7 +315,7 @@ export function LudoBoardSVG({
   const allTokens: RenderToken[] = [];
   for (const player of matchState.players) {
     for (const token of player.tokens) {
-      const coord = getTokenGridCoord(player.color, token.index, token.progress);
+      const coord = resolveBoardCoord(player.color, token.index, token.progress);
       const basePos = cellCenter(coord.row, coord.col);
       const legalMove =
         canInteract &&
@@ -447,20 +575,31 @@ export function LudoBoardSVG({
           const palette = COLOR_HEX[token.color];
           const radius = 15.6 * scale;
           const isHighlighted = isInteractive && highlightedTokenIdx === token.index;
+          const hop = activeHop && activeHop.tokenId === token.id ? activeHop : null;
 
           return (
             <motion.g
               key={token.id}
               initial={false}
-              animate={{
-                x,
-                y: isHighlighted ? y - 3 : y,
-                scale: isHighlighted ? 1.15 : isInteractive ? 1.08 : 1,
-              }}
+              animate={
+                hop
+                  ? {
+                      x: hop.xFrames,
+                      y: hop.yFrames,
+                      scale: hop.scaleFrames,
+                    }
+                  : {
+                      x,
+                      y: isHighlighted ? y - 3 : y,
+                      scale: isHighlighted ? 1.15 : isInteractive ? 1.08 : 1,
+                    }
+              }
               transition={
-                animationsEnabled
-                  ? { type: 'spring', stiffness: 360, damping: 24 }
-                  : { duration: 0 }
+                hop
+                  ? { duration: hop.durationSec, ease: 'easeInOut' }
+                  : animationsEnabled
+                    ? { type: 'spring', stiffness: 360, damping: 24 }
+                    : { duration: 0 }
               }
               style={{ cursor: isInteractive ? 'pointer' : 'default' }}
               role={isInteractive ? 'button' : undefined}
@@ -550,6 +689,31 @@ export function LudoBoardSVG({
             </motion.g>
           );
         })}
+        {/* Capture Shockwave FX */}
+        {captureBurst && (
+          <g key={captureBurst.id} pointerEvents="none">
+            <motion.circle
+              cx={captureBurst.x}
+              cy={captureBurst.y}
+              initial={{ r: 10, opacity: 0.95 }}
+              animate={{ r: 38, opacity: 0 }}
+              transition={{ duration: 0.75, ease: 'easeOut' }}
+              fill="none"
+              stroke="#FDE047"
+              strokeWidth={4}
+            />
+            <motion.circle
+              cx={captureBurst.x}
+              cy={captureBurst.y}
+              initial={{ r: 6, opacity: 0.9 }}
+              animate={{ r: 28, opacity: 0 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
+              fill="rgba(239, 68, 68, 0.35)"
+              stroke="#EF4444"
+              strokeWidth={2.5}
+            />
+          </g>
+        )}
       </svg>
     </div>
   );

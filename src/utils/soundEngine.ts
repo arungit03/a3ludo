@@ -64,6 +64,22 @@ class SoundEngine {
     this.playTone(640, 0.09, 'sine', 0.05, 0.16);
   }
 
+  playStepHop(step = 0) {
+    const pitch = Math.min(760, 440 + step * 35);
+    this.playTone(pitch, 0.045, 'sine', 0, 0.12);
+  }
+
+  playTokenFinish() {
+    this.playTone(587.33, 0.1, 'triangle', 0, 0.22);
+    this.playTone(783.99, 0.12, 'triangle', 0.08, 0.24);
+    this.playTone(1046.5, 0.2, 'triangle', 0.16, 0.26);
+  }
+
+  playForfeit() {
+    this.playTone(300, 0.11, 'sawtooth', 0, 0.16);
+    this.playTone(210, 0.18, 'sawtooth', 0.09, 0.18);
+  }
+
   playTokenCapture() {
     this.playTone(520, 0.11, 'sawtooth', 0, 0.22);
     this.playTone(340, 0.14, 'sawtooth', 0.08, 0.22);

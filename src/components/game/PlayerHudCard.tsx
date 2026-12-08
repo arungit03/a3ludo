@@ -50,6 +50,7 @@ interface PlayerHudCardProps {
   rankNumber?: number;
   secondsRemaining?: number;
   turnTimeoutSeconds?: number;
+  activeEmote?: string | null;
 }
 
 export function PlayerHudCard({
@@ -59,6 +60,7 @@ export function PlayerHudCard({
   rankNumber,
   secondsRemaining,
   turnTimeoutSeconds = 30,
+  activeEmote,
 }: PlayerHudCardProps) {
   const palette = COLOR_BADGE[player.color];
   const finishedCount = player.tokens.filter((t) => t.progress >= FINISH_PROGRESS).length;
@@ -75,6 +77,14 @@ export function PlayerHudCard({
           : 'bg-[#1B1044]/82 border-indigo-300/20 hover:border-indigo-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
       }`}
     >
+      {activeEmote && (
+        <div
+          role="status"
+          className="animate-scale-in absolute -top-2.5 right-2.5 z-20 max-w-[140px] truncate rounded-full border border-amber-200/75 bg-gradient-to-b from-amber-300 to-amber-400 px-2.5 py-0.5 text-[10px] font-black text-[#1F1206] shadow-md"
+        >
+          {activeEmote}
+        </div>
+      )}
       <div className="flex items-start sm:items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
           <div className="hidden sm:block shrink-0">

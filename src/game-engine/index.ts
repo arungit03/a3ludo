@@ -6,3 +6,5 @@ export * from './validation';
 export * from './winner';
 export * from './movement';
 export * from './bot';
+export * from './replay';
+export * from './tutorial';
