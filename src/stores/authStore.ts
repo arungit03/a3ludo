@@ -102,6 +102,12 @@ export function formatAuthErrorMessage(rawMessage: string): string {
   if (lower.includes('auth/popup-closed-by-user')) {
     return 'Google sign-in popup was closed before completing authentication.';
   }
+  if (lower.includes('auth/popup-blocked')) {
+    return 'Google sign-in popup was blocked by your browser. Allow popups for this site and try again.';
+  }
+  if (lower.includes('auth/cancelled-popup-request')) {
+    return 'Another Google sign-in popup is already open. Complete or close it and try again.';
+  }
   if (lower.includes('auth/network-request-failed')) {
     return 'Network error while reaching Firebase Auth. Check your internet connection.';
   }
@@ -670,7 +676,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!services) {
       return {
         ok: false,
-        error: 'Google Sign-In requires Firebase credentials in .env.',
+        error:
+          'Google Sign-In requires VITE_FIREBASE_* credentials in .env. Save .env, restart Vite (or clear any cached Service Worker), or set VITE_FIREBASE_* env vars in your hosting build.',
       };
     }
     set({ isLoading: true, error: null });

@@ -52,6 +52,12 @@
           { "key": "Cache-Control", "value": "public, max-age=300" },
           { "key": "Access-Control-Allow-Origin", "value": "*" }
         ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
+        ]
       }
     ],
     "rewrites": [
