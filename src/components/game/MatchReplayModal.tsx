@@ -118,8 +118,8 @@ export function MatchReplayModal({
           </div>
 
           <div className="lg:col-span-5 space-y-3">
-            <div className="rounded-2xl bg-[#0F072B]/90 border border-indigo-300/25 p-3.5 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-indigo-100">
+            <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/25 p-3.5 space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold text-violet-100">
                 <span>Turn {activeFrame.turnNumber}</span>
                 <span className="font-mono-code text-amber-300">
                   {boundedCursor + 1} / {safeFrames.length}
@@ -200,7 +200,7 @@ export function MatchReplayModal({
             </div>
 
             {highlights.length > 0 && (
-              <div className="rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3 space-y-2">
+              <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/25 p-3 space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   Key Highlights
                 </p>
@@ -216,7 +216,7 @@ export function MatchReplayModal({
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold cursor-pointer transition-colors ${
                         boundedCursor === index
                           ? 'border-amber-300 bg-amber-400/25 text-amber-100'
-                          : 'border-indigo-300/25 bg-[#190D42] text-indigo-100 hover:border-indigo-300/55'
+                          : 'border-violet-300/25 bg-[#2A0E5E] text-violet-100 hover:border-violet-300/55'
                       }`}
                     >
                       {(frame.event.capturedCount ?? 0) > 0 ? (
@@ -231,20 +231,20 @@ export function MatchReplayModal({
               </div>
             )}
 
-            <div className="rounded-2xl bg-[#0F072B]/90 border border-indigo-300/20 p-3 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+            <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/25 p-3 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-violet-200">
                 Match Stats Breakdown
               </p>
               <div className="space-y-1.5 text-xs">
                 {mvpStats.map((row) => (
                   <div
                     key={row.seatIndex}
-                    className="flex items-center justify-between rounded-xl bg-[#160B3C]/90 px-2.5 py-1.5"
+                    className="flex items-center justify-between rounded-xl bg-[#290D5C]/90 px-2.5 py-1.5"
                   >
                     <span className="font-bold text-white truncate max-w-[110px]">
                       {row.displayName}
                     </span>
-                    <span className="font-mono-code text-[11px] text-indigo-200">
+                    <span className="font-mono-code text-[11px] text-violet-200">
                       {row.rollsCount}R &bull; {row.sixesCount}x6 &bull; {row.capturesCount}KO
                     </span>
                   </div>

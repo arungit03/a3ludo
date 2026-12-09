@@ -29,8 +29,28 @@
   }
 
   ::selection {
-    background: #b99aff;
-    color: #160a2a;
+    background: #c084fc;
+    color: #12052c;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(168, 85, 247, 0.55) rgba(20, 6, 46, 0.5);
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgba(18, 5, 44, 0.55);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(168, 85, 247, 0.65), rgba(192, 38, 211, 0.6));
+    border-radius: 9999px;
   }
 }
 
@@ -132,18 +152,39 @@
 }
 
 .gradient-arena-btn {
+  position: relative;
+  overflow: hidden;
   background: var(--grad-arena);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 12px 28px -10px rgba(124, 58, 237, 0.95);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 0 rgba(46, 10, 92, 0.35),
+    0 12px 30px -10px rgba(147, 51, 234, 0.92);
+}
+
+.gradient-arena-btn::after,
+.gradient-gold-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+  transition: left 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.gradient-arena-btn:hover:not(:disabled)::after,
+.gradient-gold-btn:hover:not(:disabled)::after {
+  left: 140%;
 }
 
 .gradient-arena-btn:hover:not(:disabled) {
-  filter: brightness(1.14);
+  filter: brightness(1.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 16px 34px -12px rgba(139, 92, 246, 0.98);
-  transform: translateY(-3px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 18px 36px -12px rgba(168, 85, 247, 0.98);
+  transform: translateY(-2px);
 }
 
 .gradient-arena-btn:active:not(:disabled) {
@@ -152,22 +193,27 @@
 }
 
 .gradient-gold-btn {
+  position: relative;
+  overflow: hidden;
   background: var(--grad-gold);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 10px 26px -10px rgba(251, 191, 36, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2px 0 rgba(146, 64, 14, 0.25),
+    0 10px 28px -10px rgba(251, 191, 36, 0.85);
 }
 
 .gradient-gold-btn:hover:not(:disabled) {
-  filter: brightness(1.12);
-  transform: translateY(-3px);
+  filter: brightness(1.1);
+  transform: translateY(-2px);
 }
 
 .arena-landing-hero {
   background:
-    radial-gradient(ellipse 72% 96% at 80% 42%, rgba(147, 51, 234, 0.44), transparent 76%),
-    radial-gradient(ellipse 52% 70% at 8% 8%, rgba(192, 38, 211, 0.25), transparent 74%),
+    radial-gradient(rgba(233, 213, 255, 0.065) 1px, transparent 1px),
+    radial-gradient(ellipse 72% 96% at 80% 42%, rgba(147, 51, 234, 0.46), transparent 76%),
+    radial-gradient(ellipse 52% 70% at 8% 8%, rgba(192, 38, 211, 0.26), transparent 74%),
     var(--grad-premium-dark);
+  background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%;
 }
 
 @layer base {

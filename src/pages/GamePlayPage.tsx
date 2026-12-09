@@ -874,7 +874,7 @@ export default function GamePlayPage() {
         </div>
 
         {activeTutorial && (
-          <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#281563]/95 via-[#1C104A]/95 to-[#160C3D]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
+          <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#36116E]/95 via-[#250A54]/95 to-[#1B073F]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -886,7 +886,7 @@ export default function GamePlayPage() {
                 {tutorialLessonCompleted ? activeTutorial.completionMessage : activeTutorial.instruction}
               </p>
               {!tutorialLessonCompleted && (
-                <p className="text-[11px] font-semibold text-indigo-200">{activeTutorial.hint}</p>
+                <p className="text-[11px] font-semibold text-violet-200">{activeTutorial.hint}</p>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">

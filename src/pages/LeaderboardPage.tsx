@@ -158,7 +158,7 @@ export default function LeaderboardPage() {
                     </Link>
                     <p className="text-xs text-violet-300 font-medium">@{champ.username} &bull; Lv.{champ.level}</p>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#0F072B]/88 border border-indigo-300/20 p-2 text-[11px]">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#1E0846]/90 border border-violet-300/25 p-2 text-[11px]">
                     <div>
                       <p className="text-violet-300 font-medium">Wins</p>
                       <p className="font-bold text-emerald-300">{champ.wins}</p>

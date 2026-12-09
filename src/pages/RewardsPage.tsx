@@ -188,7 +188,7 @@ export default function RewardsPage() {
                 className={`rounded-xl p-2 sm:p-2.5 text-center border text-xs ${
                   idx === 0 && claimedDailyToday
                     ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
-                    : 'border-indigo-300/20 bg-[#150B3B]/88 text-indigo-100'
+                    : 'border-violet-300/25 bg-[#1F0848]/88 text-violet-100'
                 }`}
               >
                 <p className="text-[10px] font-bold uppercase whitespace-nowrap">{m.day}</p>

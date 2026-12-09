@@ -224,7 +224,7 @@ export default function LandingPage() {
                   <polygon points="60,60 90,60 75,75" fill="#22C55E" />
                   <polygon points="90,60 90,90 75,75" fill="#F59E0B" />
                   <polygon points="60,90 90,90 75,75" fill="#3B82F6" />
-                  <circle cx="75" cy="75" r="9" fill="#0F072B" stroke="#FBBF24" strokeWidth="1.8" />
+                  <circle cx="75" cy="75" r="9" fill="#140530" stroke="#FBBF24" strokeWidth="1.8" />
 
                   <rect x="10" y="70" width="50" height="10" fill="#EF4444" />
                   <rect x="70" y="10" width="10" height="50" fill="#22C55E" />
@@ -258,9 +258,9 @@ export default function LandingPage() {
                 </svg>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0F072B]/90 border border-indigo-300/25 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#20094E]/90 border border-violet-300/35 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-9 w-9 rounded-xl bg-indigo-500/25 border border-indigo-300/40 flex items-center justify-center text-indigo-100">
+                  <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-500/45 to-fuchsia-500/35 border border-violet-300/45 flex items-center justify-center text-white shadow-sm">
                     <Dice5 className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
@@ -290,15 +290,18 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ title, description, Icon }) => (
-              <article key={title} className="flex flex-col gap-4 border-t border-white/10 py-6">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-300/15 bg-violet-400/10 text-violet-200">
+              <article
+                key={title}
+                className="glass-card glass-card-hover rounded-2xl p-6 flex flex-col gap-4"
+              >
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-violet-300/35 bg-gradient-to-br from-violet-500/35 to-fuchsia-500/20 text-violet-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h3 className="font-display text-base font-bold text-white">{title}</h3>
-                  <p className="mt-2 text-sm text-violet-100/80 leading-relaxed">{description}</p>
+                  <p className="mt-2 text-sm text-violet-100/85 leading-relaxed">{description}</p>
                 </div>
               </article>
             ))}
@@ -307,7 +310,7 @@ export default function LandingPage() {
       </section>
 
       {/* How to Play */}
-      <section id="how-to-play" className="py-16 px-4 sm:px-6 bg-[#0E0729]/75 border-t border-indigo-300/15">
+      <section id="how-to-play" className="py-16 px-4 sm:px-6 bg-[#170638]/85 border-t border-violet-300/20">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
@@ -323,12 +326,15 @@ export default function LandingPage() {
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((step) => (
-              <article key={step.num} className="border-t border-white/10 pt-5">
-                <span className="font-display text-3xl font-extrabold text-violet-300">
+              <article
+                key={step.num}
+                className="glass-card glass-card-hover rounded-2xl p-5 flex flex-col gap-2"
+              >
+                <span className="inline-flex w-fit items-center rounded-lg bg-amber-400/15 border border-amber-300/35 px-2.5 py-0.5 font-display text-xl font-black text-amber-300">
                   {step.num}
                 </span>
-                <h3 className="mt-2 font-display text-base font-bold text-white">{step.title}</h3>
-                <p className="mt-2 text-sm text-violet-100/80 leading-relaxed">{step.text}</p>
+                <h3 className="mt-1 font-display text-base font-bold text-white">{step.title}</h3>
+                <p className="text-sm text-violet-100/85 leading-relaxed">{step.text}</p>
               </article>
             ))}
           </div>

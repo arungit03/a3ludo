@@ -208,9 +208,9 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="space-y-2 rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 p-4">
+            <div className="space-y-2 rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-display font-bold text-indigo-200">
+                <span className="font-display font-bold text-violet-200">
                   SEASON XP &bull; LEVEL {xpProgress.level}
                 </span>
                 <span className="font-mono-code font-semibold text-white">
@@ -218,7 +218,7 @@ export default function DashboardPage() {
                 </span>
               </div>
               <div
-                className="h-3 w-full overflow-hidden rounded-full bg-[#09041D] border border-indigo-300/25 p-0.5"
+                className="h-3 w-full overflow-hidden rounded-full bg-[#130530] border border-violet-300/30 p-0.5"
                 role="progressbar"
                 aria-valuenow={xpProgress.percent}
                 aria-valuemin={0}
@@ -226,7 +226,7 @@ export default function DashboardPage() {
                 aria-label="Player XP progress"
               >
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-violet-400 via-fuchsia-500 to-amber-400 shadow-[0_0_12px_rgba(192,132,252,0.85)] transition-all duration-500"
                   style={{ width: `${xpProgress.percent}%` }}
                 />
               </div>
@@ -245,7 +245,7 @@ export default function DashboardPage() {
                   <span>{formatCoins(profile.coins)}</span>
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 px-3.5 py-2 text-right">
+              <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 px-3.5 py-2 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <p className="text-[10px] font-bold uppercase text-violet-300">Win Rate</p>
                 <p className="font-display text-xl font-black text-white">
                   {stats?.winRate ?? 0}%
@@ -268,7 +268,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Card variant="interactive" glow="indigo" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200 shrink-0">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-500/40 to-fuchsia-500/20 border border-violet-300/45 flex items-center justify-center text-violet-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
                 <PlusCircle className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -283,7 +283,7 @@ export default function DashboardPage() {
 
           <Card variant="interactive" glow="purple" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-purple-500/25 border border-purple-400/45 flex items-center justify-center text-purple-200 shrink-0">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-500/40 to-violet-600/25 border border-purple-300/45 flex items-center justify-center text-purple-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
                 <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -298,7 +298,7 @@ export default function DashboardPage() {
 
           <Card variant="interactive" glow="amber" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400/30 to-orange-500/20 border border-amber-300/45 flex items-center justify-center text-amber-200 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
                 <Trophy className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
               <div className="min-w-0">
