@@ -33,7 +33,7 @@ import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
 import { DiceRoller } from '@/components/game/DiceRoller';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
 import { MatchReplayModal } from '@/components/game/MatchReplayModal';
-import { TUTORIAL_LESSONS, chooseBotMove, computeMatchMvpStats } from '@/game-engine';
+import { TUTORIAL_LESSONS, chooseBotMove, computeMatchMvpStats, type PlayerColor } from '@/game-engine';
 import { createQuickDemoMatch, useGameStore } from '@/stores/gameStore';
 import { useAuthStore } from '@/stores/authStore';
 import { BOARD_THEME_META, useSettingsStore } from '@/stores/settingsStore';
@@ -57,6 +57,9 @@ interface DisplayChatMsg {
   content: string;
   timestamp: string;
 }
+
+const DICE_ROLL_DURATION_MS = 2500;
+const DICE_RESULT_HOLD_MS = 2000;
 
 const QUICK_REACTIONS = [
   { label: 'Nice!', phrase: 'Nice roll!', Icon: ThumbsUp, tone: 'text-amber-300' },
@@ -103,9 +106,16 @@ export default function GamePlayPage() {
   const pushToast = useToastStore((s) => s.pushToast);
 
   const lastSoundVersionRef = useRef<number>(-1);
+  const lastHandoffVersionRef = useRef<number>(-1);
+  const humanRollTimerRef = useRef<number | null>(null);
   const emoteTimersRef = useRef<Map<number, number>>(new Map());
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [turnHandoff, setTurnHandoff] = useState<{
+    active: boolean;
+    holderColor: PlayerColor | null;
+    holderName: string;
+  }>({ active: false, holderColor: null, holderName: '' });
   const [realtimeConnected, setRealtimeConnected] = useState(true);
   const [chatOpenMobile, setChatOpenMobile] = useState(false);
   const [rightTab, setRightTab] = useState<'chat' | 'log'>('chat');
@@ -265,26 +275,103 @@ export default function GamePlayPage() {
   }, [matchState, isOnline, mySeatIndex, timeoutLocalTurn]);
 
   useEffect(() => {
+    return () => {
+      if (humanRollTimerRef.current !== null) {
+        window.clearTimeout(humanRollTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Hold the landed dice result cleanly for 2.0s before handing dice control to the opponent
+  useEffect(() => {
+    if (!matchState) return;
+    if (lastHandoffVersionRef.current === matchState.version) return;
+    lastHandoffVersionRef.current = matchState.version;
+
+    const evt = matchState.lastEvent;
+    const isOpponentPass =
+      matchState.phase === 'ROLL' &&
+      evt.seatIndex !== matchState.currentTurnSeat &&
+      (evt.type === 'NO_LEGAL_MOVES' ||
+        evt.type === 'TRIPLE_SIX_FORFEIT' ||
+        evt.type === 'TOKEN_MOVED');
+
+    if (!isOpponentPass || !animationsEnabled) {
+      const clearTimer = window.setTimeout(() => {
+        setTurnHandoff({ active: false, holderColor: null, holderName: '' });
+      }, 0);
+      return () => window.clearTimeout(clearTimer);
+    }
+
+    const passer = matchState.players[evt.seatIndex];
+    const showTimer = window.setTimeout(() => {
+      setTurnHandoff({
+        active: true,
+        holderColor: evt.color,
+        holderName: passer?.displayName ?? 'Player',
+      });
+    }, 0);
+    const releaseTimer = window.setTimeout(() => {
+      setTurnHandoff({ active: false, holderColor: null, holderName: '' });
+    }, DICE_RESULT_HOLD_MS);
+
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(releaseTimer);
+    };
+  }, [matchState, animationsEnabled]);
+
+  useEffect(() => {
     if (!matchState || matchState.phase === 'FINISHED') return;
+    if (turnHandoff.active) return;
     const active = matchState.players[matchState.currentTurnSeat];
     if (!active?.isBot) return;
 
     if (isOnline && mySeatIndex !== 0) return;
 
-    const delay = matchState.phase === 'ROLL' ? (animationsEnabled ? 520 : 80) : 420;
-    let rollStartTimer: number | null = null;
-    if (matchState.phase === 'ROLL' && animationsEnabled) {
-      rollStartTimer = window.setTimeout(() => setRolling(true), 40);
+    if (matchState.phase === 'ROLL') {
+      const isBonusRepeatRoll =
+        animationsEnabled &&
+        matchState.lastEvent.type === 'TOKEN_MOVED' &&
+        matchState.lastEvent.seatIndex === active.seatIndex;
+      const windupDelay = isBonusRepeatRoll ? 900 : 0;
+      const rollDuration = animationsEnabled ? DICE_ROLL_DURATION_MS : 60;
+
+      let rollStartTimer: number | null = null;
+      let finishTimer: number | null = null;
+
+      rollStartTimer = window.setTimeout(() => {
+        if (animationsEnabled) {
+          setRolling(true);
+        }
+        finishTimer = window.setTimeout(() => {
+          if (!isOnline) {
+            runBotStep(botDifficulty);
+          } else {
+            const startedAt = Date.now();
+            void rollOnlineDice(matchState.matchId, matchState.version)
+              .catch(() => {})
+              .finally(() => {
+                const elapsed = Date.now() - startedAt;
+                const remaining = Math.max(0, rollDuration - elapsed);
+                window.setTimeout(() => setRolling(false), remaining);
+              });
+          }
+        }, rollDuration);
+      }, windupDelay);
+
+      return () => {
+        if (rollStartTimer !== null) window.clearTimeout(rollStartTimer);
+        if (finishTimer !== null) window.clearTimeout(finishTimer);
+        setRolling(false);
+      };
     }
 
+    const moveDelay = animationsEnabled ? DICE_RESULT_HOLD_MS : 60;
     const timer = window.setTimeout(() => {
       if (!isOnline) {
         runBotStep(botDifficulty);
-      } else if (matchState.phase === 'ROLL') {
-        void rollOnlineDice(matchState.matchId, matchState.version)
-          .catch(() => {})
-          .finally(() => setRolling(false));
-      } else if (matchState.phase === 'MOVE') {
+      } else {
         const chosen = chooseBotMove(matchState, botDifficulty) ?? legalMoves[0];
         if (chosen) {
           void moveOnlineToken(
@@ -294,15 +381,19 @@ export default function GamePlayPage() {
           ).catch(() => {});
         }
       }
-    }, delay);
-    return () => {
-      if (rollStartTimer !== null) window.clearTimeout(rollStartTimer);
-      window.clearTimeout(timer);
-      if (matchState.phase === 'ROLL') {
-        setRolling(false);
-      }
-    };
-  }, [matchState, isOnline, mySeatIndex, legalMoves, runBotStep, botDifficulty, animationsEnabled, setRolling]);
+    }, moveDelay);
+    return () => window.clearTimeout(timer);
+  }, [
+    matchState,
+    turnHandoff.active,
+    isOnline,
+    mySeatIndex,
+    legalMoves,
+    runBotStep,
+    botDifficulty,
+    animationsEnabled,
+    setRolling,
+  ]);
 
   useEffect(() => {
     if (!matchState) return;
@@ -377,8 +468,62 @@ export default function GamePlayPage() {
       (!isOnline || mySeatIndex === activePlayer.seatIndex)
   );
 
-  const canRoll = Boolean(matchState && isHumanTurn && matchState.phase === 'ROLL');
+  const canRoll = Boolean(
+    matchState && isHumanTurn && matchState.phase === 'ROLL' && !turnHandoff.active
+  );
   const canMove = Boolean(matchState && isHumanTurn && matchState.phase === 'MOVE');
+
+  const triggerHumanRoll = useCallback(() => {
+    if (!matchState || !canRoll || isRolling || turnHandoff.active) return;
+    setRolling(true);
+    const rollDuration = animationsEnabled ? DICE_ROLL_DURATION_MS : 20;
+
+    if (!isOnline) {
+      if (humanRollTimerRef.current !== null) {
+        window.clearTimeout(humanRollTimerRef.current);
+      }
+      humanRollTimerRef.current = window.setTimeout(() => {
+        humanRollTimerRef.current = null;
+        rollLocalDice(activeTutorial?.requiredDice);
+      }, rollDuration);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const actionId = createActionId('roll');
+    void rollOnlineDice(matchState.matchId, matchState.version, actionId)
+      .catch((err) => {
+        pushToast({
+          title: 'Roll rejected',
+          description: err instanceof Error ? err.message : 'Please resync match.',
+          variant: 'warning',
+        });
+        void resyncOnlineMatch();
+      })
+      .finally(() => {
+        const elapsed = Date.now() - startedAt;
+        const remaining = Math.max(0, rollDuration - elapsed);
+        if (humanRollTimerRef.current !== null) {
+          window.clearTimeout(humanRollTimerRef.current);
+        }
+        humanRollTimerRef.current = window.setTimeout(() => {
+          humanRollTimerRef.current = null;
+          setRolling(false);
+        }, remaining);
+      });
+  }, [
+    matchState,
+    canRoll,
+    isRolling,
+    turnHandoff.active,
+    animationsEnabled,
+    isOnline,
+    activeTutorial,
+    setRolling,
+    rollLocalDice,
+    pushToast,
+    resyncOnlineMatch,
+  ]);
 
   // Auto-Move when there is only 1 effective legal option (single move or all options inside yard -1)
   useEffect(() => {
@@ -401,9 +546,9 @@ export default function GamePlayPage() {
           actionId
         ).catch(() => {});
       }
-    }, 420);
+    }, animationsEnabled ? 950 : 60);
     return () => window.clearTimeout(timer);
-  }, [matchState, canMove, autoMoveSingle, isTutorial, isRolling, legalMoves, isOnline, moveLocalToken]);
+  }, [matchState, canMove, autoMoveSingle, isTutorial, isRolling, animationsEnabled, legalMoves, isOnline, moveLocalToken]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -413,17 +558,7 @@ export default function GamePlayPage() {
 
       if (e.code === 'Space' && canRoll && !isRolling) {
         e.preventDefault();
-        setRolling(true);
-        if (!isOnline) {
-          window.setTimeout(() => {
-            rollLocalDice(activeTutorial?.requiredDice);
-          }, animationsEnabled ? 220 : 20);
-        } else {
-          const actionId = createActionId('roll');
-          void rollOnlineDice(matchState.matchId, matchState.version, actionId).finally(() =>
-            setRolling(false)
-          );
-        }
+        triggerHumanRoll();
         return;
       }
 
@@ -447,13 +582,10 @@ export default function GamePlayPage() {
     canMove,
     isRolling,
     isOnline,
-    animationsEnabled,
     matchState,
     legalMoves,
-    activeTutorial,
-    rollLocalDice,
+    triggerHumanRoll,
     moveLocalToken,
-    setRolling,
   ]);
 
   if (!matchState || !activePlayer) {
@@ -470,27 +602,7 @@ export default function GamePlayPage() {
   }
 
   const handleDiceClick = () => {
-    if (!canRoll || isRolling) return;
-    setRolling(true);
-
-    if (!isOnline) {
-      window.setTimeout(() => {
-        rollLocalDice(activeTutorial?.requiredDice);
-      }, animationsEnabled ? 560 : 20);
-      return;
-    }
-
-    const actionId = createActionId('roll');
-    void rollOnlineDice(matchState.matchId, matchState.version, actionId)
-      .catch((err) => {
-        pushToast({
-          title: 'Roll rejected',
-          description: err instanceof Error ? err.message : 'Please resync match.',
-          variant: 'warning',
-        });
-        void resyncOnlineMatch();
-      })
-      .finally(() => setRolling(false));
+    triggerHumanRoll();
   };
 
   const handleSelectToken = (tokenIdx: number) => {
@@ -623,13 +735,17 @@ export default function GamePlayPage() {
   const diceLabel =
     matchState.phase === 'FINISHED'
       ? 'Match Finished'
-      : activePlayer.isBot
-        ? `${activePlayer.displayName} Thinking`
-        : !isHumanTurn
-          ? `Waiting for ${activePlayer.displayName}`
-          : matchState.phase === 'ROLL'
-            ? `Roll (${activePlayer.displayName})`
-            : `Select Token (${matchState.diceValue})`;
+      : turnHandoff.active
+        ? `Passing to ${activePlayer.displayName}...`
+        : activePlayer.isBot
+          ? matchState.phase === 'MOVE'
+            ? `${activePlayer.displayName} rolled ${matchState.diceValue}`
+            : `${activePlayer.displayName} Rolling`
+          : !isHumanTurn
+            ? `Waiting for ${activePlayer.displayName}`
+            : matchState.phase === 'ROLL'
+              ? `Roll (${activePlayer.displayName})`
+              : `Select Token (${matchState.diceValue})`;
 
   return (
     <AppShell hideMobileNav>
@@ -895,9 +1011,14 @@ export default function GamePlayPage() {
             <Card variant="glass" padding="sm" className="sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3">
               <DiceRoller
                 value={matchState.diceValue}
-                activeColor={activePlayer.color}
+                activeColor={
+                  turnHandoff.active && turnHandoff.holderColor
+                    ? turnHandoff.holderColor
+                    : activePlayer.color
+                }
                 canRoll={canRoll}
                 isRolling={isRolling}
+                isHandoff={turnHandoff.active}
                 animationsEnabled={animationsEnabled}
                 label={diceLabel}
                 onRoll={handleDiceClick}

@@ -67,6 +67,7 @@ interface DiceRollerProps {
   activeColor: PlayerColor;
   canRoll: boolean;
   isRolling: boolean;
+  isHandoff?: boolean;
   animationsEnabled: boolean;
   label: string;
   onRoll: () => void;
@@ -137,6 +138,7 @@ export function DiceRoller({
   activeColor,
   canRoll,
   isRolling,
+  isHandoff = false,
   animationsEnabled,
   label,
   onRoll,
@@ -144,12 +146,12 @@ export function DiceRoller({
   const [scrambleFace, setScrambleFace] = useState<number>(value ?? 5);
   const [landBurstKey, setLandBurstKey] = useState<number>(0);
 
-  // Rapidly cycle visible face value while rolling
+  // Smoothly cycle visible face value across the 2.5s roll
   useEffect(() => {
     if (!isRolling) return;
     const interval = window.setInterval(() => {
       setScrambleFace((prev) => ((prev % 6) + 1));
-    }, 80);
+    }, 180);
     return () => window.clearInterval(interval);
   }, [isRolling]);
 
@@ -220,11 +222,11 @@ export function DiceRoller({
 
         <button
           type="button"
-          disabled={!canRoll || isRolling}
+          disabled={!canRoll || isRolling || isHandoff}
           onClick={onRoll}
-          aria-label={canRoll ? 'Roll dice' : label}
+          aria-label={canRoll && !isHandoff ? 'Roll dice' : label}
           className={`ludo-dice-scene relative flex flex-col items-center justify-center p-1 sm:p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-[22px] sm:rounded-[26px] ${
-            canRoll ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : 'cursor-default'
+            canRoll && !isHandoff ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : 'cursor-default'
           }`}
         >
           <div
@@ -268,22 +270,24 @@ export function DiceRoller({
           <p className="font-display text-base sm:text-lg font-black tracking-wider text-white uppercase truncate">
             {isRolling
               ? 'ROLLING...'
-              : canRoll
-                ? 'ROLL DICE'
-                : value !== null
-                  ? `Rolled ${value}`
-                  : label}
+              : isHandoff && value !== null
+                ? `Rolled ${value}`
+                : canRoll
+                  ? 'ROLL DICE'
+                  : value !== null
+                    ? `Rolled ${value}`
+                    : label}
           </p>
-          {value === 6 && !canRoll && !isRolling && (
+          {value === 6 && !canRoll && !isRolling && !isHandoff && (
             <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 uppercase animate-pulse">
               Bonus Turn
             </span>
           )}
         </div>
-        <p className="text-xs font-medium text-indigo-200/90 leading-snug">
+        <p className="text-xs font-medium text-violet-200/90 leading-snug">
           {isRolling
-            ? 'Tumbling dice cube...'
-            : canRoll
+            ? 'Rolling dice (2.5s)...'
+            : canRoll && !isHandoff
               ? 'Click dice or press [Space]'
               : label}
         </p>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   TUTORIAL_LESSONS,
   appendReplayFrame,
@@ -20,6 +20,7 @@ import { PlayerHudCard } from '@/components/game/PlayerHudCard';
 import { MatchReplayModal } from '@/components/game/MatchReplayModal';
 import { DiceRoller } from '@/components/game/DiceRoller';
 import LobbyPage from '@/pages/LobbyPage';
+import GamePlayPage from '@/pages/GamePlayPage';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useGameStore } from '@/stores/gameStore';
 
@@ -219,5 +220,70 @@ describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', 
     const cube = container.querySelector('.ludo-dice-cube') as HTMLElement;
     expect(cube).not.toHaveClass('is-rolling');
     expect(cube.style.transform).toContain('rotateY(180deg)');
+  });
+
+  it('enforces 2.5s dice rolling animation followed by 2.0s result display before passing turn to opponent', () => {
+    vi.useFakeTimers();
+    const cryptoSpy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+      (arr as Uint32Array)[0] = 1; // Forces roll value = (1 % 6) + 1 = 2 (no legal moves from yard)
+      return arr;
+    });
+
+    try {
+      useSettingsStore.setState({ animationsEnabled: true });
+      useGameStore.getState().startLocalMatch({
+        mode: 'pass_and_play',
+        rules: createRulesConfig('classic', 2),
+        seats: [
+          { displayName: 'Alice', isBot: false },
+          { displayName: 'Bob', isBot: false },
+        ],
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/play/local']}>
+          <Routes>
+            <Route path="/play/:matchId" element={<GamePlayPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      // Start roll
+      fireEvent.click(screen.getByRole('button', { name: /roll dice/i }));
+      expect(screen.getByText('ROLLING...')).toBeInTheDocument();
+
+      // At 2.0s, die must still be rolling
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.getByText('ROLLING...')).toBeInTheDocument();
+
+      // At 2.5s total, die settles onto Rolled 2 and begins 2.0s result hold before Bob's turn
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+      expect(screen.getByText('Rolled 2')).toBeInTheDocument();
+      expect(screen.getByText(/passing to bob/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /roll dice/i })).not.toBeInTheDocument();
+
+      // Still holding result after 1.5s
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.queryByRole('button', { name: /roll dice/i })).not.toBeInTheDocument();
+
+      // After full 2.0s result window, dice passes to Bob
+      act(() => {
+        vi.advanceTimersByTime(550);
+      });
+      expect(screen.getByRole('button', { name: /roll dice/i })).toBeInTheDocument();
+      expect(screen.getByText('ROLL DICE')).toBeInTheDocument();
+    } finally {
+      cryptoSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
