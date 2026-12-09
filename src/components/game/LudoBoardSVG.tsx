@@ -42,12 +42,12 @@ const CELL = 40; // 15 * 40 = 600px viewBox
 
 const COLOR_HEX: Record<
   PlayerColor,
-  { fill: string; bright: string; dark: string; light: string }
+  { fill: string; bright: string; dark: string; light: string; glow: string }
 > = {
-  red: { fill: '#EF2B3A', bright: '#FF6370', dark: '#A31220', light: '#FFE4E6' },
-  green: { fill: '#16C759', bright: '#4ADE80', dark: '#0D8539', light: '#DCFCE7' },
-  yellow: { fill: '#FBBF24', bright: '#FDE047', dark: '#B45309', light: '#FEF9C3' },
-  blue: { fill: '#1D8CF8', bright: '#60A5FA', dark: '#1554B8', light: '#DBEAFE' },
+  red: { fill: '#EF4444', bright: '#FF6B6B', dark: '#B91C1C', light: '#FECACA', glow: 'rgba(239, 68, 68, 0.5)' },
+  green: { fill: '#22C55E', bright: '#4ADE80', dark: '#15803D', light: '#BBF7D0', glow: 'rgba(34, 197, 94, 0.5)' },
+  yellow: { fill: '#FBBF24', bright: '#FDE047', dark: '#B45309', light: '#FEF08A', glow: 'rgba(251, 191, 36, 0.55)' },
+  blue: { fill: '#3B82F6', bright: '#60A5FA', dark: '#1D4ED8', light: '#BFDBFE', glow: 'rgba(59, 130, 246, 0.5)' },
 };
 
 const BOARD_SURFACE_THEME: Record<
@@ -67,39 +67,39 @@ const BOARD_SURFACE_THEME: Record<
 > = {
   ivory: {
     bgStart: '#FFFFFF',
-    bgEnd: '#F1F5F9',
+    bgEnd: '#F8FAFC',
     trackCell: '#FFFFFF',
-    trackStroke: '#CBD5E1',
+    trackStroke: '#E2E8F0',
     starCell: '#FEF3C7',
     starBorder: '#F59E0B',
     starIcon: '#F59E0B',
     yardInner: '#FFFFFF',
     centerBg: '#FFFFFF',
-    centerCore: '#160738',
+    centerCore: '#0E0727',
   },
   cosmos: {
-    bgStart: '#221249',
-    bgEnd: '#13082D',
-    trackCell: '#2B1859',
-    trackStroke: '#4C2E8A',
-    starCell: '#3F236E',
-    starBorder: '#FBBF24',
-    starIcon: '#FCD34D',
-    yardInner: '#1B0E3B',
-    centerBg: '#190C36',
-    centerCore: '#0E0424',
-  },
-  emerald: {
-    bgStart: '#134A38',
-    bgEnd: '#092B20',
-    trackCell: '#16523F',
-    trackStroke: '#2D7A5E',
-    starCell: '#1F6445',
+    bgStart: '#1E1A46',
+    bgEnd: '#0F0727',
+    trackCell: '#2A2458',
+    trackStroke: '#5B4DB8',
+    starCell: '#3A2F6F',
     starBorder: '#FBBF24',
     starIcon: '#FDE047',
-    yardInner: '#0E382A',
-    centerBg: '#0D3326',
-    centerCore: '#071E16',
+    yardInner: '#1A123E',
+    centerBg: '#170C34',
+    centerCore: '#0A0424',
+  },
+  emerald: {
+    bgStart: '#0E3A2E',
+    bgEnd: '#07221A',
+    trackCell: '#124534',
+    trackStroke: '#2F8F5A',
+    starCell: '#1A4736',
+    starBorder: '#FBBF24',
+    starIcon: '#FDE047',
+    yardInner: '#0C2E23',
+    centerBg: '#0A281E',
+    centerCore: '#05160F',
   },
 };
 
@@ -445,7 +445,7 @@ export function LudoBoardSVG({
   return (
     <div
       data-turn-color={activePlayer?.color ?? 'red'}
-      className="arena-board-frame relative w-full max-w-[min(92vw,344px)] sm:max-w-[480px] lg:max-w-[590px] mx-auto aspect-square select-none p-1.5 sm:p-2.5 rounded-[22px] sm:rounded-[28px]"
+      className="arena-board-frame relative w-full mx-auto aspect-square select-none p-1 sm:p-2 rounded-[22px] sm:rounded-[28px]"
     >
       <svg
         viewBox="0 0 600 600"
@@ -696,28 +696,59 @@ export function LudoBoardSVG({
 
               <ellipse
                 cx={0}
-                cy={4 * scale}
-                rx={radius * 0.96}
-                ry={radius * 0.72}
-                fill="#12052C"
-                fillOpacity={0.34}
+                cy={4.5 * scale}
+                rx={radius * 0.98}
+                ry={radius * 0.78}
+                fill="#050214"
+                fillOpacity={0.42}
               />
 
               <circle
                 cx={0}
-                cy={0}
+                cy={-1 * scale}
                 r={radius}
                 fill={`url(#pawnGrad-${token.color})`}
                 stroke="#FFFFFF"
-                strokeWidth={isInteractive ? 2.6 : 1.8}
+                strokeWidth={isInteractive ? 3 : 2.2}
+                strokeOpacity={0.95}
+                style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))' }}
               />
 
-              <circle cx={0} cy={0} r={radius * 0.6} fill={palette.dark} fillOpacity={0.85} />
+              {/* Inner gem core */}
+              <circle cx={0} cy={-1 * scale} r={radius * 0.62} fill={palette.dark} fillOpacity={0.88} />
+
+              {/* Gem crown facet */}
               <path
-                d={`M${-5.4 * scale} ${3.4 * scale} L${-3.8 * scale} ${-3.2 * scale} L0 ${0.4 * scale} L${3.8 * scale} ${-3.2 * scale} L${5.4 * scale} ${3.4 * scale} Z`}
+                d={`M${-5.6 * scale} ${3.2 * scale} L${-3.8 * scale} ${-3.4 * scale} L0 ${0.2 * scale} L${3.8 * scale} ${-3.4 * scale} L${5.6 * scale} ${3.2 * scale} Z`}
                 fill="#FFFFFF"
-                fillOpacity={0.95}
+                fillOpacity={0.92}
               />
+
+              {/* Top rim highlight */}
+              <ellipse
+                cx={0}
+                cy={-1.5 * scale}
+                rx={radius * 0.78}
+                ry={radius * 0.45}
+                fill="none"
+                stroke="rgba(255,255,255,0.6)"
+                strokeWidth={1}
+                strokeOpacity={0.8}
+              />
+
+              {/* Outer glow ring for interactive tokens */}
+              {isInteractive && (
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={radius * 1.45}
+                  fill="none"
+                  stroke={palette.glow}
+                  strokeWidth={2}
+                  strokeOpacity={0.45}
+                  className={animationsEnabled ? 'animate-pulse-gold' : ''}
+                />
+              )}
             </motion.g>
           );
         })}

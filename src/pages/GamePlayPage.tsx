@@ -749,7 +749,7 @@ export default function GamePlayPage() {
 
   return (
     <AppShell hideMobileNav>
-      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 sm:py-4 space-y-2.5 sm:space-y-4">
+      <div className="mx-auto max-w-[1440px] px-2 py-2 sm:px-6 sm:py-4 space-y-2 sm:space-y-4">
         {isOnline && !realtimeConnected && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100 shadow-glow-amber">
             <span className="flex items-center gap-2 font-semibold">
@@ -769,7 +769,7 @@ export default function GamePlayPage() {
                 type="button"
                 onClick={() => navigate('/lobby')}
                 aria-label="Back to Lobby"
-                className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors cursor-pointer"
+                className="app-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -822,13 +822,13 @@ export default function GamePlayPage() {
                 </span>
               </span>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={cycleBoardTheme}
                   title={`Switch board theme (${BOARD_THEME_META[boardTheme].label})`}
                   aria-label={`Board theme: ${BOARD_THEME_META[boardTheme].label}`}
-                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
                 >
                   <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                   <span className="hidden md:inline">{BOARD_THEME_META[boardTheme].label}</span>
@@ -839,9 +839,9 @@ export default function GamePlayPage() {
                   onClick={() => setAnimationsEnabled(!animationsEnabled)}
                   aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
                   aria-pressed={animationsEnabled}
-                  className="app-icon-button inline-flex h-8 w-8 sm:w-auto sm:h-10 sm:px-3.5 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-9 w-9 sm:w-auto sm:h-10 sm:px-3.5 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-200" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-violet-200" aria-hidden="true" />
                   <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
                 </button>
 
@@ -850,12 +850,12 @@ export default function GamePlayPage() {
                   onClick={toggleSound}
                   aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
                   aria-pressed={soundEnabled}
-                  className="app-icon-button inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer shrink-0"
+                  className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer shrink-0"
                 >
                   {soundEnabled ? (
                     <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
                   ) : (
-                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-300/60" />
+                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-300/60" />
                   )}
                 </button>
 
@@ -864,7 +864,7 @@ export default function GamePlayPage() {
                   onClick={() => setChatOpenMobile((v) => !v)}
                   aria-label="Toggle match chat"
                   aria-expanded={chatOpenMobile}
-                  className="app-icon-button lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer shrink-0"
+                  className="app-icon-button lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer shrink-0"
                 >
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -969,10 +969,10 @@ export default function GamePlayPage() {
           </div>
 
           {/* Center Interactive Ludo Board */}
-          <div className="lg:col-span-6 relative flex flex-col items-center gap-6">
+          <div className="lg:col-span-6 relative flex flex-col items-center gap-2 sm:gap-4 w-full">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[90%] w-[94%] rounded-full bg-gradient-to-tr from-sky-500/22 via-indigo-500/26 to-fuchsia-500/24 blur-[80px]"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[90%] w-[94%] rounded-full bg-gradient-to-tr from-violet-500/25 via-purple-500/28 to-fuchsia-500/24 blur-[80px]"
             />
             {callout && (
               <div
@@ -982,13 +982,13 @@ export default function GamePlayPage() {
                     ? 'border-rose-300/75 bg-rose-600/95 text-white'
                     : callout.tone === 'gold'
                       ? 'border-amber-200/80 bg-gradient-to-b from-amber-300 to-amber-500 text-[#1F1206]'
-                      : 'border-indigo-300/65 bg-indigo-600/95 text-white'
+                      : 'border-violet-300/65 bg-violet-600/95 text-white'
                 }`}
               >
                 {callout.text}
               </div>
             )}
-            <div className="arena-bezel-glow relative p-1 sm:p-1.5 rounded-[26px] sm:rounded-[30px]">
+            <div className="arena-bezel-glow relative w-full max-w-[min(95vw,410px)] sm:max-w-[500px] lg:max-w-[606px] mx-auto p-1 sm:p-1.5 rounded-[26px] sm:rounded-[30px]">
               <div className="relative z-10">
                 <LudoBoardSVG
                   matchState={matchState}

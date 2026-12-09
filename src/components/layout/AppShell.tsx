@@ -152,12 +152,12 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   };
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className={`min-h-dvh flex flex-col ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <header className="app-header sticky top-0 z-40 safe-pt">
-        <div className="mx-auto flex h-[60px] sm:h-[66px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2.5 sm:px-6">
+        <div className="mx-auto flex h-[62px] sm:h-[66px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2.5 sm:px-6">
           <BrandLogo size="sm" to={profile ? '/dashboard' : '/'} />
 
           <nav
@@ -206,11 +206,11 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             )}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {profile && (
               <Link
                 to="/rewards"
-                className="app-coins-link inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-xs font-extrabold transition-all h-10 sm:h-11 shrink-0"
+                className="app-coins-link inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-4 py-1.5 text-xs font-extrabold transition-all h-11 shrink-0"
                 title="Coins & Daily Rewards"
               >
                 <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-300 shrink-0" aria-hidden="true" />
@@ -227,11 +227,11 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   void markNotificationsRead();
                 }}
                 aria-label="Open notifications"
-                className="app-icon-button relative inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
+                className="app-icon-button relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
               >
                 <Bell className="h-4 w-4 text-amber-300" aria-hidden="true" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center ring-2 ring-[#0E0727]">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center ring-2 ring-[#140530]">
                     {unreadCount}
                   </span>
                 )}
@@ -242,7 +242,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Audio and arena settings"
-              className="app-icon-button inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
+              className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -252,7 +252,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                 <Link
                   to="/profile"
                   aria-label={`${profile.displayName} profile`}
-                  className="app-profile-link inline-flex h-10 sm:h-11 shrink-0 items-center gap-2 rounded-full px-1.5 lg:pr-3.5 transition-colors"
+                  className="app-profile-link inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-full px-1.5 lg:pr-3.5 transition-colors"
                 >
                   <Avatar
                     name={profile.displayName}
@@ -311,26 +311,26 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
       <main
         id="main-content"
         tabIndex={-1}
-        className={`app-content flex-1 ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}
+        className="app-content flex-1"
       >
         {profile?.isGuest && !guestBannerDismissed && (
           <div className={`${isGameScreen ? 'hidden lg:block ' : ''}px-3 sm:px-6 pt-2.5`}>
-            <div className="guest-banner mx-auto flex max-w-[1440px] items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-xs text-indigo-100">
+            <div className="guest-banner mx-auto flex max-w-[1440px] items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-xs text-violet-100">
               <span className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/40 shrink-0">
                   <Megaphone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 </span>
                 <span className="truncate font-semibold">
-                  <span className="sm:hidden">Guest Mode active — unlock online &amp; coins!</span>
+                  <span className="sm:hidden">Guest Mode &mdash; unlock coins!</span>
                   <span className="hidden sm:inline">
                     Welcome to Ludo Arena! Play with friends, earn coins and climb the leaderboard!
                   </span>
                 </span>
               </span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   to="/auth?mode=register"
-                  className="gradient-gold-btn inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-200/70 px-3 sm:px-4 text-xs font-extrabold text-[#1F1206] transition-transform hover:scale-[1.02] whitespace-nowrap"
+                  className="gradient-gold-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-200/70 px-3 sm:px-4 text-xs font-extrabold text-[#1F1206] transition-transform hover:scale-[1.02] whitespace-nowrap"
                 >
                   <Crown className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Create Account</span>
@@ -346,7 +346,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                       // Ignore storage restrictions
                     }
                   }}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-indigo-200 hover:bg-white/10 hover:text-white cursor-pointer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-violet-200 hover:bg-white/10 hover:text-white cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

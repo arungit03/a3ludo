@@ -76,17 +76,17 @@ export function Footer() {
             </p>
           </div>
 
-          <nav aria-label="Legal and support links" className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-sm font-medium">
-            <Link to="/legal/terms" className="text-violet-200 hover:text-white transition-colors">
+          <nav aria-label="Legal and support links" className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm font-medium">
+            <Link to="/legal/terms" className="inline-flex items-center min-h-[44px] py-1.5 text-violet-200 hover:text-white transition-colors">
               Terms of Service
             </Link>
-            <Link to="/legal/privacy" className="text-violet-200 hover:text-white transition-colors">
+            <Link to="/legal/privacy" className="inline-flex items-center min-h-[44px] py-1.5 text-violet-200 hover:text-white transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/legal/fair-play" className="text-violet-200 hover:text-white transition-colors">
+            <Link to="/legal/fair-play" className="inline-flex items-center min-h-[44px] py-1.5 text-violet-200 hover:text-white transition-colors">
               Fair Play &amp; RNG
             </Link>
-            <Link to="/legal/support" className="text-violet-200 hover:text-white transition-colors">
+            <Link to="/legal/support" className="inline-flex items-center min-h-[44px] py-1.5 text-violet-200 hover:text-white transition-colors">
               Help &amp; Support
             </Link>
           </nav>

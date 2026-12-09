@@ -1,9 +1,19 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 
-type GlowColor = 'none' | 'indigo' | 'amber' | 'emerald' | 'purple' | 'red' | 'blue' | 'gold';
+type GlowColor =
+  | 'none'
+  | 'indigo'
+  | 'amber'
+  | 'emerald'
+  | 'purple'
+  | 'red'
+  | 'blue'
+  | 'gold'
+  | 'rose'
+  | 'sky';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: 'glass' | 'elevated' | 'interactive' | 'bezel' | 'surface';
+  variant?: 'glass' | 'elevated' | 'interactive' | 'bezel' | 'surface' | 'premium';
   padding?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
   glow?: GlowColor;
   hoverLift?: boolean;
@@ -24,6 +34,7 @@ const variantMap: Record<string, string> = {
   interactive: 'glass-card glass-card-hover',
   bezel: 'arena-bezel',
   surface: 'glass-surface',
+  premium: 'glass-card hover:border-violet-400/40 hover:shadow-glow-primary transition-all duration-300',
 };
 
 const glowMap: Record<GlowColor, string> = {
@@ -35,6 +46,8 @@ const glowMap: Record<GlowColor, string> = {
   red: 'border-rose-400/30',
   blue: 'border-sky-400/30',
   gold: 'border-amber-300/35',
+  rose: 'border-rose-400/35',
+  sky: 'border-sky-400/35',
 };
 
 export function Card({
@@ -48,7 +61,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl ${variantMap[variant]} ${hoverLift ? 'glass-card-hover' : ''} ${glowMap[glow]} ${paddingMap[padding]} ${className}`}
+      className={`rounded-2xl sm:rounded-2xl ${variantMap[variant]} ${hoverLift ? 'glass-card-hover' : ''} ${glowMap[glow]} ${paddingMap[padding]} ${className}`}
       {...props}
     >
       {children}

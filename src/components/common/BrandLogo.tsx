@@ -7,13 +7,13 @@ interface BrandLogoProps {
 
 export function BrandLogo({ size = 'md', to = '/' }: BrandLogoProps) {
   const iconSizes = {
-    sm: 'h-9 w-9 sm:h-11 sm:w-11 rounded-xl',
+    sm: 'h-8 w-8 sm:h-11 sm:w-11 rounded-xl',
     md: 'h-12 w-12 rounded-2xl',
     lg: 'h-16 w-16 rounded-2xl',
   };
 
   const titleSizes = {
-    sm: 'text-[15px] sm:text-lg',
+    sm: 'text-sm sm:text-lg',
     md: 'text-xl',
     lg: 'text-2xl sm:text-3xl',
   };
@@ -54,7 +54,7 @@ export function BrandLogo({ size = 'md', to = '/' }: BrandLogoProps) {
   return (
     <Link
       to={to}
-      className="inline-flex items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+      className="inline-flex items-center min-h-[44px] py-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
     >
       {content}
     </Link>
