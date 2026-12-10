@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import type { PlayerColor } from '@/game-engine';
 
@@ -59,20 +60,21 @@ interface DiceRollerProps {
   onRoll: () => void;
 }
 
-function DieFaceArtwork({ face }: { face: number }) {
+function DieFaceArtwork({ face, idPrefix }: { face: number; idPrefix: string }) {
   const pips = PIP_LAYOUTS[face] ?? PIP_LAYOUTS[5]!;
   const isCrimsonPip = face === 1 || face === 6;
-  const shellGradId = `dieShellGrad-${face}`;
-  const dishGradId = `dieDishGrad-${face}`;
-  const pipGradId = `diePipGrad-${face}-${isCrimsonPip ? 'red' : 'dark'}`;
+  const shellGradId = `${idPrefix}-shell-${face}`;
+  const dishGradId = `${idPrefix}-dish-${face}`;
+  const pipGradId = `${idPrefix}-pip-${face}-${isCrimsonPip ? 'red' : 'dark'}`;
 
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full block" aria-hidden="true">
       <defs>
         <linearGradient id={shellGradId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="55%" stopColor="#F3EDFF" />
-          <stop offset="100%" stopColor="#DCD0FA" />
+          <stop offset="42%" stopColor="#FBF8FF" />
+          <stop offset="78%" stopColor="#E9DEFF" />
+          <stop offset="100%" stopColor="#C9B5F1" />
         </linearGradient>
         {/* Machined circular concave dish: darker top-left wall, glowing bottom-right bowl */}
         <linearGradient id={dishGradId} x1="15%" y1="15%" x2="88%" y2="88%">
@@ -88,7 +90,26 @@ function DieFaceArtwork({ face }: { face: number }) {
       </defs>
 
       {/* Seamless chamfered die body */}
-      <rect x="0" y="0" width="100" height="100" rx="6" fill={`url(#${shellGradId})`} />
+      <rect
+        x="1"
+        y="1"
+        width="98"
+        height="98"
+        rx="10"
+        fill={`url(#${shellGradId})`}
+        stroke="rgba(255,255,255,0.95)"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="4"
+        y="4"
+        width="92"
+        height="92"
+        rx="8"
+        fill="none"
+        stroke="rgba(124,58,237,0.14)"
+        strokeWidth="1"
+      />
 
       {/* Top-left crisp studio catchlight */}
       <path
@@ -164,6 +185,7 @@ export function DiceRoller({
   label,
   onRoll,
 }: DiceRollerProps) {
+  const artworkId = useId().replace(/:/g, '');
   const [landBurstKey, setLandBurstKey] = useState<number>(0);
   const [isLanding, setIsLanding] = useState<boolean>(false);
   const wasRollingRef = useRef<boolean>(false);
@@ -195,6 +217,14 @@ export function DiceRoller({
   const targetFace = value ?? 5;
   const targetRot = FACE_CUBE_TRANSFORM[targetFace] ?? FACE_CUBE_TRANSFORM[5]!;
   const rollingActive = isRolling && animationsEnabled;
+  const cubeStyle: CSSProperties & {
+    '--die-target-rx': string;
+    '--die-target-ry': string;
+  } = {
+    transform: `rotateX(${targetRot.rx}deg) rotateY(${targetRot.ry}deg)`,
+    '--die-target-rx': `${targetRot.rx}deg`,
+    '--die-target-ry': `${targetRot.ry}deg`,
+  };
 
   return (
     <div className="match-dice-control" data-color={activeColor}>
@@ -206,6 +236,55 @@ export function DiceRoller({
           aria-hidden="true"
           className="match-dice-aura pointer-events-none absolute -inset-2.5 rounded-full blur-2xl"
         />
+        {rollingActive && (
+          <>
+            <div
+              aria-hidden="true"
+              className="match-dice-orbit__vortex pointer-events-none absolute -inset-1 rounded-full"
+            />
+            <div
+              aria-hidden="true"
+              className="match-dice-orbit__counter pointer-events-none absolute rounded-full border-2"
+            />
+            <span
+              aria-hidden="true"
+              data-bounce="1"
+              className="ludo-dice-bounce-ring match-dice-shockwave pointer-events-none absolute inset-1 rounded-full border-2"
+            />
+            <span
+              aria-hidden="true"
+              data-bounce="2"
+              className="ludo-dice-bounce-ring match-dice-shockwave pointer-events-none absolute inset-2 rounded-full border-2"
+            />
+            {[0, 60, 120, 180, 240, 300].map((deg, idx) => {
+              const rad = (deg * Math.PI) / 180;
+              const tx = Math.cos(rad) * 58;
+              const ty = Math.sin(rad) * 58;
+              return (
+                <motion.span
+                  key={deg}
+                  aria-hidden="true"
+                  initial={{ x: tx * 0.45, y: ty * 0.45, opacity: 0.9, scale: 0.7 }}
+                  animate={{
+                    x: [tx * 0.45, tx * 0.75, tx, tx * 0.55],
+                    y: [ty * 0.45, ty * 0.75, ty, ty * 0.55],
+                    opacity: [0.15, 1, 0.9, 0],
+                    scale: [0.65, 1.2, 0.95, 0.3],
+                  }}
+                  transition={{
+                    duration: 0.82,
+                    repeat: Infinity,
+                    delay: idx * 0.11,
+                    ease: 'easeOut',
+                  }}
+                  className={`pointer-events-none absolute z-[2] h-2 w-2 rounded-full ${
+                    idx % 2 === 0 ? 'bg-amber-300 shadow-[0_0_10px_#fde047]' : 'bg-fuchsia-300 shadow-[0_0_10px_#f0abfc]'
+                  }`}
+                />
+              );
+            })}
+          </>
+        )}
         <div
           aria-hidden="true"
           className="match-dice-orbit__inner pointer-events-none absolute inset-1.5 rounded-full border"
@@ -215,7 +294,7 @@ export function DiceRoller({
           className={`match-dice-orbit__dash pointer-events-none absolute inset-0 rounded-full border ${
             (canRoll || isRolling) && animationsEnabled ? 'animate-spin' : ''
           }`}
-          style={{ animationDuration: isRolling ? '1.1s' : '7s' }}
+          style={{ animationDuration: isRolling ? '0.68s' : '7s' }}
         />
         <div
           aria-hidden="true"
@@ -236,13 +315,13 @@ export function DiceRoller({
         {value === 6 && !isRolling && animationsEnabled && (
           <motion.span
             key={`six-${landBurstKey}`}
-            initial={{ opacity: 0, y: 4, scale: 0.75 }}
-            animate={{ opacity: [0, 1, 1, 0], y: [-2, -14, -22, -28], scale: [0.85, 1.12, 1, 0.92] }}
+            initial={{ opacity: 0, y: -4, scale: 0.75 }}
+            animate={{ opacity: [0, 1, 1, 0], y: [2, 10, 16, 22], scale: [0.85, 1.12, 1, 0.92] }}
             transition={{ duration: 1.05, ease: 'easeOut' }}
             aria-hidden="true"
-            className="match-dice-bonus pointer-events-none absolute -top-1 right-0 z-20 rounded-full px-2 py-0.5 text-[10px] font-black"
+            className="match-dice-bonus pointer-events-none absolute -bottom-2 right-1 z-20 rounded-full px-2 py-0.5 text-[10px] font-black whitespace-nowrap"
           >
-            +6!
+            EXTRA TURN
           </motion.span>
         )}
 
@@ -273,20 +352,14 @@ export function DiceRoller({
           >
             <div
               className={`ludo-dice-cube ${rollingActive ? 'is-rolling' : ''}`}
-              style={
-                !rollingActive
-                  ? {
-                      transform: `rotateX(${targetRot.rx}deg) rotateY(${targetRot.ry}deg)`,
-                    }
-                  : undefined
-              }
+              style={cubeStyle}
             >
               <span className="ludo-dice-core ludo-dice-core--xy" aria-hidden="true" />
               <span className="ludo-dice-core ludo-dice-core--xz" aria-hidden="true" />
               <span className="ludo-dice-core ludo-dice-core--yz" aria-hidden="true" />
               {ALL_FACES.map((face) => (
                 <div key={face} className="ludo-dice-face" data-face={face} aria-hidden="true">
-                  <DieFaceArtwork face={face} />
+                  <DieFaceArtwork face={face} idPrefix={artworkId} />
                 </div>
               ))}
             </div>
@@ -313,6 +386,18 @@ export function DiceRoller({
                     ? `Rolled ${value}`
                     : label}
           </p>
+          {rollingActive && (
+            <span aria-hidden="true" className="inline-flex items-center gap-1">
+              {[0, 1, 2].map((dotIdx) => (
+                <motion.span
+                  key={dotIdx}
+                  animate={{ y: [0, -4, 0], opacity: [0.45, 1, 0.45] }}
+                  transition={{ duration: 0.48, repeat: Infinity, delay: dotIdx * 0.11 }}
+                  className="h-1.5 w-1.5 rounded-full bg-amber-300"
+                />
+              ))}
+            </span>
+          )}
           {value === 6 && !canRoll && !isRolling && !isHandoff && (
             <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 uppercase animate-pulse">
               Bonus Turn

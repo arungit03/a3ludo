@@ -222,6 +222,38 @@ describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', 
     expect(cube.style.transform).toContain('rotateY(180deg)');
   });
 
+  it('keeps dice face artwork gradients isolated when multiple dice are mounted', () => {
+    const onRoll = vi.fn();
+    const { container } = render(
+      <>
+        <DiceRoller
+          value={6}
+          activeColor="red"
+          canRoll={false}
+          isRolling={false}
+          animationsEnabled={true}
+          label="Bonus Turn"
+          onRoll={onRoll}
+        />
+        <DiceRoller
+          value={3}
+          activeColor="blue"
+          canRoll={false}
+          isRolling={false}
+          animationsEnabled={true}
+          label="Waiting"
+          onRoll={onRoll}
+        />
+      </>
+    );
+
+    const gradientIds = Array.from(container.querySelectorAll('svg defs [id]')).map(
+      (gradient) => gradient.id
+    );
+    expect(new Set(gradientIds).size).toBe(gradientIds.length);
+    expect(screen.getByText('EXTRA TURN')).toBeInTheDocument();
+  });
+
   it('enforces 2.5s dice rolling animation followed by 2.0s result display before passing turn to opponent', () => {
     vi.useFakeTimers();
     const cryptoSpy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {

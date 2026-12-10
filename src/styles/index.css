@@ -567,15 +567,15 @@
 
 /* ===== Casino 3D Dice Cube & Physics Roll FX ===== */
 .ludo-dice-scene {
-  --die-size: 64px;
-  --die-half: 32px;
-  perspective: 620px;
+  --die-size: 72px;
+  --die-half: 36px;
+  perspective: 680px;
 }
 
 @media (min-width: 1024px) {
   .ludo-dice-scene {
-    --die-size: 80px;
-    --die-half: 40px;
+    --die-size: 88px;
+    --die-half: 44px;
   }
 }
 
@@ -634,15 +634,16 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 8px;
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background: linear-gradient(150deg, #ffffff 0%, #f4eeff 58%, #dcd0fa 100%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(145deg, #ffffff 0%, #fbf8ff 38%, #e9deff 78%, #c9b5f1 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    inset 0 1px 4px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 6px rgba(109, 40, 217, 0.22);
+    inset 0 1px 5px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 8px rgba(76, 29, 149, 0.25),
+    0 0 0 1px rgba(124, 58, 237, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -687,31 +688,31 @@
   }
 }
 
-/* Single continuous 2.5s gravity parabola with diminishing bounces and micro-skitter */
+/* Single continuous 2.5s gravity parabola with squash/stretch and diminishing bounces */
 @keyframes ludoDiceThrowCamera {
   0% {
-    transform: translate3d(0px, 3px, 0px) scale(1.06, 0.92) rotateX(-14deg) rotateY(18deg);
+    transform: translate3d(0px, 4px, 0px) scale(1.1, 0.88) rotateX(-14deg) rotateY(18deg);
   }
-  18% {
-    transform: translate3d(-3px, -12px, 16px) scale(1.13) rotateX(-8deg) rotateY(10deg);
+  16% {
+    transform: translate3d(-3px, -8px, 20px) scale(1.12) rotateX(-6deg) rotateY(10deg) rotateZ(-5deg);
   }
-  32% {
-    transform: translate3d(2px, -8px, 9px) scale(1.09) rotateX(-12deg) rotateY(14deg);
+  30% {
+    transform: translate3d(2px, -5px, 12px) scale(1.09) rotateX(-11deg) rotateY(14deg) rotateZ(2deg);
   }
   42% {
-    transform: translate3d(7px, 4px, 0px) scale(1.07, 0.92) rotateX(-16deg) rotateY(22deg);
+    transform: translate3d(6px, 4px, 0px) scale(1.11, 0.89) rotateX(-16deg) rotateY(22deg) rotateZ(5deg);
   }
   57% {
-    transform: translate3d(-5px, -11px, 11px) scale(1.1) rotateX(-10deg) rotateY(16deg);
+    transform: translate3d(-4px, -7px, 14px) scale(1.09) rotateX(-10deg) rotateY(15deg) rotateZ(-4deg);
   }
   74% {
-    transform: translate3d(3px, 2.5px, 0px) scale(1.04, 0.96) rotateX(-16deg) rotateY(20deg);
+    transform: translate3d(3px, 3px, 0px) scale(1.06, 0.94) rotateX(-16deg) rotateY(20deg) rotateZ(2deg);
   }
-  83% {
-    transform: translate3d(-2px, -5px, 4px) scale(1.04) rotateX(-13deg) rotateY(18deg);
+  84% {
+    transform: translate3d(-2px, -5px, 6px) scale(1.04) rotateX(-13deg) rotateY(18deg) rotateZ(-1deg);
   }
-  92% {
-    transform: translate3d(1px, 1.5px, 0px) scale(1.02, 0.98) rotateX(-16deg) rotateY(20deg);
+  93% {
+    transform: translate3d(1px, 2px, 0px) scale(1.02, 0.98) rotateX(-16deg) rotateY(20deg);
   }
   100% {
     transform: translate3d(0px, 0px, 0px) scale(1) rotateX(-16deg) rotateY(20deg);
@@ -720,7 +721,7 @@
 
 @keyframes ludoDiceLandSettle {
   0% {
-    transform: translate3d(0px, 2px, 0px) scale(1.06, 0.92) rotateX(-16deg) rotateY(20deg);
+    transform: translate3d(0px, 2px, 0px) scale(1.07, 0.91) rotateX(-16deg) rotateY(20deg);
   }
   40% {
     transform: translate3d(0px, -7px, 8px) scale(1.08) rotateX(-12deg) rotateY(22deg);
@@ -733,25 +734,66 @@
   }
 }
 
+/* Energetic 5-turn chaotic tumble with bounce deflection spin kicks and damped final settle */
 @keyframes ludoDiceTumble3D {
   0% {
     transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
   }
-  20% {
-    transform: rotateX(255deg) rotateY(195deg) rotateZ(95deg);
+  15% {
+    transform: rotateX(410deg) rotateY(-285deg) rotateZ(155deg);
   }
   42% {
-    transform: rotateX(510deg) rotateY(435deg) rotateZ(205deg);
+    transform: rotateX(915deg) rotateY(540deg) rotateZ(310deg);
   }
-  64% {
-    transform: rotateX(785deg) rotateY(705deg) rotateZ(295deg);
+  58% {
+    transform: rotateX(1290deg) rotateY(895deg) rotateZ(225deg);
   }
-  84% {
-    transform: rotateX(995deg) rotateY(955deg) rotateZ(345deg);
+  74% {
+    transform: rotateX(1595deg) rotateY(1285deg) rotateZ(340deg);
+  }
+  86% {
+    transform: rotateX(1745deg) rotateY(1635deg) rotateZ(378deg);
+  }
+  94% {
+    transform:
+      rotateX(calc(1800deg + var(--die-target-rx, 0deg) + 10deg))
+      rotateY(calc(1800deg + var(--die-target-ry, 0deg) - 12deg))
+      rotateZ(364deg);
   }
   100% {
-    transform: rotateX(1080deg) rotateY(1080deg) rotateZ(360deg);
+    transform:
+      rotateX(calc(1800deg + var(--die-target-rx, 0deg)))
+      rotateY(calc(1800deg + var(--die-target-ry, 0deg)))
+      rotateZ(360deg);
   }
+}
+
+@keyframes ludoDiceVortexSpin {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  to { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes ludoDiceBouncePulse1 {
+  0%, 39% { transform: scale(0.55); opacity: 0; }
+  42% { transform: scale(0.75); opacity: 0.95; }
+  62% { transform: scale(1.38); opacity: 0; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+@keyframes ludoDiceBouncePulse2 {
+  0%, 71% { transform: scale(0.6); opacity: 0; }
+  74% { transform: scale(0.76); opacity: 0.82; }
+  92% { transform: scale(1.26); opacity: 0; }
+  100% { transform: scale(1.26); opacity: 0; }
+}
+
+.ludo-dice-bounce-ring[data-bounce="1"] {
+  animation: ludoDiceBouncePulse1 2.5s ease-out 1 forwards;
+}
+
+.ludo-dice-bounce-ring[data-bounce="2"] {
+  animation: ludoDiceBouncePulse2 2.5s ease-out 1 forwards;
 }
 
 @keyframes ludoDiceShadowBounce {
@@ -810,7 +852,10 @@
 .reduce-motion .ludo-dice-cube.is-rolling,
 .reduce-motion .ludo-dice-shadow.is-ready,
 .reduce-motion .ludo-dice-shadow.is-rolling,
-.reduce-motion .ludo-shockwave {
+.reduce-motion .ludo-shockwave,
+.reduce-motion .ludo-dice-bounce-ring,
+.reduce-motion .match-dice-orbit__vortex,
+.reduce-motion .match-dice-orbit__counter {
   animation: none !important;
   transition: none !important;
 }
