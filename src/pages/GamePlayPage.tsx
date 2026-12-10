@@ -280,7 +280,7 @@ export default function GamePlayPage() {
 
   // Hold the landed dice result cleanly for 2.0s before handing dice control to the opponent
   useEffect(() => {
-    if (!matchState) return;
+    if (!matchState || isRolling) return;
     if (lastHandoffVersionRef.current === matchState.version) return;
     lastHandoffVersionRef.current = matchState.version;
 
@@ -315,7 +315,7 @@ export default function GamePlayPage() {
       window.clearTimeout(showTimer);
       window.clearTimeout(releaseTimer);
     };
-  }, [matchState, animationsEnabled]);
+  }, [matchState, animationsEnabled, isRolling]);
 
   useEffect(() => {
     if (!matchState || matchState.phase === 'FINISHED') return;
@@ -339,6 +339,7 @@ export default function GamePlayPage() {
       rollStartTimer = window.setTimeout(() => {
         if (animationsEnabled) {
           setRolling(true);
+          soundEngine.playDiceTumble(true);
         }
         finishTimer = window.setTimeout(() => {
           if (!isOnline) {
@@ -392,7 +393,7 @@ export default function GamePlayPage() {
   ]);
 
   useEffect(() => {
-    if (!matchState) return;
+    if (!matchState || isRolling) return;
     if (lastSoundVersionRef.current === matchState.version) return;
     lastSoundVersionRef.current = matchState.version;
 
@@ -400,11 +401,11 @@ export default function GamePlayPage() {
     let banner: { text: string; tone: 'gold' | 'red' | 'indigo' } | null = null;
 
     if (evt.type === 'DICE_ROLLED') {
-      soundEngine.playDiceRoll();
+      soundEngine.playDiceRoll(matchState.diceValue);
       void triggerHaptic('light');
     } else if (evt.type === 'TRIPLE_SIX_FORFEIT') {
       soundEngine.playForfeit();
-      banner = { text: 'Triple 6 â€” Turn Forfeited!', tone: 'red' };
+      banner = { text: 'Triple 6 — Turn Forfeited!', tone: 'red' };
     } else if (evt.type === 'TOKEN_MOVED') {
       if ((evt.capturedCount ?? 0) > 0) {
         soundEngine.playTokenCapture();
@@ -445,7 +446,7 @@ export default function GamePlayPage() {
       window.clearTimeout(showTimer);
       window.clearTimeout(hideTimer);
     };
-  }, [matchState, isOnline, mySeatIndex, animationsEnabled]);
+  }, [matchState, isOnline, mySeatIndex, animationsEnabled, isRolling]);
 
   const activeTutorial = isTutorial ? TUTORIAL_LESSONS[tutorialStepIndex] : undefined;
   const tutorialLessonCompleted = Boolean(
@@ -467,11 +468,14 @@ export default function GamePlayPage() {
   const canRoll = Boolean(
     matchState && isHumanTurn && matchState.phase === 'ROLL' && !turnHandoff.active
   );
-  const canMove = Boolean(matchState && isHumanTurn && matchState.phase === 'MOVE');
+  const canMove = Boolean(
+    matchState && isHumanTurn && !isRolling && matchState.phase === 'MOVE'
+  );
 
   const triggerHumanRoll = useCallback(() => {
     if (!matchState || !canRoll || isRolling || turnHandoff.active) return;
     setRolling(true);
+    soundEngine.playDiceTumble(animationsEnabled);
     const rollDuration = animationsEnabled ? DICE_ROLL_DURATION_MS : 20;
 
     if (!isOnline) {
@@ -1029,7 +1033,7 @@ export default function GamePlayPage() {
                         <span className="match-move-option__pawn">{m.tokenIndex + 1}</span>
                         <span className="match-move-option__copy">
                           <strong>Token #{m.tokenIndex + 1}</strong>
-                          <span>{m.fromProgress < 0 ? 'Leave your yard' : m.willFinish ? 'Reach home' : `Move ${matchState.diceValue} spaces`}</span>
+                          <span>{m.fromProgress < 0 ? 'Deploy to Start' : m.willFinish ? 'Reach Crown' : `Advance ${matchState.diceValue} spaces`}</span>
                         </span>
                         <span className={`match-move-option__tag ${m.capturedTokens.length > 0 ? 'is-capture' : m.willFinish ? 'is-home' : ''}`}>
                           {m.capturedTokens.length > 0 ? 'Capture' : m.willFinish ? 'Home' : 'Move'}

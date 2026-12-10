@@ -49,14 +49,69 @@ class SoundEngine {
     osc.stop(start + durationSec + 0.02);
   }
 
+  private playWoodyImpact(delaySec = 0, cutoffHz = 1200, gainScale = 0.22) {
+    const { soundEnabled, volume } = useSettingsStore.getState();
+    if (!soundEnabled || volume <= 0) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const start = ctx.currentTime + delaySec;
+
+    if (typeof ctx.createBuffer === 'function' && typeof ctx.createBiquadFilter === 'function') {
+      const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * 0.045));
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.28));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(cutoffHz, start);
+      filter.Q.setValueAtTime(2.6, start);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.max(0.01, volume * gainScale), start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.045);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(start);
+      noise.stop(start + 0.05);
+    }
+
+    // Short resonant ivory click body
+    this.playTone(cutoffHz * 0.24, 0.045, 'triangle', delaySec, gainScale * 0.65);
+  }
+
   playButtonTap() {
     this.playTone(540, 0.06, 'triangle', 0, 0.14);
   }
 
-  playDiceRoll() {
-    [0, 0.05, 0.1, 0.16].forEach((delay, idx) => {
-      this.playTone(220 + idx * 55, 0.055, 'square', delay, 0.12);
-    });
+  /** Multi-bounce rattle synced with the 2.5s physical dice toss & gravity bounces. */
+  playDiceTumble(animated = true) {
+    if (!animated) return;
+    // Cup shake -> high arc rattle -> bounce #1 (~42%) -> bounce #2 (~74%) -> micro skitter (~86%)
+    this.playWoodyImpact(0.02, 1650, 0.16);
+    this.playWoodyImpact(0.16, 1950, 0.14);
+    this.playWoodyImpact(0.32, 1750, 0.13);
+    this.playWoodyImpact(1.04, 1080, 0.28);
+    this.playWoodyImpact(1.16, 1480, 0.17);
+    this.playWoodyImpact(1.84, 1220, 0.2);
+    this.playWoodyImpact(2.14, 1520, 0.14);
+  }
+
+  /** Crisp solid ivory settle thud when landed (with subtle sparkle on a 6). */
+  playDiceRoll(landedValue?: number | null) {
+    this.playWoodyImpact(0, 960, 0.26);
+    if (landedValue === 6) {
+      this.playTone(783.99, 0.1, 'triangle', 0.03, 0.16);
+      this.playTone(1046.5, 0.16, 'sine', 0.08, 0.18);
+    }
   }
 
   playTokenMove() {

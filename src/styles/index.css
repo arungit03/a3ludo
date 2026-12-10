@@ -565,17 +565,17 @@
     0 26px 64px -24px rgba(4, 1, 18, 0.96);
 }
 
-/* ===== Casino 3D Dice Cube & Roll FX ===== */
+/* ===== Casino 3D Dice Cube & Physics Roll FX ===== */
 .ludo-dice-scene {
-  --die-size: 60px;
-  --die-half: 30px;
-  perspective: 520px;
+  --die-size: 64px;
+  --die-half: 32px;
+  perspective: 620px;
 }
 
 @media (min-width: 1024px) {
   .ludo-dice-scene {
-    --die-size: 78px;
-    --die-half: 39px;
+    --die-size: 80px;
+    --die-half: 40px;
   }
 }
 
@@ -583,15 +583,22 @@
   width: var(--die-size);
   height: var(--die-size);
   transform-style: preserve-3d;
-  transition: transform 260ms var(--ease-smooth);
+  transform: rotateX(-16deg) rotateY(20deg);
+  transition: transform 280ms cubic-bezier(0.22, 1.24, 0.36, 1);
+  will-change: transform;
 }
 
 .ludo-dice-camera.is-ready {
-  animation: ludoDiceIdleFloat 2.8s ease-in-out infinite;
+  animation: ludoDiceIdleFloat 3.1s ease-in-out infinite;
 }
 
 .ludo-dice-camera.is-rolling {
-  animation: ludoDiceArcBounce 0.83s cubic-bezier(0.28, 0.84, 0.42, 1) 3;
+  transition: none;
+  animation: ludoDiceThrowCamera 2.5s linear 1 forwards;
+}
+
+.ludo-dice-camera.is-landing {
+  animation: ludoDiceLandSettle 360ms cubic-bezier(0.2, 1.35, 0.4, 1) 1 forwards;
 }
 
 .ludo-dice-cube {
@@ -599,29 +606,43 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 380ms cubic-bezier(0.2, 1.24, 0.38, 1);
+  transition: transform 280ms cubic-bezier(0.18, 1.38, 0.38, 1);
   will-change: transform;
 }
 
 .ludo-dice-cube.is-rolling {
   transition: none;
-  animation: ludoDiceTumble3D 2.5s cubic-bezier(0.22, 0.72, 0.3, 1) 1 forwards;
+  animation: ludoDiceTumble3D 2.5s cubic-bezier(0.2, 0.78, 0.3, 1) 1 forwards;
 }
+
+/* Inscribed circular core planes stay strictly inside cube faces at every angle */
+.ludo-dice-core {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ebe2ff 0%, #c8b6f8 100%);
+  pointer-events: none;
+  backface-visibility: visible;
+}
+
+.ludo-dice-core--xy { transform: translateZ(0px); }
+.ludo-dice-core--xz { transform: rotateX(90deg); }
+.ludo-dice-core--yz { transform: rotateY(90deg); }
 
 .ludo-dice-face {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 16px;
+  border-radius: 4px;
+  overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background: linear-gradient(145deg, #ffffff 0%, #f5f0ff 68%, #e9d5ff 100%);
-  border: 2px solid rgba(192, 132, 252, 0.96);
+  background: linear-gradient(150deg, #ffffff 0%, #f4eeff 58%, #dcd0fa 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.96),
-    inset 0 -3px 6px rgba(147, 51, 234, 0.24),
-    0 6px 16px rgba(10, 2, 27, 0.42);
+    inset 0 1px 4px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 6px rgba(109, 40, 217, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -638,28 +659,77 @@
   transition: transform 240ms ease, opacity 240ms ease;
 }
 
+.ludo-dice-shadow.is-ready {
+  animation: ludoDiceIdleShadow 3.1s ease-in-out infinite;
+}
+
 .ludo-dice-shadow.is-rolling {
-  animation: ludoDiceShadowPulse 0.83s ease-in-out 3;
+  animation: ludoDiceShadowBounce 2.5s linear 1 forwards;
 }
 
 @keyframes ludoDiceIdleFloat {
   0%, 100% {
-    transform: translateY(0px) rotateX(-13deg) rotateY(15deg) rotateZ(-2deg);
+    transform: translate3d(0px, 0px, 0px) rotateX(-16deg) rotateY(18deg) rotateZ(-2deg);
   }
   50% {
-    transform: translateY(-5px) rotateX(-8deg) rotateY(21deg) rotateZ(2deg);
+    transform: translate3d(0px, -6px, 0px) rotateX(-10deg) rotateY(26deg) rotateZ(2deg);
   }
 }
 
-@keyframes ludoDiceArcBounce {
+@keyframes ludoDiceIdleShadow {
   0%, 100% {
-    transform: translateY(0px) scale(1);
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(0.84);
+    opacity: 0.52;
+  }
+}
+
+/* Single continuous 2.5s gravity parabola with diminishing bounces and micro-skitter */
+@keyframes ludoDiceThrowCamera {
+  0% {
+    transform: translate3d(0px, 3px, 0px) scale(1.06, 0.92) rotateX(-14deg) rotateY(18deg);
+  }
+  18% {
+    transform: translate3d(-3px, -12px, 16px) scale(1.13) rotateX(-8deg) rotateY(10deg);
+  }
+  32% {
+    transform: translate3d(2px, -8px, 9px) scale(1.09) rotateX(-12deg) rotateY(14deg);
   }
   42% {
-    transform: translateY(-14px) scale(1.16);
+    transform: translate3d(7px, 4px, 0px) scale(1.07, 0.92) rotateX(-16deg) rotateY(22deg);
+  }
+  57% {
+    transform: translate3d(-5px, -11px, 11px) scale(1.1) rotateX(-10deg) rotateY(16deg);
   }
   74% {
-    transform: translateY(2px) scale(0.94);
+    transform: translate3d(3px, 2.5px, 0px) scale(1.04, 0.96) rotateX(-16deg) rotateY(20deg);
+  }
+  83% {
+    transform: translate3d(-2px, -5px, 4px) scale(1.04) rotateX(-13deg) rotateY(18deg);
+  }
+  92% {
+    transform: translate3d(1px, 1.5px, 0px) scale(1.02, 0.98) rotateX(-16deg) rotateY(20deg);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1) rotateX(-16deg) rotateY(20deg);
+  }
+}
+
+@keyframes ludoDiceLandSettle {
+  0% {
+    transform: translate3d(0px, 2px, 0px) scale(1.06, 0.92) rotateX(-16deg) rotateY(20deg);
+  }
+  40% {
+    transform: translate3d(0px, -7px, 8px) scale(1.08) rotateX(-12deg) rotateY(22deg);
+  }
+  72% {
+    transform: translate3d(0px, 2px, 0px) scale(0.98, 1.02) rotateX(-17deg) rotateY(19deg);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1) rotateX(-16deg) rotateY(20deg);
   }
 }
 
@@ -667,28 +737,55 @@
   0% {
     transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
   }
-  25% {
-    transform: rotateX(145deg) rotateY(210deg) rotateZ(75deg);
+  20% {
+    transform: rotateX(255deg) rotateY(195deg) rotateZ(95deg);
   }
-  50% {
-    transform: rotateX(320deg) rotateY(390deg) rotateZ(180deg);
+  42% {
+    transform: rotateX(510deg) rotateY(435deg) rotateZ(205deg);
   }
-  75% {
-    transform: rotateX(510deg) rotateY(560deg) rotateZ(275deg);
+  64% {
+    transform: rotateX(785deg) rotateY(705deg) rotateZ(295deg);
+  }
+  84% {
+    transform: rotateX(995deg) rotateY(955deg) rotateZ(345deg);
   }
   100% {
-    transform: rotateX(720deg) rotateY(720deg) rotateZ(360deg);
+    transform: rotateX(1080deg) rotateY(1080deg) rotateZ(360deg);
   }
 }
 
-@keyframes ludoDiceShadowPulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.68;
+@keyframes ludoDiceShadowBounce {
+  0% {
+    transform: translateX(0px) scale(1.08);
+    opacity: 0.78;
+  }
+  18% {
+    transform: translateX(-4px) scale(0.56);
+    opacity: 0.28;
+  }
+  32% {
+    transform: translateX(2px) scale(0.72);
+    opacity: 0.44;
   }
   42% {
-    transform: scale(0.6);
-    opacity: 0.28;
+    transform: translateX(7px) scale(1.06);
+    opacity: 0.85;
+  }
+  57% {
+    transform: translateX(-5px) scale(0.72);
+    opacity: 0.42;
+  }
+  74% {
+    transform: translateX(3px) scale(1.02);
+    opacity: 0.82;
+  }
+  83% {
+    transform: translateX(-2px) scale(0.86);
+    opacity: 0.58;
+  }
+  100% {
+    transform: translateX(0px) scale(1);
+    opacity: 0.72;
   }
 }
 
@@ -698,7 +795,7 @@
     opacity: 0.9;
   }
   100% {
-    transform: scale(1.6);
+    transform: scale(1.65);
     opacity: 0;
   }
 }
@@ -709,7 +806,9 @@
 
 .reduce-motion .ludo-dice-camera.is-ready,
 .reduce-motion .ludo-dice-camera.is-rolling,
+.reduce-motion .ludo-dice-camera.is-landing,
 .reduce-motion .ludo-dice-cube.is-rolling,
+.reduce-motion .ludo-dice-shadow.is-ready,
 .reduce-motion .ludo-dice-shadow.is-rolling,
 .reduce-motion .ludo-shockwave {
   animation: none !important;

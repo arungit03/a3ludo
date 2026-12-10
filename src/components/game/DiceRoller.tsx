@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { PlayerColor } from '@/game-engine';
 
@@ -62,67 +62,94 @@ interface DiceRollerProps {
 function DieFaceArtwork({ face }: { face: number }) {
   const pips = PIP_LAYOUTS[face] ?? PIP_LAYOUTS[5]!;
   const isCrimsonPip = face === 1 || face === 6;
-  const pipFill = isCrimsonPip ? '#DC2626' : '#1E103C';
-  const gradId = `dieFaceGrad-${face}`;
+  const shellGradId = `dieShellGrad-${face}`;
+  const dishGradId = `dieDishGrad-${face}`;
+  const pipGradId = `diePipGrad-${face}-${isCrimsonPip ? 'red' : 'dark'}`;
 
   return (
-    <svg viewBox="0 0 100 100" className="w-[88%] h-[88%]" aria-hidden="true">
+    <svg viewBox="0 0 100 100" className="w-full h-full block" aria-hidden="true">
       <defs>
-        <radialGradient id={gradId} cx="36%" cy="32%" r="70%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.99" />
-          <stop offset="58%" stopColor="#F6F1FF" />
-          <stop offset="100%" stopColor="#E4D4FF" />
+        <linearGradient id={shellGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#F3EDFF" />
+          <stop offset="100%" stopColor="#DCD0FA" />
+        </linearGradient>
+        {/* Machined circular concave dish: darker top-left wall, glowing bottom-right bowl */}
+        <linearGradient id={dishGradId} x1="15%" y1="15%" x2="88%" y2="88%">
+          <stop offset="0%" stopColor="#CAB9F5" />
+          <stop offset="48%" stopColor="#F5F0FF" />
+          <stop offset="100%" stopColor="#FFFFFF" />
+        </linearGradient>
+        <radialGradient id={pipGradId} cx="55%" cy="62%" r="65%">
+          <stop offset="0%" stopColor={isCrimsonPip ? '#FB7185' : '#4C1D95'} />
+          <stop offset="55%" stopColor={isCrimsonPip ? '#E11D48' : '#1E0B44'} />
+          <stop offset="100%" stopColor={isCrimsonPip ? '#881337' : '#090118'} />
         </radialGradient>
       </defs>
-      <rect
-        x="6"
-        y="6"
-        width="88"
-        height="88"
-        rx="20"
-        fill={`url(#${gradId})`}
-        stroke="#C4B5FD"
-        strokeWidth="2.4"
-        strokeOpacity="0.95"
-      />
+
+      {/* Seamless chamfered die body */}
+      <rect x="0" y="0" width="100" height="100" rx="6" fill={`url(#${shellGradId})`} />
+
+      {/* Top-left crisp studio catchlight */}
       <path
-        d="M18 11 H82 Q88 11 88 20 Q52 29 12 20 Q12 11 18 11 Z"
-        fill="rgba(255,255,255,0.68)"
-      />
-      {/* Bevel rim */}
-      <rect
-        x="10"
-        y="10"
-        width="80"
-        height="80"
-        rx="16"
+        d="M12 3 H88 C94 3 97 6 97 12"
         fill="none"
-        stroke="rgba(139, 92, 246, 0.24)"
-        strokeWidth="1.1"
-        paintOrder="stroke"
+        stroke="rgba(255,255,255,0.9)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
       />
-      {pips.map(([cx, cy], idx) => (
-        <g key={idx}>
-          <circle
-            cx={cx}
-            cy={cy + 1.4}
-            r={face === 1 ? 14 : 10}
-            fill="rgba(30, 16, 60, 0.2)"
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={face === 1 ? 13.6 : 9.6}
-            fill={pipFill}
-          />
-          <circle
-            cx={cx - 2}
-            cy={cy - 2}
-            r={face === 1 ? 3.5 : 2.3}
-            fill="rgba(255, 255, 255, 0.42)"
-          />
-        </g>
-      ))}
+
+      {/* Sculpted concave circular face cup */}
+      <circle
+        cx="50"
+        cy="50"
+        r="39"
+        fill={`url(#${dishGradId})`}
+        stroke="rgba(124, 58, 237, 0.22)"
+        strokeWidth="1.2"
+      />
+      <circle
+        cx="50"
+        cy="50"
+        r="37.2"
+        fill="none"
+        stroke="rgba(255, 255, 255, 0.65)"
+        strokeWidth="0.9"
+      />
+
+      {/* Deeply drilled recessed pips */}
+      {pips.map(([cx, cy], idx) => {
+        const radius = face === 1 ? 15.2 : 9.8;
+        return (
+          <g key={idx}>
+            {/* Bottom-right light rim of carved hole */}
+            <circle
+              cx={cx + 0.8}
+              cy={cy + 1.1}
+              r={radius + 0.8}
+              fill="rgba(255, 255, 255, 0.85)"
+            />
+            {/* Top-left inner recess shadow */}
+            <circle
+              cx={cx - 0.5}
+              cy={cy - 0.6}
+              r={radius + 0.5}
+              fill="rgba(30, 11, 68, 0.35)"
+            />
+            {/* Enamel pip bowl */}
+            <circle cx={cx} cy={cy} r={radius} fill={`url(#${pipGradId})`} />
+            {/* Specular enamel gleam */}
+            <ellipse
+              cx={cx - radius * 0.24}
+              cy={cy - radius * 0.26}
+              rx={radius * 0.28}
+              ry={radius * 0.16}
+              fill="rgba(255, 255, 255, 0.42)"
+              transform={`rotate(-28 ${cx - radius * 0.24} ${cy - radius * 0.26})`}
+            />
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -137,28 +164,35 @@ export function DiceRoller({
   label,
   onRoll,
 }: DiceRollerProps) {
-  const [scrambleFace, setScrambleFace] = useState<number>(value ?? 5);
   const [landBurstKey, setLandBurstKey] = useState<number>(0);
+  const [isLanding, setIsLanding] = useState<boolean>(false);
+  const wasRollingRef = useRef<boolean>(false);
 
-  // Smoothly cycle visible face value across the 2.5s roll
+  // Trigger landing shockwave + bounce settle only when die transitions out of rolling or settles
   useEffect(() => {
-    if (!isRolling) return;
-    const interval = window.setInterval(() => {
-      setScrambleFace((prev) => ((prev % 6) + 1));
-    }, 180);
-    return () => window.clearInterval(interval);
-  }, [isRolling]);
+    const finishedRoll = wasRollingRef.current && !isRolling;
+    wasRollingRef.current = isRolling;
 
-  // Trigger landing shockwave ripple when a value settles
-  useEffect(() => {
     if (isRolling || value === null || !animationsEnabled) return;
-    const t = window.setTimeout(() => {
+
+    const startTimer = window.setTimeout(() => {
       setLandBurstKey((k) => k + 1);
+      if (finishedRoll) {
+        setIsLanding(true);
+      }
     }, 0);
-    return () => window.clearTimeout(t);
+
+    const endLandingTimer = finishedRoll
+      ? window.setTimeout(() => setIsLanding(false), 380)
+      : null;
+
+    return () => {
+      window.clearTimeout(startTimer);
+      if (endLandingTimer) window.clearTimeout(endLandingTimer);
+    };
   }, [value, isRolling, animationsEnabled]);
 
-  const targetFace = isRolling ? scrambleFace : (value ?? 5);
+  const targetFace = value ?? 5;
   const targetRot = FACE_CUBE_TRANSFORM[targetFace] ?? FACE_CUBE_TRANSFORM[5]!;
   const rollingActive = isRolling && animationsEnabled;
 
@@ -202,11 +236,11 @@ export function DiceRoller({
         {value === 6 && !isRolling && animationsEnabled && (
           <motion.span
             key={`six-${landBurstKey}`}
-            initial={{ opacity: 0, y: 6, scale: 0.7 }}
-            animate={{ opacity: [0, 1, 1, 0], y: [-6, -24, -34, -42], scale: [0.8, 1.15, 1, 0.9] }}
+            initial={{ opacity: 0, y: 4, scale: 0.75 }}
+            animate={{ opacity: [0, 1, 1, 0], y: [-2, -14, -22, -28], scale: [0.85, 1.12, 1, 0.92] }}
             transition={{ duration: 1.05, ease: 'easeOut' }}
             aria-hidden="true"
-            className="match-dice-bonus pointer-events-none absolute -top-2 z-20 rounded-full px-2 py-0.5 text-[10px] font-black"
+            className="match-dice-bonus pointer-events-none absolute -top-1 right-0 z-20 rounded-full px-2 py-0.5 text-[10px] font-black"
           >
             +6!
           </motion.span>
@@ -223,11 +257,17 @@ export function DiceRoller({
         >
           <div
             className={`ludo-dice-camera ${
-              rollingActive ? 'is-rolling' : canRoll && animationsEnabled ? 'is-ready' : ''
+              rollingActive
+                ? 'is-rolling'
+                : isLanding && animationsEnabled
+                  ? 'is-landing'
+                  : canRoll && animationsEnabled
+                    ? 'is-ready'
+                    : ''
             }`}
             style={
-              !rollingActive && !canRoll
-                ? { transform: 'rotateX(-12deg) rotateY(14deg)' }
+              !rollingActive && !isLanding && !canRoll
+                ? { transform: 'rotateX(-16deg) rotateY(20deg)' }
                 : undefined
             }
           >
@@ -241,6 +281,9 @@ export function DiceRoller({
                   : undefined
               }
             >
+              <span className="ludo-dice-core ludo-dice-core--xy" aria-hidden="true" />
+              <span className="ludo-dice-core ludo-dice-core--xz" aria-hidden="true" />
+              <span className="ludo-dice-core ludo-dice-core--yz" aria-hidden="true" />
               {ALL_FACES.map((face) => (
                 <div key={face} className="ludo-dice-face" data-face={face} aria-hidden="true">
                   <DieFaceArtwork face={face} />
@@ -250,8 +293,8 @@ export function DiceRoller({
           </div>
           <span
             aria-hidden="true"
-            className={`ludo-dice-shadow match-dice-shadow mt-1.5 h-2 w-10 lg:w-12 rounded-full blur-[3px] ${
-              rollingActive ? 'is-rolling' : ''
+            className={`ludo-dice-shadow match-dice-shadow mt-1.5 h-2 w-11 lg:w-14 rounded-full blur-[3px] ${
+              rollingActive ? 'is-rolling' : canRoll && animationsEnabled ? 'is-ready' : ''
             }`}
           />
         </button>
