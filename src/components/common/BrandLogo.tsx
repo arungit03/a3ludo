@@ -39,7 +39,7 @@ export function BrandLogo({ size = 'md', to = '/' }: BrandLogoProps) {
           </span>
         </span>
         <span
-          className={`mt-0.5 whitespace-nowrap text-[9px] sm:text-[10px] font-bold tracking-[0.12em] sm:tracking-[0.16em] text-indigo-200/90 uppercase ${
+          className={`mt-0.5 whitespace-nowrap text-[9px] sm:text-[10px] font-bold tracking-[0.12em] sm:tracking-[0.16em] text-violet-200/90 uppercase ${
             size === 'sm' ? 'hidden sm:block' : ''
           }`}
         >

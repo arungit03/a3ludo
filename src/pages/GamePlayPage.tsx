@@ -13,19 +13,15 @@ import {
   Palette,
   RotateCcw,
   Send,
-  ShieldCheck,
   Smile,
   Sparkles,
   ThumbsUp,
   Trophy,
   Volume2,
   VolumeX,
-  Wifi,
   WifiOff,
-  Zap,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
@@ -408,7 +404,7 @@ export default function GamePlayPage() {
       void triggerHaptic('light');
     } else if (evt.type === 'TRIPLE_SIX_FORFEIT') {
       soundEngine.playForfeit();
-      banner = { text: 'Triple 6 — Turn Forfeited!', tone: 'red' };
+      banner = { text: 'Triple 6 â€” Turn Forfeited!', tone: 'red' };
     } else if (evt.type === 'TOKEN_MOVED') {
       if ((evt.capturedCount ?? 0) > 0) {
         soundEngine.playTokenCapture();
@@ -749,132 +745,96 @@ export default function GamePlayPage() {
 
   return (
     <AppShell hideMobileNav>
-      <div className="mx-auto max-w-[1440px] px-2 py-2 sm:px-6 sm:py-4 space-y-2 sm:space-y-4">
-        {isOnline && !realtimeConnected && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100 shadow-glow-amber">
-            <span className="flex items-center gap-2 font-semibold">
-              <WifiOff className="h-4 w-4 text-amber-300 shrink-0 animate-pulse" aria-hidden="true" />
-              <span>Connection interrupted — resynchronizing...</span>
-            </span>
-            <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
-              Resync
-            </Button>
-          </div>
-        )}
+      <div className="match-page">
+        <div className="match-page__ambient" aria-hidden="true" />
+        <div className="match-layout">
+          {isOnline && !realtimeConnected && (
+            <div className="match-connection" role="status">
+              <span><WifiOff className="h-4 w-4" aria-hidden="true" /> Connection interrupted · resynchronizing</span>
+              <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
+                Resync
+              </Button>
+            </div>
+          )}
 
-        <div className="rounded-2xl glass-panel px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5 border-violet-300/25">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <header className="match-header">
+            <button
+              type="button"
+              onClick={() => navigate('/lobby')}
+              aria-label="Return to lobby"
+              className="match-back-button"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="match-header__identity">
+              <div className="match-brand-mark" aria-hidden="true">
+                <Crown className="h-4 w-4" />
+              </div>
+              <div className="match-header__copy">
+                <p className="match-kicker">
+                  <span>Ludo Arena</span>
+                  <span className={`match-connection-dot ${isOnline && realtimeConnected ? 'is-online' : ''}`} />
+                  <span>{isOnline ? (realtimeConnected ? 'Online match' : 'Reconnecting') : 'Local match'}</span>
+                </p>
+                <h1>{mode.replace(/_/g, ' ')} <span>·</span> {matchState.rules.preset}</h1>
+                <p className="match-header__detail">
+                  Turn {matchState.turnNumber} <span>·</span> {matchState.lastEvent.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="match-header__turn" data-color={activePlayer.color} aria-live="polite">
+              <span className="match-header__turn-dot" aria-hidden="true" />
+              <span className="match-header__turn-copy">
+                <strong>{matchState.phase === 'FINISHED' ? 'Match complete' : isHumanTurn ? 'Your turn' : `${activePlayer.displayName}'s turn`}</strong>
+                <span>{matchState.phase === 'MOVE' ? 'Choose a pawn' : matchState.phase === 'ROLL' ? 'Roll the die' : matchState.phase === 'FINISHED' ? 'Final standings' : diceLabel}</span>
+              </span>
+            </div>
+
+            <div className="match-header__tools" aria-label="Match controls">
               <button
                 type="button"
-                onClick={() => navigate('/lobby')}
-                aria-label="Back to Lobby"
-                className="app-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors cursor-pointer"
+                onClick={cycleBoardTheme}
+                title={`Switch board theme (${BOARD_THEME_META[boardTheme].label})`}
+                aria-label={`Board theme: ${BOARD_THEME_META[boardTheme].label}`}
+                className="match-tool"
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <Palette className="h-4 w-4" aria-hidden="true" />
+                <span>{BOARD_THEME_META[boardTheme].label}</span>
               </button>
-              <span className="text-sm font-bold text-white hidden sm:inline">Lobby</span>
-              <div className="h-4 w-px bg-indigo-300/30 hidden sm:block" />
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-xs sm:text-sm font-bold text-white capitalize flex items-center gap-1.5 truncate">
-                  <span className="truncate">
-                    {mode.replace(/_/g, ' ')} &ndash; {matchState.rules.preset}
-                  </span>
-                  {isOnline && (
-                    <Wifi
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        realtimeConnected ? 'text-emerald-400' : 'text-amber-300'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                </p>
-                <p className="hidden sm:block text-[11px] text-indigo-200/85 truncate">
-                  Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setAnimationsEnabled(!animationsEnabled)}
+                aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
+                aria-pressed={animationsEnabled}
+                className="match-tool match-tool--compact"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>{animationsEnabled ? 'FX on' : 'FX off'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+                aria-pressed={soundEnabled}
+                className="match-tool match-tool--icon"
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setChatOpenMobile((v) => !v)}
+                aria-label={chatOpenMobile ? 'Hide chat' : 'Open chat'}
+                aria-expanded={chatOpenMobile}
+                className="match-tool match-tool--icon match-chat-trigger"
+              >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-
-            <span className="sm:hidden game-turn-status inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-white whitespace-nowrap shrink-0">
-              <Zap className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
-              <span>
-                {matchState.phase === 'FINISHED'
-                  ? 'Done'
-                  : activePlayer.displayName === 'You'
-                    ? 'Your Turn'
-                    : `${activePlayer.displayName}'s Turn`}
-              </span>
-            </span>
-
-            <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
-              <p className="sm:hidden text-[11px] text-indigo-200/85 truncate flex-1 min-w-0">
-                Turn {matchState.turnNumber} &bull; {matchState.lastEvent.message}
-              </p>
-
-              <span className="hidden sm:inline-flex game-turn-status items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap">
-                <Zap className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                <span>
-                  {matchState.phase === 'FINISHED'
-                    ? 'Completed'
-                    : activePlayer.displayName === 'You'
-                      ? 'Your Turn'
-                      : `${activePlayer.displayName}'s Turn`}
-                </span>
-              </span>
-
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={cycleBoardTheme}
-                  title={`Switch board theme (${BOARD_THEME_META[boardTheme].label})`}
-                  aria-label={`Board theme: ${BOARD_THEME_META[boardTheme].label}`}
-                  className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
-                >
-                  <Palette className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                  <span className="hidden md:inline">{BOARD_THEME_META[boardTheme].label}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAnimationsEnabled(!animationsEnabled)}
-                  aria-label={animationsEnabled ? 'Disable animations' : 'Enable animations'}
-                  aria-pressed={animationsEnabled}
-                  className="app-icon-button inline-flex h-9 w-9 sm:w-auto sm:h-10 sm:px-3.5 items-center justify-center gap-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-violet-200" aria-hidden="true" />
-                  <span className="hidden sm:inline">{animationsEnabled ? 'FX ON' : 'FX OFF'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleSound}
-                  aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-                  aria-pressed={soundEnabled}
-                  className="app-icon-button inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer shrink-0"
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-violet-300/60" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setChatOpenMobile((v) => !v)}
-                  aria-label="Toggle match chat"
-                  aria-expanded={chatOpenMobile}
-                  className="app-icon-button lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer shrink-0"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
+          </header>
         {activeTutorial && (
-          <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#36116E]/95 via-[#250A54]/95 to-[#1B073F]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
+          <div className="match-tutorial rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#36116E]/95 via-[#250A54]/95 to-[#1B073F]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -921,10 +881,16 @@ export default function GamePlayPage() {
           </div>
         )}
 
-        <div className="grid gap-3 sm:gap-5 lg:grid-cols-12 items-start">
-          {/* Left Player Stack + Cosmic Showcase Footer */}
-          <div className="lg:col-span-3 space-y-2 sm:space-y-3">
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
+        <div className="match-grid">
+          <aside className="match-player-rail" aria-label="Players">
+            <div className="match-section-heading">
+              <div>
+                <p>AT THE TABLE</p>
+                <h2>Players</h2>
+              </div>
+              <span>{matchState.players.length} seats</span>
+            </div>
+            <div className="match-player-list">
               {matchState.players.map((player) => (
                 <PlayerHudCard
                   key={player.color}
@@ -943,37 +909,26 @@ export default function GamePlayPage() {
                 />
               ))}
             </div>
+          </aside>
 
-            <div className="hidden lg:block relative pt-1">
-              <div className="glass-card rounded-2xl p-3.5 text-center space-y-2 relative overflow-hidden">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 h-24 w-44 rounded-full bg-amber-400/20 blur-2xl"
-                />
-                <img
-                  src="/icons/logo-full.png"
-                  alt="LUDO ARENA Emblem"
-                  className="relative mx-auto h-20 w-20 rounded-2xl border border-amber-300/45 shadow-[0_10px_24px_rgba(251,191,36,0.28)] object-cover"
-                />
-                <div className="relative flex items-center justify-center gap-2">
-                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                  <span className="font-display text-sm font-black tracking-wider text-white">
-                    LUDO ARENA
-                  </span>
-                </div>
-                <p className="relative text-[11px] font-medium text-indigo-200/85">
-                  The Ultimate Ludo Experience
-                </p>
+          <section className="match-board-stage" aria-label="Ludo board">
+            <div className="match-board-heading">
+              <div>
+                <p>THE BOARD</p>
+                <h2>
+                  {matchState.phase === 'FINISHED'
+                    ? 'Match complete'
+                    : canMove
+                      ? 'Choose a pawn'
+                      : canRoll
+                        ? 'Roll to begin'
+                        : activePlayer.isBot
+                          ? `${activePlayer.displayName} is taking a turn`
+                          : `${activePlayer.displayName} is playing`}
+                </h2>
               </div>
+              <span className="match-board-turn">TURN {matchState.turnNumber}</span>
             </div>
-          </div>
-
-          {/* Center Interactive Ludo Board */}
-          <div className="lg:col-span-6 relative flex flex-col items-center gap-2 sm:gap-4 w-full">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[90%] w-[94%] rounded-full bg-gradient-to-tr from-violet-500/25 via-purple-500/28 to-fuchsia-500/24 blur-[80px]"
-            />
             {callout && (
               <div
                 role="status"
@@ -988,7 +943,7 @@ export default function GamePlayPage() {
                 {callout.text}
               </div>
             )}
-            <div className="arena-bezel-glow relative w-full max-w-[min(95vw,410px)] sm:max-w-[500px] lg:max-w-[606px] mx-auto p-1 sm:p-1.5 rounded-[26px] sm:rounded-[30px]">
+            <div className="match-board-frame" data-turn-color={activePlayer.color}>
               <div className="relative z-10">
                 <LudoBoardSVG
                   matchState={matchState}
@@ -1004,11 +959,36 @@ export default function GamePlayPage() {
                 />
               </div>
             </div>
-          </div>
+            <p className="match-board-hint" aria-live="polite">
+              {canMove
+                ? 'Choose a highlighted pawn, or pick a move from the list.'
+                : canRoll
+                  ? 'Tap the die or press Space to roll.'
+                  : activePlayer.isBot
+                    ? `${activePlayer.displayName} is thinking…`
+                    : `Waiting for ${activePlayer.displayName} to play.`}
+            </p>
+          </section>
 
-          {/* Right Dice Vault + Arena Chat */}
-          <div className="lg:col-span-3 space-y-3">
-            <Card variant="glass" padding="sm" className="sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3">
+          <aside className="match-command-rail" aria-label="Dice, moves, and match chat">
+            <section className="match-action-dock" aria-label="Turn controls">
+              <div className="match-action-dock__heading">
+                <div>
+                  <p>TURN ACTION</p>
+                  <h2>
+                    {matchState.phase === 'FINISHED'
+                      ? 'Match complete'
+                      : canMove
+                        ? 'Choose a pawn'
+                        : canRoll
+                          ? 'Roll the die'
+                          : activePlayer.isBot
+                            ? `${activePlayer.displayName} is playing`
+                            : 'Opponent turn'}
+                  </h2>
+                </div>
+                <span>{matchState.phase === 'FINISHED' ? 'DONE' : `T${matchState.turnNumber}`}</span>
+              </div>
               <DiceRoller
                 value={matchState.diceValue}
                 activeColor={
@@ -1025,16 +1005,18 @@ export default function GamePlayPage() {
               />
 
               {canMove && legalMoves.length > 0 && (
-                <div className="w-full space-y-2 border-t border-violet-400/25 pt-3">
-                  <p className="text-[11px] font-bold text-violet-200 text-center uppercase">
-                    Tap a glowing token or pick below
+                <div className="match-legal-moves">
+                  <p className="match-legal-moves__label">
+                    <span>Available moves</span>
+                    <span>{legalMoves.length} options</span>
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="match-legal-moves__list">
                     {legalMoves.map((m) => (
-                      <Button
+                      <button
                         key={m.tokenIndex}
-                        size="sm"
-                        variant={m.capturedTokens.length > 0 ? 'gold' : 'secondary'}
+                        type="button"
+                        className="match-move-option"
+                        aria-label={`Move Token #${m.tokenIndex + 1}${m.capturedTokens.length > 0 ? ', capture an opponent' : m.willFinish ? ', reach home' : ''}`}
                         onMouseEnter={() => setHighlightedTokenIdx(m.tokenIndex)}
                         onMouseLeave={() => setHighlightedTokenIdx(null)}
                         onFocus={() => setHighlightedTokenIdx(m.tokenIndex)}
@@ -1044,21 +1026,27 @@ export default function GamePlayPage() {
                           handleSelectToken(m.tokenIndex);
                         }}
                       >
-                        Token #{m.tokenIndex + 1}{' '}
-                        {m.capturedTokens.length > 0 ? '(KO!)' : m.willFinish ? '(Home!)' : ''}
-                      </Button>
+                        <span className="match-move-option__pawn">{m.tokenIndex + 1}</span>
+                        <span className="match-move-option__copy">
+                          <strong>Token #{m.tokenIndex + 1}</strong>
+                          <span>{m.fromProgress < 0 ? 'Leave your yard' : m.willFinish ? 'Reach home' : `Move ${matchState.diceValue} spaces`}</span>
+                        </span>
+                        <span className={`match-move-option__tag ${m.capturedTokens.length > 0 ? 'is-capture' : m.willFinish ? 'is-home' : ''}`}>
+                          {m.capturedTokens.length > 0 ? 'Capture' : m.willFinish ? 'Home' : 'Move'}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="w-full border-t border-violet-400/25 pt-3 space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2">
+              <div className="match-audio-settings">
+                <div className="match-audio-settings__toggles">
                   <button
                     type="button"
                     onClick={toggleSound}
                     aria-pressed={soundEnabled}
-                    className="game-audio-toggle"
+                    className="game-audio-toggle match-audio-toggle"
                   >
                     {soundEnabled ? (
                       <Volume2 className="h-3.5 w-3.5 text-white" />
@@ -1071,13 +1059,13 @@ export default function GamePlayPage() {
                     type="button"
                     onClick={toggleMusic}
                     aria-pressed={musicEnabled}
-                    className="game-audio-toggle"
+                    className="game-audio-toggle match-audio-toggle"
                   >
                     <Music className={`h-3.5 w-3.5 ${musicEnabled ? 'text-white' : 'text-violet-300/60'}`} />
                     <span>Music {musicEnabled ? 'On' : 'Off'}</span>
                   </button>
                 </div>
-                <label className="flex items-center justify-between gap-2 text-[11px] font-semibold text-violet-200">
+                <label className="match-volume-control">
                   <span>Volume ({Math.round(volume * 100)}%)</span>
                   <input
                     type="range"
@@ -1090,55 +1078,55 @@ export default function GamePlayPage() {
                   />
                 </label>
               </div>
-            </Card>
+            </section>
 
-            <Card
-              variant="glass"
-              padding="sm"
-              className={`${chatOpenMobile ? 'block' : 'hidden'} lg:flex sm:p-4 flex-col gap-2.5`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center rounded-full bg-[#1C0744]/90 border border-violet-300/25 p-0.5">
+            <section className={`match-comms ${chatOpenMobile ? 'is-open' : ''}`} aria-label="Match chat and move log">
+              <div className="match-comms__header">
+                <h2>Match activity</h2>
+                <div className="match-comms__tabs" role="tablist" aria-label="Match activity">
                   <button
                     type="button"
                     onClick={() => setRightTab('chat')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
-                      rightTab === 'chat'
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'text-indigo-200/80 hover:text-white'
-                    }`}
+                    role="tab"
+                    id="match-chat-tab"
+                    aria-controls="match-activity-panel"
+                    aria-selected={rightTab === 'chat'}
+                    className="match-comms__tab"
                   >
-                    <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                    <span>Arena Chat</span>
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Chat</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setRightTab('log')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
-                      rightTab === 'log'
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'text-indigo-200/80 hover:text-white'
-                    }`}
+                    role="tab"
+                    id="match-log-tab"
+                    aria-controls="match-activity-panel"
+                    aria-selected={rightTab === 'log'}
+                    className="match-comms__tab"
                   >
-                    <History className="h-3 w-3" aria-hidden="true" />
-                    <span>Log ({replayFrames.length})</span>
+                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Log <small>{replayFrames.length}</small></span>
                   </button>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 shrink-0">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden xl:inline">Anti-spam active</span>
-                </span>
               </div>
 
+              <div
+                className="match-comms__panel"
+                id="match-activity-panel"
+                role="tabpanel"
+                aria-labelledby={rightTab === 'chat' ? 'match-chat-tab' : 'match-log-tab'}
+                tabIndex={0}
+              >
               {rightTab === 'log' ? (
-                <div className="h-48 overflow-y-auto space-y-1.5 rounded-2xl bg-[#1C0744]/90 border border-violet-300/25 p-3">
+                <div className="match-log-feed">
                   {[...replayFrames].reverse().slice(0, 30).map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-start justify-between gap-2 rounded-xl bg-[#270D5C]/85 px-2.5 py-1.5 text-[11px]"
+                      className="match-log-entry"
                     >
-                      <span className="text-violet-100 leading-snug">{f.event.message}</span>
-                      <span className="font-mono-code text-[10px] text-amber-300 shrink-0">
+                      <span>{f.event.message}</span>
+                      <span className="font-mono-code">
                         T{f.turnNumber}
                       </span>
                     </div>
@@ -1146,14 +1134,14 @@ export default function GamePlayPage() {
                 </div>
               ) : (
                 <>
-                  <div className="h-32 xl:h-36 overflow-y-auto space-y-2.5 rounded-2xl bg-[#1C0744]/90 border border-violet-300/25 p-3">
+                  <div className="match-chat-feed" role="log" aria-live="polite" aria-relevant="additions">
                     {chatMessages.map((msg) => (
-                      <div key={msg.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
+                      <div key={msg.id} className="match-chat-message">
                         <Avatar name={msg.sender} preset="crown" size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-amber-300">{msg.sender}:</p>
-                          <p className="text-indigo-50 break-words">{msg.content}</p>
-                          <p className="mt-0.5 text-[10px] text-indigo-300/70 text-right">
+                        <div className="match-chat-message__body">
+                          <p className="match-chat-message__sender">{msg.sender}</p>
+                          <p className="match-chat-message__text">{msg.content}</p>
+                          <p className="match-chat-message__time">
                             {msg.timestamp}
                           </p>
                         </div>
@@ -1161,10 +1149,10 @@ export default function GamePlayPage() {
                     ))}
                   </div>
 
-                  <form onSubmit={handleSendChat} className="flex items-center gap-2">
+                  <form onSubmit={handleSendChat} className="match-chat-form">
                     <div className="relative flex-1 min-w-0">
                       <Smile
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-indigo-300/75"
+                        className="match-chat-input-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-300/80"
                         aria-hidden="true"
                       />
                       <input
@@ -1174,21 +1162,21 @@ export default function GamePlayPage() {
                         placeholder="Type a message..."
                         maxLength={240}
                         aria-label="Chat message"
-                        className="w-full min-h-[42px] rounded-full bg-[#110833]/92 border border-indigo-300/30 pl-9 pr-3.5 text-xs text-white placeholder:text-indigo-200/60 focus:border-indigo-300 focus:outline-none"
+                        className="match-chat-input w-full min-h-[42px] rounded-full bg-[#1B0740]/95 border border-violet-300/35 pl-9 pr-3.5 text-xs text-white placeholder:text-violet-200/65 focus:border-violet-300 focus:outline-none"
                       />
                     </div>
-                    <Button type="submit" size="sm" variant="primary" className="rounded-xl px-3.5" aria-label="Send message">
+                    <button type="submit" className="match-send-button" aria-label="Send message">
                       <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    </button>
                   </form>
 
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="match-chat-reactions">
                     {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
                       <button
                         key={label}
                         type="button"
                         onClick={() => void handleQuickReaction(phrase)}
-                        className="flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-indigo-300/25 bg-[#1D0F4A]/90 px-2.5 py-2 text-[11px] font-bold text-white hover:border-indigo-300/60 hover:bg-[#2B1768] cursor-pointer transition-colors"
+                        className="match-reaction"
                       >
                         <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
                         <span>{label}</span>
@@ -1197,46 +1185,86 @@ export default function GamePlayPage() {
                   </div>
                 </>
               )}
-            </Card>
-          </div>
+              </div>
+            </section>
+          </aside>
         </div>
+      </div>
       </div>
 
       <Modal
         open={matchState.phase === 'FINISHED'}
         onClose={() => navigate('/lobby')}
-        title="Match Complete!"
+        title="Championship Podium"
         description={matchState.lastEvent.message}
       >
         <div className="space-y-5">
-          <div className="flex items-center justify-center">
-            <div className="h-16 w-16 rounded-2xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300">
-              <Trophy className="h-8 w-8" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {matchState.placements.map((color, idx) => {
-              const p = matchState.players.find((pl) => pl.color === color);
-              if (!p) return null;
-              const statsRow = computeMatchMvpStats(replayFrames, matchState).find(
-                (s) => s.seatIndex === p.seatIndex
-              );
-              return (
-                <div
-                  key={color}
-                  className="flex items-center justify-between rounded-xl bg-[#150B3B]/90 border border-indigo-300/25 px-4 py-2.5 text-sm"
-                >
-                  <span className="font-bold text-white">
-                    #{idx + 1} &bull; {p.displayName} ({color.toUpperCase()})
-                  </span>
-                  <span className="font-mono-code text-xs text-indigo-200">
-                    {p.capturesCount} KO &bull; {statsRow?.sixesCount ?? 0}x6 &bull; {statsRow?.rollsCount ?? 0} Rolls
-                  </span>
+          {(() => {
+            const champColor = matchState.placements[0];
+            const champion = matchState.players.find((pl) => pl.color === champColor) ?? matchState.players[0];
+            const mvpRows = computeMatchMvpStats(replayFrames, matchState);
+            const podiumLabels = ['1ST PLACE', '2ND PLACE', '3RD PLACE', '4TH PLACE'];
+            return (
+              <>
+                <div className="relative overflow-hidden rounded-2xl border border-amber-300/50 bg-gradient-to-br from-amber-400/20 via-[#2E0E60]/95 to-[#1A063B]/98 px-5 py-4 text-center shadow-[0_14px_34px_-12px_rgba(251,191,36,0.45)]">
+                  <div className="mx-auto mb-2.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#1F1206] shadow-[0_0_24px_rgba(251,191,36,0.55)]">
+                    <Trophy className="h-7 w-7" aria-hidden="true" />
+                  </div>
+                  <p className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-300">
+                    Arena Champion
+                  </p>
+                  <p className="mt-0.5 font-display text-xl font-black text-white">
+                    {champion?.displayName ?? 'Champion'}
+                  </p>
+                  {champColor && (
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-violet-300/30 bg-[#1B0740]/85 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-violet-100">
+                      <Crown className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                      Team {champColor}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="space-y-2.5">
+                  {matchState.placements.map((color, idx) => {
+                    const p = matchState.players.find((pl) => pl.color === color);
+                    if (!p) return null;
+                    const statsRow = mvpRows.find((s) => s.seatIndex === p.seatIndex);
+                    const isWinner = idx === 0;
+                    const badgeTone =
+                      idx === 0
+                        ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1F1206] border-amber-200'
+                        : idx === 1
+                          ? 'bg-slate-200/90 text-slate-900 border-white/80'
+                          : idx === 2
+                            ? 'bg-amber-700/80 text-amber-100 border-amber-400/50'
+                            : 'bg-violet-900/80 text-violet-200 border-violet-400/35';
+                    return (
+                      <div
+                        key={color}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${
+                          isWinner
+                            ? 'border-amber-300/60 bg-gradient-to-r from-amber-400/15 via-[#2C0E5E]/95 to-[#1B0740]/95'
+                            : 'border-violet-300/25 bg-[#1D0845]/92'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-black tracking-wider ${badgeTone}`}>
+                            {podiumLabels[idx] ?? `#${idx + 1}`}
+                          </span>
+                          <span className="font-bold text-white truncate">
+                            {p.displayName} <span className="text-violet-300 text-xs">({color.toUpperCase()})</span>
+                          </span>
+                        </div>
+                        <span className="font-mono-code text-xs text-violet-200">
+                          {p.capturesCount} KO &bull; {statsRow?.sixesCount ?? 0}x6 &bull; {statsRow?.rollsCount ?? 0} Rolls
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
 
           <div className="flex flex-wrap gap-3">
             {replayFrames.length > 1 && (

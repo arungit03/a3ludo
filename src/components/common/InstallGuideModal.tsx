@@ -40,7 +40,7 @@ export function InstallGuideModal() {
             onClick={() => openInstallGuide('pwa')}
             className={`min-h-[40px] rounded-lg px-3 text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
               guideTab === 'pwa'
-                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow'
+                ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow'
                 : 'text-violet-200 hover:text-white'
             }`}
           >

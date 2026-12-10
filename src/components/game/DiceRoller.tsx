@@ -48,20 +48,6 @@ const FACE_CUBE_TRANSFORM: Record<number, { rx: number; ry: number }> = {
 
 const ALL_FACES = [1, 2, 3, 4, 5, 6] as const;
 
-const COLOR_AURA: Record<PlayerColor, string> = {
-  red: 'from-rose-500/48 via-purple-700/42 to-fuchsia-600/36 border-rose-300/70 shadow-[0_0_52px_rgba(244,63,94,0.55)]',
-  green: 'from-emerald-500/48 via-purple-700/42 to-violet-600/36 border-emerald-300/70 shadow-[0_0_52px_rgba(34,197,94,0.5)]',
-  yellow: 'from-amber-400/48 via-purple-700/42 to-fuchsia-600/36 border-amber-300/75 shadow-[0_0_52px_rgba(245,158,11,0.55)]',
-  blue: 'from-sky-400/48 via-violet-700/45 to-purple-600/42 border-violet-300/75 shadow-[0_0_52px_rgba(168,85,247,0.58)]',
-};
-
-const SHOCKWAVE_RING: Record<PlayerColor, string> = {
-  red: 'border-rose-400/90',
-  green: 'border-emerald-400/90',
-  yellow: 'border-amber-400/90',
-  blue: 'border-sky-400/90',
-};
-
 interface DiceRollerProps {
   value: number | null;
   activeColor: PlayerColor;
@@ -75,13 +61,17 @@ interface DiceRollerProps {
 
 function DieFaceArtwork({ face }: { face: number }) {
   const pips = PIP_LAYOUTS[face] ?? PIP_LAYOUTS[5]!;
+  const isCrimsonPip = face === 1 || face === 6;
+  const pipFill = isCrimsonPip ? '#DC2626' : '#1E103C';
+  const gradId = `dieFaceGrad-${face}`;
+
   return (
     <svg viewBox="0 0 100 100" className="w-[88%] h-[88%]" aria-hidden="true">
       <defs>
-        <radialGradient id="dieFaceGrad" cx="40%" cy="40%" r="60%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-          <stop offset="60%" stopColor="#F3F4FF" />
-          <stop offset="100%" stopColor="#D7DEFE" />
+        <radialGradient id={gradId} cx="36%" cy="32%" r="70%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.99" />
+          <stop offset="58%" stopColor="#F6F1FF" />
+          <stop offset="100%" stopColor="#E4D4FF" />
         </radialGradient>
       </defs>
       <rect
@@ -90,42 +80,46 @@ function DieFaceArtwork({ face }: { face: number }) {
         width="88"
         height="88"
         rx="20"
-        fill="url(#dieFaceGrad)"
-        stroke="#E0E7FF"
-        strokeWidth="2.5"
-        strokeOpacity="0.9"
+        fill={`url(#${gradId})`}
+        stroke="#C4B5FD"
+        strokeWidth="2.4"
+        strokeOpacity="0.95"
+      />
+      <path
+        d="M18 11 H82 Q88 11 88 20 Q52 29 12 20 Q12 11 18 11 Z"
+        fill="rgba(255,255,255,0.68)"
       />
       {/* Bevel rim */}
       <rect
-        x="6"
-        y="6"
-        width="88"
-        height="88"
-        rx="20"
+        x="10"
+        y="10"
+        width="80"
+        height="80"
+        rx="16"
         fill="none"
-        stroke="rgba(255,255,255,0.8)"
-        strokeWidth="1"
+        stroke="rgba(139, 92, 246, 0.24)"
+        strokeWidth="1.1"
         paintOrder="stroke"
       />
       {pips.map(([cx, cy], idx) => (
         <g key={idx}>
           <circle
             cx={cx}
-            cy={cy + 1.5}
+            cy={cy + 1.4}
             r={face === 1 ? 14 : 10}
-            fill="rgba(15, 23, 42, 0.18)"
+            fill="rgba(30, 16, 60, 0.2)"
           />
           <circle
             cx={cx}
             cy={cy}
             r={face === 1 ? 13.6 : 9.6}
-            fill={face === 6 || face === 1 ? '#DC2626' : '#1E1B4B'}
+            fill={pipFill}
           />
           <circle
             cx={cx - 2}
             cy={cy - 2}
-            r={face === 1 ? 3.6 : 2.4}
-            fill="rgba(255, 255, 255, 0.5)"
+            r={face === 1 ? 3.5 : 2.3}
+            fill="rgba(255, 255, 255, 0.42)"
           />
         </g>
       ))}
@@ -169,30 +163,29 @@ export function DiceRoller({
   const rollingActive = isRolling && animationsEnabled;
 
   return (
-    <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3 w-full">
+    <div className="match-dice-control" data-color={activeColor}>
       <div
-        className={`relative flex items-center justify-center rounded-full p-4 sm:p-4.5 lg:p-5 bg-gradient-to-br border-2 transition-all shrink-0 ${COLOR_AURA[activeColor]} ${
-          canRoll ? 'ring-4 ring-violet-400/45' : 'opacity-95'
-        }`}
+        className={`match-dice-orbit ${canRoll && !isHandoff ? 'is-ready' : ''} ${isRolling ? 'is-rolling' : ''}`}
+        data-color={activeColor}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-2.5 rounded-full bg-gradient-to-tr from-violet-500/45 via-purple-500/48 to-fuchsia-500/38 blur-2xl"
+          className="match-dice-aura pointer-events-none absolute -inset-2.5 rounded-full blur-2xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-1.5 rounded-full border border-violet-300/50"
+          className="match-dice-orbit__inner pointer-events-none absolute inset-1.5 rounded-full border"
         />
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-full border-2 border-dashed border-fuchsia-300/48 ${
+          className={`match-dice-orbit__dash pointer-events-none absolute inset-0 rounded-full border ${
             (canRoll || isRolling) && animationsEnabled ? 'animate-spin' : ''
           }`}
           style={{ animationDuration: isRolling ? '1.1s' : '7s' }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border border-white/10"
+          className="match-dice-orbit__line pointer-events-none absolute inset-0 rounded-full border"
         />
 
         {/* Landing Shockwave Pulse */}
@@ -200,9 +193,8 @@ export function DiceRoller({
           <span
             key={landBurstKey}
             aria-hidden="true"
-            className={`ludo-shockwave pointer-events-none absolute inset-1 rounded-full border-[3px] ${
-              value === 6 ? 'border-amber-300' : SHOCKWAVE_RING[activeColor]
-            }`}
+            data-bonus={value === 6}
+            className="ludo-shockwave match-dice-shockwave pointer-events-none absolute inset-1 rounded-full border-2"
           />
         )}
 
@@ -214,7 +206,7 @@ export function DiceRoller({
             animate={{ opacity: [0, 1, 1, 0], y: [-6, -24, -34, -42], scale: [0.8, 1.15, 1, 0.9] }}
             transition={{ duration: 1.05, ease: 'easeOut' }}
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 z-20 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 px-2 py-0.5 text-[10px] font-black text-[#1F1206] shadow-[0_0_16px_rgba(251,191,36,0.9)]"
+            className="match-dice-bonus pointer-events-none absolute -top-2 z-20 rounded-full px-2 py-0.5 text-[10px] font-black"
           >
             +6!
           </motion.span>
@@ -224,8 +216,8 @@ export function DiceRoller({
           type="button"
           disabled={!canRoll || isRolling || isHandoff}
           onClick={onRoll}
-          aria-label={canRoll && !isHandoff ? 'Roll dice' : label}
-          className={`ludo-dice-scene relative flex flex-col items-center justify-center p-1 sm:p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-[22px] sm:rounded-[26px] ${
+          aria-label={isRolling ? 'Rolling dice' : canRoll && !isHandoff ? 'Roll dice' : value !== null ? `Dice shows ${value}. ${label}` : label}
+          className={`ludo-dice-scene match-dice-button relative flex flex-col items-center justify-center p-1 sm:p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-[22px] sm:rounded-[26px] ${
             canRoll && !isHandoff ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : 'cursor-default'
           }`}
         >
@@ -258,16 +250,16 @@ export function DiceRoller({
           </div>
           <span
             aria-hidden="true"
-            className={`ludo-dice-shadow mt-1.5 h-2 w-10 lg:w-12 rounded-full bg-[#060214]/75 blur-[3px] ${
+            className={`ludo-dice-shadow match-dice-shadow mt-1.5 h-2 w-10 lg:w-12 rounded-full blur-[3px] ${
               rollingActive ? 'is-rolling' : ''
             }`}
           />
         </button>
       </div>
 
-      <div className="text-left lg:text-center space-y-1 flex-1 lg:flex-none min-w-0">
+      <div className="match-dice-copy text-left lg:text-center space-y-1 flex-1 lg:flex-none min-w-0">
         <div className="flex items-center lg:justify-center gap-2 flex-wrap">
-          <p className="font-display text-base sm:text-lg font-black tracking-wider text-white uppercase truncate">
+          <p className="match-dice-title font-display text-base sm:text-lg font-black tracking-wider text-white uppercase truncate">
             {isRolling
               ? 'ROLLING...'
               : isHandoff && value !== null
@@ -284,13 +276,31 @@ export function DiceRoller({
             </span>
           )}
         </div>
-        <p className="text-xs font-medium text-violet-200/90 leading-snug">
+        <p className="match-dice-hint text-xs font-medium text-violet-200/90 leading-snug">
           {isRolling
             ? 'Rolling dice (2.5s)...'
             : canRoll && !isHandoff
-              ? 'Click dice or press [Space]'
+              ? 'Tap the die or press Space'
               : label}
         </p>
+        {(isRolling || isHandoff) && animationsEnabled && (
+          <div
+            aria-hidden="true"
+            className="mt-1.5 h-1.5 w-full max-w-[180px] lg:mx-auto overflow-hidden rounded-full bg-violet-950/90 border border-violet-300/25"
+          >
+            <motion.div
+              key={isRolling ? 'roll-sweep' : `handoff-${value}`}
+              initial={{ width: '0%' }}
+              animate={{ width: '100%' }}
+              transition={{ duration: isRolling ? 2.45 : 1.95, ease: 'linear' }}
+              className={`h-full rounded-full ${
+                isRolling
+                  ? 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-300'
+                  : 'bg-gradient-to-r from-amber-300 to-amber-500'
+              }`}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -27,7 +27,7 @@ export function PageLoader({ label = 'Preparing Arena...' }: PageLoaderProps) {
         <p className="font-display text-sm font-bold tracking-widest text-white uppercase">
           {label}
         </p>
-        <p className="mt-1 text-xs text-indigo-200/85">Synchronizing board assets &amp; engine</p>
+        <p className="mt-1 text-xs text-violet-200/90">Synchronizing board assets &amp; engine</p>
       </div>
     </div>
   );

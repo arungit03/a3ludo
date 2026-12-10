@@ -328,19 +328,35 @@ export default function LobbyPage() {
 
     return (
       <AppShell>
-        <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 space-y-6">
-          <Card variant="bezel" padding="lg" className="space-y-6">
+        <div className="lobby-page">
+        <div className="lobby-shell lobby-room-shell">
+          <Card variant="bezel" padding="lg" className="lobby-room-card space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <Badge tone="amber">Room Code: {activeRoom.roomCode}</Badge>
-                <h1 className="mt-2 font-display text-2xl font-extrabold text-white">
-                  Waiting Room &bull; {activeRoom.maxPlayers} Players
-                </h1>
-                <p className="mt-1 text-xs text-violet-200">
-                  Mode: {activeRoom.mode.replace(/_/g, ' ')} &bull; Rules: {activeRoom.rulePreset}
+                <p className="lobby-eyebrow">LUDO ARENA · PRIVATE TABLE</p>
+                <h1 className="lobby-room-title">Waiting for players</h1>
+                <p className="lobby-room-subtitle">
+                  {activeRoom.maxPlayers} seats <span>·</span> {activeRoom.mode.replace(/_/g, ' ')} <span>·</span> {activeRoom.rulePreset} rules
                 </p>
+                <div className="flex flex-wrap items-center gap-3 mt-2">
+                  <div className="lobby-room-code !mt-0">
+                    <span>ROOM CODE</span>
+                    <strong>{activeRoom.roomCode}</strong>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="gold"
+                    onClick={async () => {
+                      await navigator.clipboard?.writeText(activeRoom.roomCode);
+                      pushToast({ title: `Code ${activeRoom.roomCode} copied!`, variant: 'success' });
+                    }}
+                    leftIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    Copy Code
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="lobby-room-tools flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -367,7 +383,8 @@ export default function LobbyPage() {
                 return (
                   <div
                     key={rp.id}
-                    className="flex items-center justify-between rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3"
+                    className="lobby-room-player flex items-center justify-between rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3"
+                    data-color={rp.color}
                   >
                     <div>
                       <p className="text-sm font-bold text-white">{rp.displayName}</p>
@@ -455,39 +472,59 @@ export default function LobbyPage() {
             </div>
           </Card>
         </div>
+        </div>
       </AppShell>
     );
   }
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Badge tone="indigo">Game Lobby</Badge>
-            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-black text-white">
-              Configure Your Ludo Match
-            </h1>
+      <div className="lobby-page">
+      <div className="lobby-shell">
+        <header className="lobby-hero">
+          <div className="lobby-hero__copy">
+            <p className="lobby-eyebrow">LUDO ARENA · MATCH SETUP</p>
+            <h1>Set the table</h1>
+            <p>Choose your game, set the rules, and bring your players to the board.</p>
           </div>
-          {routeRoomCode ? (
-            <Badge tone="amber">Room Code: {routeRoomCode.toUpperCase()}</Badge>
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="rounded-full"
-              onClick={() => {
-                startTutorialLesson(0);
-                navigate('/play/local');
-              }}
-              leftIcon={<GraduationCap className="h-4 w-4 text-amber-300" aria-hidden="true" />}
-            >
-              Interactive Tutorial
-            </Button>
-          )}
-        </div>
+          <div className="lobby-hero__actions">
+            <div className="lobby-board-stamp" aria-hidden="true">
+              {(['red', 'green', 'blue', 'yellow'] as const).map((color) => (
+                <div key={color} className="lobby-board-stamp__yard" data-color={color}>
+                  <span /><span /><span /><span />
+                </div>
+              ))}
+              <span className="lobby-board-stamp__path lobby-board-stamp__path--top" />
+              <span className="lobby-board-stamp__path lobby-board-stamp__path--bottom" />
+              <span className="lobby-board-stamp__path lobby-board-stamp__path--left" />
+              <span className="lobby-board-stamp__path lobby-board-stamp__path--right" />
+              <span className="lobby-board-stamp__center">★</span>
+            </div>
+            {routeRoomCode ? (
+              <div className="lobby-route-code"><span>INVITE CODE</span><strong>{routeRoomCode.toUpperCase()}</strong></div>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="lobby-tutorial-button"
+                onClick={() => {
+                  startTutorialLesson(0);
+                  navigate('/play/local');
+                }}
+                leftIcon={<GraduationCap className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+              >
+                Interactive Tutorial
+              </Button>
+            )}
+          </div>
+        </header>
 
-        <section aria-label="Game modes" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+        <section aria-label="Game modes" className="lobby-mode-section">
+          <div className="lobby-section-heading">
+            <div><p>01 · CHOOSE A GAME</p><h2>Pick your table</h2></div>
+            <span>6 ways to play</span>
+          </div>
+          <div className="lobby-mode-grid">
           {MODE_OPTIONS.map(({ id, title, subtitle, Icon, isOnlineOnly }) => {
             const active = selectedMode === id;
             return (
@@ -495,74 +532,51 @@ export default function LobbyPage() {
                 key={id}
                 type="button"
                 onClick={() => setSelectedMode(id)}
-                className={`flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 rounded-xl sm:rounded-2xl p-3 sm:p-4 text-left border transition-all cursor-pointer min-h-[76px] sm:min-h-[84px] ${
-                  active
-                    ? 'glass-card border-violet-300 shadow-[0_14px_32px_-8px_rgba(147,51,234,0.5)]'
-                    : 'bg-[#200C4E]/80 border-violet-400/25 hover:border-violet-300/60'
-                }`}
+                aria-pressed={active}
+                data-online={isOnlineOnly}
+                className="lobby-mode-option"
               >
-                <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
-                  <div
-                    className={`h-9 w-9 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0 border ${
-                      active
-                        ? 'bg-gradient-to-br from-violet-500 to-purple-600 border-violet-300 text-white'
-                        : 'bg-violet-500/20 border-violet-400/35 text-violet-200'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                  </div>
-                  <span className="sm:hidden shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
-                    {isOnlineOnly ? 'Online' : 'Offline OK'}
+                <span className="lobby-mode-option__icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="lobby-mode-option__copy">
+                  <span className="lobby-mode-option__topline">
+                    <strong>{title}</strong>
+                    <span>{isOnlineOnly ? 'ONLINE' : 'LOCAL'}</span>
                   </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-xs sm:text-sm font-bold text-white leading-tight line-clamp-1">
-                      {title}
-                    </span>
-                    <span className="hidden sm:inline-block shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/35 text-violet-100">
-                      {isOnlineOnly ? 'Online' : 'Offline OK'}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] sm:text-xs text-violet-200 leading-snug line-clamp-2">
+                  <span className="lobby-mode-option__subtitle">
                     {subtitle}
-                  </p>
-                </div>
+                  </span>
+                </span>
+                {active && <CheckCircle2 className="lobby-mode-option__selected h-4 w-4" aria-hidden="true" />}
               </button>
             );
           })}
+          </div>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Card variant="glass" className="lg:col-span-7 space-y-6">
-            <div className="space-y-2.5">
-              <span className="block text-xs font-bold uppercase tracking-wider text-violet-200">
-                Player Count
-              </span>
-              <div className="grid grid-cols-3 gap-3">
+        <div className="lobby-config-grid">
+          <Card variant="glass" className="lobby-rules-panel space-y-6">
+            <section className="lobby-settings-group">
+              <div className="lobby-field-heading"><p>02 · PLAYER COUNT</p><span>Choose the seats at your table</span></div>
+              <div className="lobby-player-count">
                 {([2, 3, 4] as PlayerCount[]).map((count) => (
                   <button
                     key={count}
                     type="button"
                     onClick={() => setPlayerCount(count)}
-                    className={`min-h-[48px] rounded-xl border font-display text-sm font-bold transition-all cursor-pointer ${
-                      playerCount === count
-                        ? 'gradient-arena-btn text-white border-violet-300/60'
-                        : 'bg-[#17063A]/85 border-violet-400/30 text-violet-200 hover:border-violet-300/60 hover:text-white'
-                    }`}
+                    aria-pressed={playerCount === count}
+                    aria-label={`${count} players`}
+                    className="lobby-player-count-option"
                   >
-                    {count} Players
+                    <strong>{count}</strong><span>{count === 2 ? '2 Players · Duel' : `${count} Players`}</span>
                   </button>
                 ))}
               </div>
-            </div>
+            </section>
 
             {selectedMode === 'computer' && (
-              <div className="space-y-2.5">
-                <span className="block text-xs font-bold uppercase tracking-wider text-indigo-200">
-                  AI Bot Difficulty
-                </span>
-                <div className="grid grid-cols-3 gap-3">
+              <section className="lobby-settings-group">
+                <div className="lobby-field-heading"><p>BOT STRENGTH</p><span>Pick a rival for this match</span></div>
+                <div className="lobby-ai-options">
                   {(
                     [
                       { id: 'casual', title: 'Casual', desc: 'Relaxed turns' },
@@ -574,25 +588,20 @@ export default function LobbyPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setBotDifficulty(item.id)}
-                      className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
-                        botDifficulty === item.id
-                          ? 'border-amber-300/70 bg-indigo-500/25 text-white shadow-sm'
-                          : 'border-indigo-300/20 bg-[#120934]/85 text-indigo-100 hover:border-indigo-300/50'
-                      }`}
+                      aria-pressed={botDifficulty === item.id}
+                      className="lobby-ai-option"
                     >
                       <p className="font-display text-sm font-bold text-white">{item.title}</p>
-                      <p className="text-[11px] text-indigo-200/80">{item.desc}</p>
+                      <p className="text-[11px] text-violet-200/85">{item.desc}</p>
                     </button>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
-            <div className="space-y-3">
-              <span className="block text-xs font-bold uppercase tracking-wider text-violet-200">
-                Ruleset
-              </span>
-              <div className="grid gap-3 sm:grid-cols-3">
+            <section className="lobby-settings-group">
+              <div className="lobby-field-heading"><p>03 · RULES</p><span>Set the pace of the match</span></div>
+              <div className="lobby-rule-options">
                 {(['classic', 'quick', 'custom'] as RulePreset[]).map((preset) => {
                   const info = RULE_PRESET_DESCRIPTIONS[preset];
                   const active = rulePreset === preset;
@@ -601,11 +610,8 @@ export default function LobbyPage() {
                       key={preset}
                       type="button"
                       onClick={() => setRulePreset(preset)}
-                      className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
-                        active
-                          ? 'border-indigo-300/65 bg-indigo-500/25 text-white shadow-[0_6px_20px_-8px_rgba(124,58,237,0.7)]'
-                          : 'border-indigo-300/20 bg-[#120934]/85 text-indigo-100 hover:border-indigo-300/50'
-                      }`}
+                      aria-pressed={active}
+                      className="lobby-rule-option"
                     >
                       <p className="font-display text-sm font-bold text-white">{info.title}</p>
                       <p className="mt-1 text-[11px] text-violet-200 leading-relaxed">
@@ -616,25 +622,25 @@ export default function LobbyPage() {
                 })}
               </div>
 
-              <div className="rounded-2xl bg-[#1C0744]/88 border border-violet-300/25 p-4">
-                <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5 mb-2">
+              <div className="lobby-rule-specs">
+                <p>
                   <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{RULE_PRESET_DESCRIPTIONS[rulePreset].title} Specifications</span>
                 </p>
-                <ul className="grid gap-1.5 sm:grid-cols-2 text-xs text-violet-100">
+                <ul>
                   {RULE_PRESET_DESCRIPTIONS[rulePreset].highlights.map((item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-300 shrink-0" />
+                    <li key={item}>
+                      <span />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-            </div>
+            </section>
 
             {rulePreset === 'custom' && (
-              <div className="grid gap-3 sm:grid-cols-2 rounded-2xl border border-violet-400/40 bg-violet-500/15 p-4">
-                <label className="flex items-center justify-between gap-2 text-xs font-medium text-white cursor-pointer">
+              <div className="lobby-custom-rules">
+                <label>
                   <span>Safe Star Squares</span>
                   <input
                     type="checkbox"
@@ -643,7 +649,7 @@ export default function LobbyPage() {
                     className="h-4 w-4 accent-violet-400"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-2 text-xs font-medium text-white cursor-pointer">
+                <label>
                   <span>Exact Finish Roll</span>
                   <input
                     type="checkbox"
@@ -652,7 +658,7 @@ export default function LobbyPage() {
                     className="h-4 w-4 accent-violet-400"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-2 text-xs font-medium text-white cursor-pointer">
+                <label>
                   <span>Require Capture Before Home</span>
                   <input
                     type="checkbox"
@@ -661,7 +667,7 @@ export default function LobbyPage() {
                     className="h-4 w-4 accent-violet-400"
                   />
                 </label>
-                <div className="flex items-center justify-between gap-2 text-xs font-medium text-white">
+                <div className="lobby-custom-select">
                   <label htmlFor="tokens-to-win">Tokens to Win</label>
                   <select
                     id="tokens-to-win"
@@ -678,10 +684,10 @@ export default function LobbyPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#1C0744]/88 border border-violet-300/25 px-4 py-3">
+            <div className="lobby-duration">
               <div>
                 <p className="text-xs font-bold text-white">Optional Match Duration</p>
-                <p className="text-[11px] text-indigo-200/80">Highest progress wins if clock reaches 0</p>
+                <p className="text-[11px] text-violet-200/85">Highest progress wins if clock reaches 0</p>
               </div>
               <select
                 aria-label="Match duration"
@@ -690,7 +696,7 @@ export default function LobbyPage() {
                   const val = Number(e.target.value);
                   setMatchDurationMinutes(val === 0 ? null : val);
                 }}
-                className="min-h-[40px] rounded-xl bg-[#170E42] border border-indigo-300/30 px-3 text-xs font-semibold text-white"
+                className="min-h-[42px] rounded-xl bg-[#1B0740]/95 border border-violet-300/35 px-3 text-xs font-semibold text-white"
               >
                 <option value={0}>Unlimited</option>
                 <option value={8}>8 Minutes</option>
@@ -700,34 +706,26 @@ export default function LobbyPage() {
             </div>
           </Card>
 
-          <Card variant="glass" className="lg:col-span-5 flex flex-col justify-between gap-5">
+          <Card variant="glass" className="lobby-seats-panel flex flex-col justify-between gap-5">
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-white">Player Slots</h2>
-                <Badge tone="slate">{playerCount} Seats</Badge>
+              <div className="lobby-seats-heading">
+                <div><p>04 · PLAYERS</p><h2>Bring your players</h2></div>
+                <span>{playerCount} seats</span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="lobby-seat-list">
                 {seatColors.map((color, idx) => {
                   const isBotSlot = selectedMode === 'computer' && idx > 0;
                   const isOpenOnline = activeModeMeta.isOnlineOnly && idx > 0;
 
-                  const dotClass =
-                    color === 'red'
-                      ? 'bg-red-500'
-                      : color === 'green'
-                        ? 'bg-emerald-500'
-                        : color === 'yellow'
-                          ? 'bg-amber-400'
-                          : 'bg-blue-500';
-
                   return (
                     <div
                       key={color}
-                      className="flex items-center gap-3 rounded-xl bg-[#170E42]/90 border border-indigo-300/25 px-3.5 py-2.5"
+                      className="lobby-seat"
+                      data-color={color}
                     >
-                      <span className={`h-3.5 w-3.5 rounded-full shrink-0 ${dotClass}`} />
-                      <div className="flex-1 min-w-0">
+                      <span className="lobby-seat__dot" aria-hidden="true" />
+                      <div className="lobby-seat__copy">
                         {selectedMode === 'pass_and_play' ||
                         (selectedMode === 'computer' && idx === 0) ? (
                           <input
@@ -743,10 +741,10 @@ export default function LobbyPage() {
                               setSeatNames(next);
                             }}
                             aria-label={`Seat ${idx + 1} (${color}) name`}
-                            className="w-full bg-transparent text-sm font-bold text-white focus:outline-none border-b border-transparent focus:border-violet-300"
+                            className="lobby-seat__input"
                           />
                         ) : (
-                          <p className="text-sm font-bold text-white">
+                          <p className="lobby-seat__name">
                             {isBotSlot
                               ? DEFAULT_BOT_NAMES[idx - 1]
                               : isOpenOnline
@@ -754,7 +752,7 @@ export default function LobbyPage() {
                                 : profile?.displayName ?? 'You (Host)'}
                           </p>
                         )}
-                        <p className="text-[11px] text-violet-200 capitalize">
+                        <p className="lobby-seat__meta">
                           {color} Zone &bull;{' '}
                           {isBotSlot ? 'AI Bot' : isOpenOnline ? 'Waiting for player' : 'Human'}
                         </p>
@@ -765,7 +763,7 @@ export default function LobbyPage() {
               </div>
 
               {(selectedMode === 'private_room' || selectedMode === 'play_with_friends') && (
-                <div className="rounded-2xl bg-[#0F072B]/88 border border-indigo-300/25 p-4 space-y-3">
+                <div className="lobby-join-existing">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
                     <DoorOpen className="h-4 w-4" aria-hidden="true" />
                     <span>Join Existing Room Code</span>
@@ -777,7 +775,8 @@ export default function LobbyPage() {
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                       placeholder="Enter Room Code"
                       maxLength={8}
-                      className="flex-1 min-h-[42px] rounded-xl bg-[#170E42] border border-indigo-300/30 px-3 font-mono-code text-xs uppercase text-white placeholder:text-indigo-200/55"
+                      aria-label="Existing room code"
+                      className="flex-1 min-h-[44px] rounded-xl bg-[#1B0740]/95 border border-violet-300/35 px-3 font-mono-code text-xs uppercase text-white placeholder:text-violet-200/65"
                     />
                     <Button size="sm" variant="secondary" isLoading={isBusy} onClick={handleJoinCodeSubmit}>
                       Join
@@ -785,13 +784,14 @@ export default function LobbyPage() {
                   </div>
                 </div>
               )}
-            </div>
+                </div>
 
-            <div className="space-y-3 pt-3 border-t border-violet-400/25">
+            <div className="lobby-launch-action">
               <Button
                 variant="primary"
                 size="lg"
                 fullWidth
+                className="lobby-start-button"
                 isLoading={isBusy}
                 onClick={handleLaunchMatch}
                 leftIcon={
@@ -815,6 +815,7 @@ export default function LobbyPage() {
             </div>
           </Card>
         </div>
+      </div>
       </div>
     </AppShell>
   );

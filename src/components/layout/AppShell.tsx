@@ -75,6 +75,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   const navigate = useNavigate();
   const location = useLocation();
   const isGameScreen = location.pathname.startsWith('/play');
+  const isLobbyScreen = location.pathname.startsWith('/lobby') || location.pathname.startsWith('/room');
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !/jsdom/i.test(window.navigator.userAgent)) {
@@ -152,10 +153,11 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   };
 
   return (
-    <div className={`min-h-dvh flex flex-col ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+    <div className={`min-h-dvh flex flex-col ${isGameScreen ? 'match-app-shell' : isLobbyScreen ? 'lobby-app-shell' : ''} ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
+      {!isGameScreen && (
       <header className="app-header sticky top-0 z-40 safe-pt">
         <div className="mx-auto flex h-[62px] sm:h-[66px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2.5 sm:px-6">
           <BrandLogo size="sm" to={profile ? '/dashboard' : '/'} />
@@ -171,7 +173,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   key={to}
                   to={to}
                   className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
-                    active ? 'text-white' : 'text-indigo-100/80 hover:text-white'
+                    active ? 'text-white' : 'text-violet-100/85 hover:text-white'
                   }`}
                 >
                   {active && (
@@ -265,11 +267,11 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     <span className="text-xs font-bold text-white max-w-[116px] truncate">
                       {profile.displayName}
                     </span>
-                    <span className="text-[11px] font-semibold text-indigo-200/80">
+                    <span className="text-[11px] font-semibold text-violet-200/85">
                       Lv.{profile.level}
                     </span>
                   </span>
-                  <ChevronDown className="hidden lg:block h-3.5 w-3.5 text-indigo-200" aria-hidden="true" />
+                  <ChevronDown className="hidden lg:block h-3.5 w-3.5 text-violet-200" aria-hidden="true" />
                 </Link>
 
                 <button
@@ -307,6 +309,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
           </div>
         </div>
       </header>
+      )}
 
       <main
         id="main-content"
@@ -417,8 +420,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               aria-pressed={soundEnabled}
               className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
                 soundEnabled
-                  ? 'border-indigo-300/60 bg-indigo-500/25 text-white'
-                  : 'border-indigo-300/20 bg-[#140B38]/80 text-indigo-200'
+                  ? 'border-violet-300/60 bg-violet-500/25 text-white'
+                  : 'border-violet-300/25 bg-[#1B0740]/85 text-violet-200'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -485,8 +488,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               aria-pressed={hapticsEnabled}
               className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
                 hapticsEnabled
-                  ? 'border-indigo-300/60 bg-indigo-500/25 text-indigo-100'
-                  : 'border-indigo-300/20 bg-[#140B38]/80 text-indigo-200'
+                  ? 'border-violet-300/60 bg-violet-500/25 text-violet-100'
+                  : 'border-violet-300/25 bg-[#1B0740]/85 text-violet-200'
               }`}
             >
               <span>Haptics</span>
@@ -494,7 +497,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </button>
           </div>
 
-          <div className="rounded-xl border border-indigo-300/20 bg-[#140B38]/80 p-3.5 text-xs space-y-2.5">
+          <div className="rounded-xl border border-violet-300/25 bg-[#1B0740]/85 p-3.5 text-xs space-y-2.5">
             <div className="flex items-center gap-2 font-bold text-white">
               <Palette className="h-4 w-4 text-amber-300" aria-hidden="true" />
               <span>Board Surface Theme</span>
@@ -603,7 +606,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             {visibleNotifications.map((n) => (
               <div
                 key={n.id}
-                className="rounded-xl border border-indigo-300/25 bg-[#140B38]/85 p-3.5 text-xs space-y-1"
+                className="rounded-xl border border-violet-300/25 bg-[#1B0740]/85 p-3.5 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white">{n.title}</span>

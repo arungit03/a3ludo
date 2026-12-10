@@ -142,7 +142,7 @@ export default function RewardsPage() {
             <p className="font-display text-xl font-black text-white">
               {xpInfo.currentLevelXp} / {xpInfo.nextLevelXp} XP
             </p>
-            <div className="h-2.5 w-full rounded-full bg-[#09041D] border border-indigo-300/25 overflow-hidden p-0.5">
+            <div className="h-2.5 w-full rounded-full bg-[#130530] border border-violet-300/30 overflow-hidden p-0.5">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400"
                 style={{ width: `${xpInfo.percent}%` }}

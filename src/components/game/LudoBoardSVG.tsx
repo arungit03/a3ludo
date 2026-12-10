@@ -67,27 +67,27 @@ const BOARD_SURFACE_THEME: Record<
 > = {
   ivory: {
     bgStart: '#FFFFFF',
-    bgEnd: '#F8FAFC',
+    bgEnd: '#F5F2FF',
     trackCell: '#FFFFFF',
-    trackStroke: '#E2E8F0',
+    trackStroke: '#DCD3FA',
     starCell: '#FEF3C7',
     starBorder: '#F59E0B',
     starIcon: '#F59E0B',
-    yardInner: '#FFFFFF',
-    centerBg: '#FFFFFF',
-    centerCore: '#0E0727',
+    yardInner: '#FAF8FF',
+    centerBg: '#FAF8FF',
+    centerCore: '#17073B',
   },
   cosmos: {
-    bgStart: '#1E1A46',
-    bgEnd: '#0F0727',
-    trackCell: '#2A2458',
-    trackStroke: '#5B4DB8',
-    starCell: '#3A2F6F',
+    bgStart: '#2B1063',
+    bgEnd: '#13052E',
+    trackCell: '#361578',
+    trackStroke: '#7C3AED',
+    starCell: '#4C1D95',
     starBorder: '#FBBF24',
     starIcon: '#FDE047',
-    yardInner: '#1A123E',
-    centerBg: '#170C34',
-    centerCore: '#0A0424',
+    yardInner: '#1E0948',
+    centerBg: '#18053B',
+    centerCore: '#0E0228',
   },
   emerald: {
     bgStart: '#0E3A2E',
@@ -385,6 +385,19 @@ export function LudoBoardSVG({
 
     return (
       <g key={`yard-${color}`}>
+        {isActiveTurn && (
+          <rect
+            x={x - 1.5}
+            y={y - 1.5}
+            width={size + 3}
+            height={size + 3}
+            rx={21}
+            fill="none"
+            stroke="#FDE047"
+            strokeWidth={5.5}
+            strokeOpacity={0.34}
+          />
+        )}
         <rect
           x={x + 1.5}
           y={y + 1.5}
@@ -392,51 +405,53 @@ export function LudoBoardSVG({
           height={size - 3}
           rx={18}
           fill={`url(#yardGrad-${color})`}
-          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.65)'}
-          strokeWidth={isActiveTurn ? 3.5 : 1.5}
+          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.68)'}
+          strokeWidth={isActiveTurn ? 3.6 : 1.5}
         />
         <rect
-          x={x + 28}
-          y={y + 24}
-          width={size - 56}
-          height={size - 56}
-          rx={20}
+          x={x + 27}
+          y={y + 23}
+          width={size - 54}
+          height={size - 54}
+          rx={21}
           fill={surface.yardInner}
           stroke={palette.fill}
-          strokeOpacity={0.35}
-          strokeWidth={2}
+          strokeOpacity={0.38}
+          strokeWidth={2.2}
         />
         {padSlots.map((slot, idx) => (
           <g key={`${color}-slot-${idx}`}>
             <circle
               cx={slot.cx}
               cy={slot.cy}
-              r={21}
+              r={22}
               fill={theme === 'ivory' ? palette.light : surface.trackCell}
               stroke={palette.fill}
               strokeWidth={1.8}
-              strokeOpacity={theme === 'ivory' ? 0.45 : 0.72}
+              strokeOpacity={theme === 'ivory' ? 0.52 : 0.78}
             />
             <circle
               cx={slot.cx}
               cy={slot.cy}
-              r={14}
+              r={15}
               fill={theme === 'ivory' ? '#FFFFFF' : surface.centerCore}
-              fillOpacity={0.85}
+              fillOpacity={0.92}
+              stroke="rgba(255,255,255,0.6)"
+              strokeWidth={1}
             />
           </g>
         ))}
         <text
           x={x + size / 2}
-          y={y + size - 10}
+          y={y + size - 8.5}
           textAnchor="middle"
-          fill="#FFFFFF"
+          fill={isActiveTurn ? '#FEF08A' : '#FFFFFF'}
           fontSize="11.5"
           fontWeight="900"
           letterSpacing="2.4"
           fontFamily="Plus Jakarta Sans, sans-serif"
         >
-          {color.toUpperCase()}
+          {isActiveTurn ? `★ ${color.toUpperCase()} ★` : color.toUpperCase()}
         </text>
       </g>
     );
@@ -750,6 +765,39 @@ export function LudoBoardSVG({
                 />
               )}
             </motion.g>
+          );
+        })}
+
+        {/* Multi-Pawn Stack Count Badges */}
+        {Array.from(groups.entries()).map(([coordKey, group]) => {
+          if (group.length <= 1) return null;
+          const anchor = group[0]!.basePos;
+          const bx = Math.min(584, anchor.x + 12);
+          const by = Math.max(16, anchor.y - 12);
+          return (
+            <g key={`stack-${coordKey}`} pointerEvents="none">
+              <rect
+                x={bx - 11}
+                y={by - 8.5}
+                width={22}
+                height={17}
+                rx={8.5}
+                fill="#14042E"
+                stroke="#FBBF24"
+                strokeWidth={1.4}
+              />
+              <text
+                x={bx}
+                y={by + 3.5}
+                textAnchor="middle"
+                fill="#FEF08A"
+                fontSize="10"
+                fontWeight="900"
+                fontFamily="Plus Jakarta Sans, sans-serif"
+              >
+                ×{group.length}
+              </text>
+            </g>
           );
         })}
         {/* Capture, Spawn & Home-Finish Burst FX */}

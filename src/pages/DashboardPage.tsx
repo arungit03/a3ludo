@@ -4,10 +4,13 @@ import {
   Bot,
   Coins,
   Crown,
+  Dices,
   DoorOpen,
   Gamepad2,
   Gift,
+  Play,
   PlusCircle,
+  Sparkles,
   Swords,
   Trophy,
   Users,
@@ -19,6 +22,7 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Avatar } from '@/components/common/Avatar';
 import { Skeleton } from '@/components/common/Skeleton';
+import { createRulesConfig } from '@/game-engine';
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { useAuthStore } from '@/stores/authStore';
 import { useGameStore } from '@/stores/gameStore';
@@ -33,6 +37,7 @@ export default function DashboardPage() {
   const stats = useAuthStore((s) => s.stats);
   const activeMatch = useGameStore((s) => s.matchState);
   const activeMode = useGameStore((s) => s.mode);
+  const startLocalMatch = useGameStore((s) => s.startLocalMatch);
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
 
@@ -126,6 +131,25 @@ export default function DashboardPage() {
 
   const xpProgress = getLevelProgress(profile.xp);
 
+  const handleInstantSoloMatch = () => {
+    startLocalMatch({
+      mode: 'computer',
+      rules: createRulesConfig('classic', 4),
+      seats: [
+        {
+          userId: profile.id,
+          displayName: profile.displayName,
+          avatarPreset: profile.avatarPreset,
+          isBot: false,
+        },
+        { displayName: 'Vortex Bot', avatarPreset: 'bolt', isBot: true },
+        { displayName: 'Nova Bot', avatarPreset: 'star', isBot: true },
+        { displayName: 'Titan Bot', avatarPreset: 'shield', isBot: true },
+      ],
+    });
+    navigate('/play/local');
+  };
+
   const handleJoinRoom = (e: FormEvent) => {
     e.preventDefault();
     const parsed = roomCodeSchema.safeParse(joinCode);
@@ -162,7 +186,7 @@ export default function DashboardPage() {
           </Card>
         )}
 
-        {/* Commander Hero Banner + Coin Vault */}
+        {/* Commander Profile + Treasury Chest */}
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
           <Card variant="bezel" className="lg:col-span-8 flex flex-col justify-between gap-5 sm:gap-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -190,26 +214,26 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <Button
+                  variant="gold"
+                  onClick={handleInstantSoloMatch}
+                  leftIcon={<Play className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Instant Match
+                </Button>
                 <Button
                   variant="primary"
                   onClick={() => navigate('/lobby')}
                   leftIcon={<Swords className="h-4 w-4" aria-hidden="true" />}
                 >
-                  Play Now
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate('/lobby?mode=quick_match')}
-                  leftIcon={<Zap className="h-4 w-4 text-amber-300" aria-hidden="true" />}
-                >
-                  Quick Match
+                  Game Setup
                 </Button>
               </div>
             </div>
 
             <div className="space-y-2 rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between text-xs gap-2">
                 <span className="font-display font-bold text-violet-200">
                   SEASON XP &bull; LEVEL {xpProgress.level}
                 </span>
@@ -235,21 +259,29 @@ export default function DashboardPage() {
 
           {/* Coin Vault */}
           <Card variant="glass" glow="amber" className="lg:col-span-4 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
                   Available Coins
                 </p>
                 <p className="mt-1 font-display text-3xl font-black text-amber-300 flex items-center gap-2">
-                  <Coins className="h-7 w-7 text-amber-400" aria-hidden="true" />
+                  <Coins className="h-7 w-7 text-amber-400 shrink-0" aria-hidden="true" />
                   <span>{formatCoins(profile.coins)}</span>
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 px-3.5 py-2 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                <p className="text-[10px] font-bold uppercase text-violet-300">Win Rate</p>
-                <p className="font-display text-xl font-black text-white">
-                  {stats?.winRate ?? 0}%
-                </p>
+              <div className="flex gap-2">
+                <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 px-3 py-2 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                  <p className="text-[10px] font-bold uppercase text-violet-300">Win Rate</p>
+                  <p className="font-display text-lg font-black text-white">
+                    {stats?.winRate ?? 0}%
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#1E0846]/90 border border-violet-300/30 px-3 py-2 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                  <p className="text-[10px] font-bold uppercase text-violet-300">Wins</p>
+                  <p className="font-display text-lg font-black text-amber-300">
+                    {stats?.wins ?? 0}
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -264,68 +296,119 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Mode Launch Deck */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Card variant="interactive" glow="indigo" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-500/40 to-fuchsia-500/20 border border-violet-300/45 flex items-center justify-center text-violet-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
-                <PlusCircle className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+        {/* Arcade Ludo Table Modes Showcase */}
+        <Card variant="bezel" className="relative overflow-hidden border-violet-300/35 bg-gradient-to-br from-[#2B0C63]/95 via-[#1C0742]/95 to-[#12042B]/98 p-4 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-5 border-b border-violet-300/20">
+            <div className="flex items-center gap-3.5">
+              {/* Mini 4-Quadrant Ludo Emblem */}
+              <div
+                aria-hidden="true"
+                className="relative grid h-14 w-14 shrink-0 grid-cols-2 grid-rows-2 gap-1 rounded-2xl border-2 border-amber-300/75 bg-[#12042B] p-1.5 shadow-[0_0_24px_rgba(168,85,247,0.55)]"
+              >
+                <span className="rounded-md bg-rose-500 border border-white/50" />
+                <span className="rounded-md bg-emerald-500 border border-white/50" />
+                <span className="rounded-md bg-sky-500 border border-white/50" />
+                <span className="rounded-md bg-amber-400 border border-white/50" />
+                <span className="absolute inset-0 m-auto flex h-5 w-5 items-center justify-center rounded-full border border-amber-300 bg-[#1B0740] text-[10px] text-amber-300 shadow">
+                  ★
+                </span>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Create Private Room</h2>
-                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Share code &amp; custom rules</p>
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-amber-300">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Ludo Arcade Hub
+                </p>
+                <h2 className="font-display text-lg sm:text-2xl font-black text-white">
+                  Choose Your Ludo Table
+                </h2>
+                <p className="text-xs text-violet-200/90 mt-0.5">
+                  Roll the die, deploy pawns, capture rivals, and race to the crown center.
+                </p>
               </div>
             </div>
-            <Button variant="primary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=private_room')}>
-              Host Match
-            </Button>
-          </Card>
 
-          <Card variant="interactive" glow="purple" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-500/40 to-violet-600/25 border border-purple-300/45 flex items-center justify-center text-purple-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
-                <Bot className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Play with Bots</h2>
-                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Instant AI or Pass &amp; Play</p>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/lobby?mode=pass_and_play')}
+                leftIcon={<Dices className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+              >
+                Pass &amp; Play
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/lobby?mode=quick_match')}
+                leftIcon={<Zap className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+              >
+                Quick 1v1
+              </Button>
             </div>
-            <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=computer')}>
-              Start Solo Arena
-            </Button>
-          </Card>
+          </div>
 
-          <Card variant="interactive" glow="amber" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400/30 to-orange-500/20 border border-amber-300/45 flex items-center justify-center text-amber-200 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
-                <Trophy className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <Card variant="interactive" glow="indigo" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 border-rose-400/30">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-rose-500/40 to-violet-600/30 border border-rose-300/50 flex items-center justify-center text-rose-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                  <PlusCircle className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Create Private Room</h3>
+                  <p className="text-xs text-violet-200 mt-0.5">Share code &amp; custom rules</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Tournaments</h2>
-                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Free-entry bracket events</p>
-              </div>
-            </div>
-            <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/tournaments')}>
-              View Brackets
-            </Button>
-          </Card>
+              <Button variant="primary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=private_room')}>
+                Host Match
+              </Button>
+            </Card>
 
-          <Card variant="interactive" glow="emerald" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shrink-0">
-                <Crown className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+            <Card variant="interactive" glow="purple" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 border-sky-400/30">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-500/40 to-violet-600/30 border border-sky-300/50 flex items-center justify-center text-sky-100 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                  <Bot className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Play with Bots</h3>
+                  <p className="text-xs text-violet-200 mt-0.5">Casual, Tactical &amp; Master AI</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Leaderboard</h2>
-                <p className="text-[11px] sm:text-xs text-violet-200 mt-0.5">Global, weekly &amp; friends</p>
+              <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/lobby?mode=computer')}>
+                Start Solo Arena
+              </Button>
+            </Card>
+
+            <Card variant="interactive" glow="amber" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 border-amber-400/35">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-400/35 to-fuchsia-600/25 border border-amber-300/50 flex items-center justify-center text-amber-200 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                  <Trophy className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Tournaments</h3>
+                  <p className="text-xs text-violet-200 mt-0.5">Free-entry bracket events</p>
+                </div>
               </div>
-            </div>
-            <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/leaderboard')}>
-              Explore Ranks
-            </Button>
-          </Card>
-        </div>
+              <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/tournaments')}>
+                View Brackets
+              </Button>
+            </Card>
+
+            <Card variant="interactive" glow="emerald" padding="sm" className="sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 border-emerald-400/30">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-500/35 to-violet-600/25 border border-emerald-300/50 flex items-center justify-center text-emerald-200 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                  <Crown className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-white leading-tight">Leaderboard</h3>
+                  <p className="text-xs text-violet-200 mt-0.5">Global, weekly &amp; friends</p>
+                </div>
+              </div>
+              <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/leaderboard')}>
+                Explore Ranks
+              </Button>
+            </Card>
+          </div>
+        </Card>
 
         {/* Join Room + Friends + Recent Matches */}
         <div className="grid gap-5 lg:grid-cols-12">
@@ -385,7 +468,7 @@ export default function DashboardPage() {
                 {onlineFriends.map((friend) => (
                   <li
                     key={friend.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#170E42]/90 border border-indigo-300/25 px-3 py-2 shadow-sm"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1E0846]/90 border border-violet-300/25 px-3 py-2 shadow-sm"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar

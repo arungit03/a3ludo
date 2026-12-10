@@ -134,6 +134,23 @@ export default function LandingPage() {
               Quick matches, private rooms, clever bots, and tournaments. Pick your game and take the next turn.
             </p>
 
+            <div className="flex flex-wrap items-center gap-2 pt-0.5" aria-label="Ludo game modes">
+              {[
+                { label: 'Pass & Play', dot: 'bg-rose-400' },
+                { label: 'Smart AI Bots', dot: 'bg-emerald-400' },
+                { label: 'Private Tables', dot: 'bg-amber-400' },
+                { label: 'Live 4P Ludo', dot: 'bg-sky-400' },
+              ].map((pill) => (
+                <span
+                  key={pill.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/25 bg-[#22094E]/80 px-3 py-1 text-[11px] font-bold text-violet-100"
+                >
+                  <span className={`h-2 w-2 rounded-full ${pill.dot}`} aria-hidden="true" />
+                  <span>{pill.label}</span>
+                </span>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 pt-1 sm:pt-2">
               <Button
                 variant="primary"
@@ -179,7 +196,7 @@ export default function LandingPage() {
                 </Badge>
               </div>
 
-              <div className="aspect-square max-w-[385px] mx-auto rounded-2xl bg-white p-2.5 border border-slate-200 shadow-[0_18px_44px_-26px_rgba(16,18,32,0.8)]">
+              <div className="aspect-square max-w-[385px] mx-auto rounded-2xl bg-[#FAF8FF] p-2.5 border border-violet-300/50 shadow-[0_18px_44px_-20px_rgba(124,58,237,0.7)]">
                 <svg viewBox="0 0 150 150" className="w-full h-full" aria-label="Animated Ludo Arena board preview">
                   <defs>
                     <radialGradient id="heroPawnRed" cx="35%" cy="30%" r="70%">
@@ -204,10 +221,10 @@ export default function LandingPage() {
                     </radialGradient>
                   </defs>
 
-                  <rect width="150" height="150" rx="8" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+                  <rect width="150" height="150" rx="8" fill="#FFFFFF" stroke="#D8CCFA" strokeWidth="1" />
                   <path
                     d="M60 0V150 M70 0V150 M80 0V150 M90 0V150 M0 60H150 M0 70H150 M0 80H150 M0 90H150"
-                    stroke="#CBD5E1"
+                    stroke="#DCD3FA"
                     strokeWidth="0.8"
                   />
                   <rect x="4" y="4" width="56" height="56" rx="9" fill="#EF4444" />

@@ -361,7 +361,7 @@ export default function AuthPage() {
                     ? 'Create Arena Account'
                     : 'Reset Your Password'}
               </h1>
-              <p className="mt-1 text-sm text-indigo-200/85">
+              <p className="mt-1 text-sm text-violet-200/90">
                 Sync progress, coins, ranks, and rooms across Web &amp; Android.
               </p>
             </div>
@@ -371,7 +371,7 @@ export default function AuthPage() {
           <div
             role="tablist"
             aria-label="Authentication modes"
-            className="grid grid-cols-3 gap-1.5 rounded-full bg-[#0F072B]/90 p-1.5 border border-indigo-300/25"
+            className="grid grid-cols-3 gap-1.5 rounded-full bg-[#1B0740]/95 p-1.5 border border-violet-300/30"
           >
             {[
               { id: 'login', label: 'Sign In' },
@@ -387,7 +387,7 @@ export default function AuthPage() {
                 className={`min-h-[40px] rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   tab === item.id
                     ? 'gradient-arena-btn text-white shadow-md'
-                    : 'text-indigo-200/80 hover:text-white'
+                    : 'text-violet-200/85 hover:text-white'
                 }`}
               >
                 {item.label}
@@ -666,7 +666,7 @@ export default function AuthPage() {
 
           <div className="relative py-1">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-indigo-300/20" />
+              <div className="w-full border-t border-violet-300/25" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
               <span className="bg-[#230B52] border border-violet-300/30 px-3 py-0.5 font-semibold text-violet-100 rounded-full">Or continue with</span>
