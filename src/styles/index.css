@@ -734,25 +734,25 @@
   }
 }
 
-/* Energetic 5-turn chaotic tumble with bounce deflection spin kicks and damped final settle */
+/* Each throw varies its tumble path, then lands on the game-state result. */
 @keyframes ludoDiceTumble3D {
   0% {
     transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
   }
   15% {
-    transform: rotateX(410deg) rotateY(-285deg) rotateZ(155deg);
+    transform: rotateX(var(--die-roll-x-15, 410deg)) rotateY(var(--die-roll-y-15, -285deg)) rotateZ(155deg);
   }
   42% {
-    transform: rotateX(915deg) rotateY(540deg) rotateZ(310deg);
+    transform: rotateX(var(--die-roll-x-42, 915deg)) rotateY(var(--die-roll-y-42, 540deg)) rotateZ(310deg);
   }
   58% {
-    transform: rotateX(1290deg) rotateY(895deg) rotateZ(225deg);
+    transform: rotateX(var(--die-roll-x-58, 1290deg)) rotateY(var(--die-roll-y-58, 895deg)) rotateZ(225deg);
   }
   74% {
-    transform: rotateX(1595deg) rotateY(1285deg) rotateZ(340deg);
+    transform: rotateX(var(--die-roll-x-74, 1595deg)) rotateY(var(--die-roll-y-74, 1285deg)) rotateZ(340deg);
   }
   86% {
-    transform: rotateX(1745deg) rotateY(1635deg) rotateZ(378deg);
+    transform: rotateX(var(--die-roll-x-86, 1745deg)) rotateY(var(--die-roll-y-86, 1635deg)) rotateZ(378deg);
   }
   94% {
     transform:

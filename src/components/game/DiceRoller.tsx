@@ -49,6 +49,12 @@ const FACE_CUBE_TRANSFORM: Record<number, { rx: number; ry: number }> = {
 
 const ALL_FACES = [1, 2, 3, 4, 5, 6] as const;
 
+const TUMBLE_PROFILES = [
+  { x15: 410, y15: -285, x42: 915, y42: 540, x58: 1290, y58: 895, x74: 1595, y74: 1285, x86: 1745, y86: 1635 },
+  { x15: -285, y15: 410, x42: 540, y42: 915, x58: 895, y58: 1290, x74: 1285, y74: 1595, x86: 1635, y86: 1745 },
+  { x15: 520, y15: 180, x42: 1050, y42: 780, x58: 1360, y58: 1130, x74: 1625, y74: 1485, x86: 1755, y86: 1700 },
+] as const;
+
 interface DiceRollerProps {
   value: number | null;
   activeColor: PlayerColor;
@@ -188,11 +194,16 @@ export function DiceRoller({
   const artworkId = useId().replace(/:/g, '');
   const [landBurstKey, setLandBurstKey] = useState<number>(0);
   const [isLanding, setIsLanding] = useState<boolean>(false);
+  const [tumbleProfileIndex, setTumbleProfileIndex] = useState(0);
   const wasRollingRef = useRef<boolean>(false);
 
   // Trigger landing shockwave + bounce settle only when die transitions out of rolling or settles
   useEffect(() => {
     const finishedRoll = wasRollingRef.current && !isRolling;
+    if (isRolling && !wasRollingRef.current) {
+      const profileStep = 1 + Math.floor(Math.random() * (TUMBLE_PROFILES.length - 1));
+      setTumbleProfileIndex((current) => (current + profileStep) % TUMBLE_PROFILES.length);
+    }
     wasRollingRef.current = isRolling;
 
     if (isRolling || value === null || !animationsEnabled) return;
@@ -216,15 +227,23 @@ export function DiceRoller({
 
   const targetFace = value ?? 5;
   const targetRot = FACE_CUBE_TRANSFORM[targetFace] ?? FACE_CUBE_TRANSFORM[5]!;
+  const tumbleProfile = TUMBLE_PROFILES[tumbleProfileIndex]!;
   const rollingActive = isRolling && animationsEnabled;
-  const cubeStyle: CSSProperties & {
-    '--die-target-rx': string;
-    '--die-target-ry': string;
-  } = {
+  const cubeStyle = {
     transform: `rotateX(${targetRot.rx}deg) rotateY(${targetRot.ry}deg)`,
     '--die-target-rx': `${targetRot.rx}deg`,
     '--die-target-ry': `${targetRot.ry}deg`,
-  };
+    '--die-roll-x-15': `${tumbleProfile.x15}deg`,
+    '--die-roll-y-15': `${tumbleProfile.y15}deg`,
+    '--die-roll-x-42': `${tumbleProfile.x42}deg`,
+    '--die-roll-y-42': `${tumbleProfile.y42}deg`,
+    '--die-roll-x-58': `${tumbleProfile.x58}deg`,
+    '--die-roll-y-58': `${tumbleProfile.y58}deg`,
+    '--die-roll-x-74': `${tumbleProfile.x74}deg`,
+    '--die-roll-y-74': `${tumbleProfile.y74}deg`,
+    '--die-roll-x-86': `${tumbleProfile.x86}deg`,
+    '--die-roll-y-86': `${tumbleProfile.y86}deg`,
+  } as CSSProperties & Record<string, string>;
 
   return (
     <div className="match-dice-control" data-color={activeColor}>
@@ -352,6 +371,7 @@ export function DiceRoller({
           >
             <div
               className={`ludo-dice-cube ${rollingActive ? 'is-rolling' : ''}`}
+              data-roll-profile={tumbleProfileIndex}
               style={cubeStyle}
             >
               <span className="ludo-dice-core ludo-dice-core--xy" aria-hidden="true" />
