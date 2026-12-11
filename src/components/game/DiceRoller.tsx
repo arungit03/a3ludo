@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { motion } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 import type { PlayerColor } from '@/game-engine';
 
 const PIP_LAYOUTS: Record<number, Array<[number, number]>> = {
@@ -149,23 +150,19 @@ function DieFaceArtwork({ face, idPrefix }: { face: number; idPrefix: string }) 
         const radius = face === 1 ? 15.2 : 9.8;
         return (
           <g key={idx}>
-            {/* Bottom-right light rim of carved hole */}
             <circle
               cx={cx + 0.8}
               cy={cy + 1.1}
               r={radius + 0.8}
               fill="rgba(255, 255, 255, 0.85)"
             />
-            {/* Top-left inner recess shadow */}
             <circle
               cx={cx - 0.5}
               cy={cy - 0.6}
               r={radius + 0.5}
               fill="rgba(30, 11, 68, 0.35)"
             />
-            {/* Enamel pip bowl */}
             <circle cx={cx} cy={cy} r={radius} fill={`url(#${pipGradId})`} />
-            {/* Specular enamel gleam */}
             <ellipse
               cx={cx - radius * 0.24}
               cy={cy - radius * 0.26}
@@ -255,6 +252,27 @@ export function DiceRoller({
           aria-hidden="true"
           className="match-dice-aura pointer-events-none absolute -inset-2.5 rounded-full blur-2xl"
         />
+        {/* Precision calibrated dial ticks around orbit rim */}
+        <svg
+          viewBox="0 0 120 120"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+        >
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+            <line
+              key={deg}
+              x1="60"
+              y1="4"
+              x2="60"
+              y2={deg % 90 === 0 ? '9' : '7'}
+              stroke={deg % 90 === 0 ? '#FDE047' : 'rgba(216, 180, 254, 0.55)'}
+              strokeWidth={deg % 90 === 0 ? '1.8' : '1.1'}
+              strokeLinecap="round"
+              transform={`rotate(${deg} 60 60)`}
+            />
+          ))}
+        </svg>
+
         {rollingActive && (
           <>
             <div
@@ -348,9 +366,19 @@ export function DiceRoller({
           type="button"
           disabled={!canRoll || isRolling || isHandoff}
           onClick={onRoll}
-          aria-label={isRolling ? 'Rolling dice' : canRoll && !isHandoff ? 'Roll dice' : value !== null ? `Dice shows ${value}. ${label}` : label}
+          aria-label={
+            isRolling
+              ? 'Rolling dice'
+              : canRoll && !isHandoff
+                ? 'Roll dice'
+                : value !== null
+                  ? `Dice shows ${value}. ${label}`
+                  : label
+          }
           className={`ludo-dice-scene match-dice-button relative flex flex-col items-center justify-center p-1 sm:p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-[22px] sm:rounded-[26px] ${
-            canRoll && !isHandoff ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : 'cursor-default'
+            canRoll && !isHandoff
+              ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform'
+              : 'cursor-default'
           }`}
         >
           <div
@@ -419,8 +447,14 @@ export function DiceRoller({
             </span>
           )}
           {value === 6 && !canRoll && !isRolling && !isHandoff && (
-            <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 uppercase animate-pulse">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 uppercase animate-pulse motion-reduce:animate-none">
+              <Sparkles className="h-2.5 w-2.5 text-amber-300" aria-hidden="true" />
               Bonus Turn
+            </span>
+          )}
+          {isHandoff && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/25 border border-violet-300/45 px-2 py-0.5 text-[10px] font-bold text-violet-100 uppercase">
+              Passing
             </span>
           )}
         </div>
@@ -431,6 +465,14 @@ export function DiceRoller({
               ? 'Tap the die or press Space'
               : label}
         </p>
+        {canRoll && !isHandoff && !isRolling && (
+          <div className="hidden lg:inline-flex items-center justify-center gap-1.5 pt-0.5">
+            <kbd className="rounded-md border border-violet-300/35 bg-[#1B0740] px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-amber-200 shadow-inner">
+              SPACE
+            </kbd>
+            <span className="text-[10px] font-semibold text-violet-200/75">to roll</span>
+          </div>
+        )}
       </div>
     </div>
   );

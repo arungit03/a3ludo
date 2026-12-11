@@ -257,7 +257,6 @@ export function LudoBoardSVG({
               yFrames.push(pt.y - 4);
               scaleFrames.push(1.18);
             }
-            // Settle gently on final square
             const lastIdx = yFrames.length - 1;
             yFrames[lastIdx] = (yFrames[lastIdx] ?? startPx.y) + 4;
             scaleFrames[lastIdx] = 1;
@@ -370,6 +369,16 @@ export function LudoBoardSVG({
         )
       : null;
 
+  const previewStepPoints =
+    previewMove && previewSourceToken && activePlayer && previewSourceToken.progress >= 0
+      ? getMoveStepProgressPath(previewSourceToken.progress, previewMove.toProgress)
+          .slice(0, -1)
+          .map((prog) => {
+            const c = resolveBoardCoord(activePlayer.color, previewSourceToken.index, prog);
+            return cellCenter(c.row, c.col);
+          })
+      : [];
+
   type RenderToken = {
     token: TokenState;
     seatIndex: number;
@@ -436,7 +445,7 @@ export function LudoBoardSVG({
             fill="none"
             stroke="#FDE047"
             strokeWidth={5.5}
-            strokeOpacity={0.38}
+            strokeOpacity={0.44}
           />
         )}
         <rect
@@ -449,7 +458,6 @@ export function LudoBoardSVG({
           stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.72)'}
           strokeWidth={isActiveTurn ? 3.4 : 1.6}
         />
-        {/* Satin upper bevel trim inside corner */}
         <rect
           x={x + 5.5}
           y={y + 5.5}
@@ -481,19 +489,14 @@ export function LudoBoardSVG({
           rx={19}
           fill="none"
           stroke={isActiveTurn ? '#FBBF24' : palette.fill}
-          strokeOpacity={isActiveTurn ? 0.65 : 0.35}
+          strokeOpacity={isActiveTurn ? 0.72 : 0.35}
           strokeWidth={1.2}
         />
 
         {/* 4 Precision Milled Concave Peg Sockets */}
         {padSlots.map((slot, idx) => (
           <g key={`${color}-slot-${idx}`}>
-            <circle
-              cx={slot.cx}
-              cy={slot.cy + 1.2}
-              r={23}
-              fill="rgba(16, 4, 40, 0.16)"
-            />
+            <circle cx={slot.cx} cy={slot.cy + 1.2} r={23} fill="rgba(16, 4, 40, 0.16)" />
             <circle
               cx={slot.cx}
               cy={slot.cy}
@@ -511,13 +514,7 @@ export function LudoBoardSVG({
               stroke="rgba(255,255,255,0.72)"
               strokeWidth={1.1}
             />
-            <circle
-              cx={slot.cx}
-              cy={slot.cy}
-              r={4.2}
-              fill={palette.fill}
-              fillOpacity={0.22}
-            />
+            <circle cx={slot.cx} cy={slot.cy} r={4.2} fill={palette.fill} fillOpacity={0.22} />
           </g>
         ))}
 
@@ -606,6 +603,17 @@ export function LudoBoardSVG({
         </defs>
 
         <rect x={0} y={0} width={600} height={600} rx={20} fill={`url(#${boardId}-boardSurface)`} />
+        <rect
+          x={2.5}
+          y={2.5}
+          width={595}
+          height={595}
+          rx={18}
+          fill="none"
+          stroke={`url(#${boardId}-goldBevel)`}
+          strokeOpacity={0.42}
+          strokeWidth={1.2}
+        />
 
         {/* 52 Outer Track Cells */}
         {OUTER_TRACK_COORDS.map((coord, trackIdx) => {
@@ -633,7 +641,6 @@ export function LudoBoardSVG({
                 stroke={isStar ? surface.starBorder : startColor ? '#FFFFFF' : surface.trackStroke}
                 strokeWidth={isStar ? 1.6 : 1.05}
               />
-              {/* Tactile top specular rim inside track tiles */}
               <path
                 d={`M ${x + 5} ${y + 3} H ${x + CELL - 5}`}
                 stroke={startColor ? 'rgba(255,255,255,0.52)' : surface.trackBevel}
@@ -705,12 +712,11 @@ export function LudoBoardSVG({
                   strokeWidth={1.1}
                   strokeLinecap="round"
                 />
-                {/* Subtle inlaid chevron leading to crown arena */}
                 <g transform={`translate(${cx}, ${cy}) rotate(${START_ARROW_ROTATION[color]})`}>
                   <path
                     d="M-2.5 -4.5 L2.5 0 L-2.5 4.5"
                     fill="none"
-                    stroke="rgba(255,255,255,0.42)"
+                    stroke="rgba(255,255,255,0.48)"
                     strokeWidth={2}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -729,20 +735,64 @@ export function LudoBoardSVG({
 
         {/* Central Finishing Arena */}
         <g>
-          <rect x={240} y={240} width={120} height={120} fill={surface.centerBg} stroke={surface.trackStroke} strokeWidth={1.5} />
-          <polygon points="240,240 300,300 240,360" fill={`url(#${boardId}-laneGrad-red)`} stroke="#FFFFFF" strokeWidth={1.8} />
-          <polygon points="240,240 360,240 300,300" fill={`url(#${boardId}-laneGrad-green)`} stroke="#FFFFFF" strokeWidth={1.8} />
-          <polygon points="360,240 360,360 300,300" fill={`url(#${boardId}-laneGrad-yellow)`} stroke="#FFFFFF" strokeWidth={1.8} />
-          <polygon points="240,360 360,360 300,300" fill={`url(#${boardId}-laneGrad-blue)`} stroke="#FFFFFF" strokeWidth={1.8} />
+          <rect
+            x={240}
+            y={240}
+            width={120}
+            height={120}
+            fill={surface.centerBg}
+            stroke={surface.trackStroke}
+            strokeWidth={1.5}
+          />
+          <polygon
+            points="240,240 300,300 240,360"
+            fill={`url(#${boardId}-laneGrad-red)`}
+            stroke="#FFFFFF"
+            strokeWidth={1.8}
+          />
+          <polygon
+            points="240,240 360,240 300,300"
+            fill={`url(#${boardId}-laneGrad-green)`}
+            stroke="#FFFFFF"
+            strokeWidth={1.8}
+          />
+          <polygon
+            points="360,240 360,360 300,300"
+            fill={`url(#${boardId}-laneGrad-yellow)`}
+            stroke="#FFFFFF"
+            strokeWidth={1.8}
+          />
+          <polygon
+            points="240,360 360,360 300,300"
+            fill={`url(#${boardId}-laneGrad-blue)`}
+            stroke="#FFFFFF"
+            strokeWidth={1.8}
+          />
 
           {/* Diagonal golden trim ribs */}
-          <line x1={242} y1={242} x2={358} y2={358} stroke="#FEF08A" strokeOpacity={0.45} strokeWidth={1.2} />
-          <line x1={358} y1={242} x2={242} y2={358} stroke="#FEF08A" strokeOpacity={0.45} strokeWidth={1.2} />
+          <line x1={242} y1={242} x2={358} y2={358} stroke="#FEF08A" strokeOpacity={0.55} strokeWidth={1.4} />
+          <line x1={358} y1={242} x2={242} y2={358} stroke="#FEF08A" strokeOpacity={0.55} strokeWidth={1.4} />
 
           {/* Championship Crown Center Medallion */}
           <circle cx={300} cy={300} r={30} fill="rgba(10, 2, 27, 0.35)" />
-          <circle cx={300} cy={300} r={28} fill={surface.centerCore} stroke={`url(#${boardId}-goldBevel)`} strokeWidth={3.8} />
-          <circle cx={300} cy={300} r={22.5} fill="none" stroke="#FEF08A" strokeOpacity={0.55} strokeWidth={1} strokeDasharray="3 3" />
+          <circle
+            cx={300}
+            cy={300}
+            r={28}
+            fill={surface.centerCore}
+            stroke={`url(#${boardId}-goldBevel)`}
+            strokeWidth={3.8}
+          />
+          <circle
+            cx={300}
+            cy={300}
+            r={22.5}
+            fill="none"
+            stroke="#FEF08A"
+            strokeOpacity={0.55}
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
           <path
             d="M287.5 309 L290.8 292 L300 299.5 L309.2 292 L312.5 309 Z"
             fill={`url(#${boardId}-goldBevel)`}
@@ -755,9 +805,21 @@ export function LudoBoardSVG({
           <circle cx={309.2} cy={290.5} r={2.3} fill="#FEF08A" />
         </g>
 
-        {/* Trajectory Connector & Target Reticle on Hover / Focus / Single Move */}
+        {/* Trajectory Connector, Step Breadcrumbs & Target Reticle on Hover / Focus / Single Move */}
         {previewDest && previewMove && (
           <g pointerEvents="none">
+            {previewStepPoints.map((pt, idx) => (
+              <circle
+                key={`step-dot-${idx}`}
+                cx={pt.x}
+                cy={pt.y}
+                r={4.2}
+                fill={previewMove.capturedTokens.length > 0 ? '#FB7185' : '#FDE047'}
+                fillOpacity={0.88}
+                stroke="#140533"
+                strokeWidth={1.2}
+              />
+            ))}
             {previewStart && (
               <>
                 <line
@@ -799,6 +861,31 @@ export function LudoBoardSVG({
               stroke="#FFFFFF"
               strokeWidth={1.5}
             />
+            {(previewMove.capturedTokens.length > 0 || previewMove.willFinish) && (
+              <g transform={`translate(${previewDest.x}, ${Math.max(18, previewDest.y - 24)})`}>
+                <rect
+                  x={-22}
+                  y={-9}
+                  width={44}
+                  height={16}
+                  rx={8}
+                  fill={previewMove.capturedTokens.length > 0 ? '#BE123C' : '#B45309'}
+                  stroke="#FEF08A"
+                  strokeWidth={1}
+                />
+                <text
+                  x={0}
+                  y={2.5}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize="8.5"
+                  fontWeight="900"
+                  fontFamily="Plus Jakarta Sans, sans-serif"
+                >
+                  {previewMove.capturedTokens.length > 0 ? 'KO!' : 'CROWN'}
+                </text>
+              </g>
+            )}
           </g>
         )}
 
@@ -915,7 +1002,7 @@ export function LudoBoardSVG({
                 fillOpacity={0.45}
               />
 
-              {/* Sculpted 3D lower pedestal base collar (creates coin-edge depth) */}
+              {/* Sculpted 3D lower pedestal base collar */}
               <circle
                 cx={0}
                 cy={1.6 * scale}
@@ -974,6 +1061,24 @@ export function LudoBoardSVG({
                 strokeLinecap="round"
               />
 
+              {/* Interactive Pawn # Number Callout Badge for instant dock correlation */}
+              {isInteractive && (
+                <g transform={`translate(${radius * 0.82}, ${-radius * 0.92})`} pointerEvents="none">
+                  <circle r={6.8} fill="#14042E" stroke="#FDE047" strokeWidth={1.2} />
+                  <text
+                    x={0}
+                    y={2.8}
+                    textAnchor="middle"
+                    fill="#FEF08A"
+                    fontSize="8.5"
+                    fontWeight="900"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
+                  >
+                    {token.index + 1}
+                  </text>
+                </g>
+              )}
+
               {/* Outer glow ring for interactive tokens */}
               {isInteractive && (
                 <circle
@@ -1023,6 +1128,7 @@ export function LudoBoardSVG({
             </g>
           );
         })}
+
         {/* Capture, Spawn & Home-Finish Burst FX */}
         {captureBurst && (
           <g key={captureBurst.id} pointerEvents="none">
