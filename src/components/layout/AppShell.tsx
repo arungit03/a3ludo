@@ -51,6 +51,20 @@ const navItems = [
   { to: '/friends', label: 'Social', Icon: Users },
 ];
 
+const mobileNavItems = [
+  { to: '/dashboard', label: 'Home', Icon: Home, isCenterPlay: false },
+  { to: '/tournaments', label: 'Events', Icon: Trophy, isCenterPlay: false },
+  { to: '/lobby', label: 'Play', Icon: Gamepad2, isCenterPlay: true },
+  { to: '/leaderboard', label: 'Ranks', Icon: BarChart3, isCenterPlay: false },
+  { to: '/friends', label: 'Friends', Icon: Users, isCenterPlay: false },
+];
+
+const BOARD_SWATCH: Record<BoardTheme, string> = {
+  ivory: 'bg-gradient-to-br from-[#FFFDF7] via-[#F3E8D2] to-[#D97706]',
+  cosmos: 'bg-gradient-to-br from-[#2E1065] via-[#7C3AED] to-[#0E0322]',
+  emerald: 'bg-gradient-to-br from-[#10B981] via-[#047857] to-[#064E3B]',
+};
+
 export function AppShell({ children, showFooter = false, hideMobileNav = false }: AppShellProps) {
   const profile = useAuthStore((s) => s.profile);
   const signOut = useAuthStore((s) => s.signOut);
@@ -153,13 +167,13 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
   };
 
   return (
-    <div className={`min-h-dvh flex flex-col ${isGameScreen ? 'match-app-shell' : isLobbyScreen ? 'lobby-app-shell' : ''} ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.25rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+    <div className={`min-h-dvh flex flex-col ${isGameScreen ? 'match-app-shell' : isLobbyScreen ? 'lobby-app-shell' : ''} ${!hideMobileNav && !isGameScreen ? 'pb-[calc(5.5rem_+_env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       {!isGameScreen && (
       <header className="app-header sticky top-0 z-40 safe-pt">
-        <div className="mx-auto flex h-[62px] sm:h-[66px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2.5 sm:px-6">
+        <div className="mx-auto flex h-[62px] sm:h-[68px] max-w-[1440px] items-center justify-between gap-1 sm:gap-3 px-2 sm:px-6">
           <BrandLogo size="sm" to={profile ? '/dashboard' : '/'} />
 
           <nav
@@ -167,12 +181,15 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             className="app-primary-nav hidden lg:flex items-center gap-1 p-1.5"
           >
             {navItems.map(({ to, label, Icon }) => {
-              const active = location.pathname.startsWith(to);
+              const active =
+                to === '/lobby'
+                  ? location.pathname.startsWith('/lobby') || location.pathname.startsWith('/room')
+                  : location.pathname.startsWith(to);
               return (
                 <NavLink
                   key={to}
                   to={to}
-                  className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+                  className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors min-h-[40px] ${
                     active ? 'text-white' : 'text-violet-100/85 hover:text-white'
                   }`}
                 >
@@ -184,7 +201,13 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     />
                   )}
                   <Icon
-                    className={`relative z-10 h-4 w-4 ${label === 'Tournaments' && !active ? 'text-amber-300' : ''}`}
+                    className={`relative z-10 h-4 w-4 ${
+                      active
+                        ? 'text-amber-200'
+                        : label === 'Tournaments'
+                          ? 'text-amber-300'
+                          : ''
+                    }`}
                     aria-hidden="true"
                   />
                   <span className="relative z-10">{label}</span>
@@ -212,7 +235,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             {profile && (
               <Link
                 to="/rewards"
-                className="app-coins-link inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-4 py-1.5 text-xs font-extrabold transition-all h-11 shrink-0"
+                className="app-coins-link inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-extrabold transition-all min-h-[44px] h-11 shrink-0"
                 title="Coins & Daily Rewards"
               >
                 <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-300 shrink-0" aria-hidden="true" />
@@ -233,7 +256,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               >
                 <Bell className="h-4 w-4 text-amber-300" aria-hidden="true" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center ring-2 ring-[#140530]">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center ring-2 ring-[#0E0322]">
                     {unreadCount}
                   </span>
                 )}
@@ -254,7 +277,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                 <Link
                   to="/profile"
                   aria-label={`${profile.displayName} profile`}
-                  className="app-profile-link inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-full px-1.5 lg:pr-3.5 transition-colors"
+                  className="app-profile-link inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-full px-1 lg:pl-1.5 lg:pr-3.5 transition-colors"
                 >
                   <Avatar
                     name={profile.displayName}
@@ -267,8 +290,16 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     <span className="text-xs font-bold text-white max-w-[116px] truncate">
                       {profile.displayName}
                     </span>
-                    <span className="text-[11px] font-semibold text-violet-200/85">
-                      Lv.{profile.level}
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-violet-100/85">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          profile.isGuest ? 'bg-amber-300' : 'bg-emerald-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{profile.isGuest ? 'Guest' : 'Online'}</span>
+                      <span aria-hidden="true">&bull;</span>
+                      <span className="text-amber-200 font-bold">Lv.{profile.level}</span>
                     </span>
                   </span>
                   <ChevronDown className="hidden lg:block h-3.5 w-3.5 text-violet-200" aria-hidden="true" />
@@ -281,7 +312,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                   }}
                   aria-label="Sign out"
                   title="Sign out"
-                  className="app-icon-button hidden sm:inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
+                  className="app-icon-button hidden sm:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -320,7 +351,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
           <div className={`${isGameScreen ? 'hidden lg:block ' : ''}px-3 sm:px-6 pt-2.5`}>
             <div className="guest-banner mx-auto flex max-w-[1440px] items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-xs text-violet-100">
               <span className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/40 shrink-0">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/45 shrink-0">
                   <Megaphone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 </span>
                 <span className="truncate font-semibold">
@@ -333,7 +364,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   to="/auth?mode=register"
-                  className="gradient-gold-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-200/70 px-3 sm:px-4 text-xs font-extrabold text-[#1F1206] transition-transform hover:scale-[1.02] whitespace-nowrap"
+                  className="gradient-gold-btn inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-100/75 px-3 sm:px-4 text-xs font-extrabold text-[#1F1206] transition-transform hover:scale-[1.02] whitespace-nowrap"
                 >
                   <Crown className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Create Account</span>
@@ -349,9 +380,9 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                       // Ignore storage restrictions
                     }
                   }}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-violet-200 hover:bg-white/10 hover:text-white cursor-pointer"
+                  className="inline-flex h-11 w-11 -mr-1.5 items-center justify-center rounded-full text-violet-100 hover:bg-white/10 hover:text-white active:scale-95 transition-colors cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -367,24 +398,44 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
           aria-label="Mobile bottom navigation"
           className="app-mobile-nav fixed bottom-0 inset-x-0 z-40 lg:hidden safe-pb"
         >
-          <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-6' : 'grid-cols-5'} gap-1 px-2 py-1.5`}>
-            {navItems.map(({ to, label, Icon }) => {
-              const mobileLabel =
-                label === 'Dashboard' ? 'Home' : label === 'Tournaments' ? 'Events' : label === 'Social' ? 'Friends' : label;
+          <div className={`grid ${profile?.role === 'admin' ? 'grid-cols-6' : 'grid-cols-5'} items-end gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-1`}>
+            {mobileNavItems.map(({ to, label, Icon, isCenterPlay }) => {
+              if (isCenterPlay) {
+                const playActive =
+                  location.pathname.startsWith('/lobby') || location.pathname.startsWith('/room');
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className="group flex flex-col items-center justify-end pb-1 pt-0.5 text-[11px] font-extrabold min-h-[54px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                  >
+                    <span
+                      data-active={playActive}
+                      className="app-mobile-play-cta -mt-5 inline-flex h-11 w-12 items-center justify-center rounded-2xl text-white transition-transform duration-150 group-active:scale-95"
+                    >
+                      <Icon className="h-5 w-5 text-amber-200" aria-hidden="true" />
+                    </span>
+                    <span className={`mt-1 leading-none ${playActive ? 'text-amber-200' : 'text-violet-50'}`}>
+                      {label}
+                    </span>
+                  </NavLink>
+                );
+              }
+
               return (
                 <NavLink
                   key={to}
                   to={to}
                   className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all ${
+                    `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all active:scale-95 ${
                       isActive
                         ? 'app-mobile-nav-active text-white'
-                        : 'text-violet-200/75 hover:text-white'
+                        : 'text-violet-100/80 hover:text-white'
                     }`
                   }
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  <span>{mobileLabel}</span>
+                  <span>{label}</span>
                 </NavLink>
               );
             })}
@@ -392,8 +443,8 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
               <NavLink
                 to="/admin"
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all ${
-                    isActive ? 'app-mobile-nav-active text-white' : 'text-violet-200/75 hover:text-white'
+                  `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-bold min-h-[52px] transition-all active:scale-95 ${
+                    isActive ? 'app-mobile-nav-active text-amber-200' : 'text-amber-200/80 hover:text-amber-200'
                   }`
                 }
               >
@@ -413,91 +464,94 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
         description="Customize sound effects, ambient music, haptics, and animations."
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={toggleSound}
               aria-pressed={soundEnabled}
-              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+              className={`flex min-h-[46px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
                 soundEnabled
-                  ? 'border-violet-300/60 bg-violet-500/25 text-white'
-                  : 'border-violet-300/25 bg-[#1B0740]/85 text-violet-200'
+                  ? 'border-amber-300/60 bg-violet-600/32 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]'
+                  : 'border-violet-300/22 bg-[#140530]/90 text-violet-200 hover:border-violet-300/45'
               }`}
             >
               <span className="flex items-center gap-2">
-                {soundEnabled ? <Volume2 className="h-4 w-4 text-violet-300" /> : <VolumeX className="h-4 w-4" />}
+                {soundEnabled ? <Volume2 className="h-4 w-4 text-amber-300" aria-hidden="true" /> : <VolumeX className="h-4 w-4 text-violet-300" aria-hidden="true" />}
                 <span>Sound FX</span>
               </span>
-              <span>{soundEnabled ? 'ON' : 'OFF'}</span>
+              <span className={soundEnabled ? 'text-amber-200' : 'text-violet-300'}>{soundEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             <button
               type="button"
               onClick={toggleMusic}
               aria-pressed={musicEnabled}
-              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+              className={`flex min-h-[46px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
                 musicEnabled
-                  ? 'border-violet-400 bg-violet-500/25 text-white'
-                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+                  ? 'border-amber-300/60 bg-violet-600/32 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]'
+                  : 'border-violet-300/22 bg-[#140530]/90 text-violet-200 hover:border-violet-300/45'
               }`}
             >
               <span className="flex items-center gap-2">
-                <Music className="h-4 w-4 text-violet-300" />
+                <Music className={`h-4 w-4 ${musicEnabled ? 'text-amber-300' : 'text-violet-300'}`} aria-hidden="true" />
                 <span>Music</span>
               </span>
-              <span>{musicEnabled ? 'ON' : 'OFF'}</span>
+              <span className={musicEnabled ? 'text-amber-200' : 'text-violet-300'}>{musicEnabled ? 'ON' : 'OFF'}</span>
             </button>
           </div>
 
-          <label className="block rounded-xl border border-violet-400/25 bg-[#1B0B42]/70 p-3.5 text-xs">
-            <div className="flex justify-between font-bold text-white mb-2">
+          <label className="block rounded-xl border border-violet-300/25 bg-[#140530]/90 p-3.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <div className="flex items-center justify-between font-bold text-white mb-2.5">
               <span>Master Volume</span>
-              <span className="font-mono-code text-violet-300">{Math.round(volume * 100)}%</span>
+              <span className="font-mono-code rounded-md border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[11px] text-amber-200">
+                {Math.round(volume * 100)}%
+              </span>
             </div>
             <input
               type="range"
               min={0}
               max={100}
+              aria-label="Master Volume"
               value={Math.round(volume * 100)}
               onChange={(e) => setVolume(Number(e.target.value) / 100)}
-              className="w-full accent-violet-500"
+              className="w-full h-2 accent-violet-400 cursor-pointer"
             />
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setAnimationsEnabled(!animationsEnabled)}
               aria-pressed={animationsEnabled}
-              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+              className={`flex min-h-[46px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
                 animationsEnabled
-                  ? 'border-violet-300/50 bg-violet-500/25 text-violet-100'
-                  : 'border-violet-400/25 bg-[#1B0B42]/70 text-violet-300'
+                  ? 'border-amber-300/60 bg-violet-600/32 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]'
+                  : 'border-violet-300/22 bg-[#140530]/90 text-violet-200 hover:border-violet-300/45'
               }`}
             >
               <span className="flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className={`h-4 w-4 ${animationsEnabled ? 'text-amber-300' : 'text-violet-300'}`} aria-hidden="true" />
                 <span>Motion FX</span>
               </span>
-              <span>{animationsEnabled ? 'ON' : 'OFF'}</span>
+              <span className={animationsEnabled ? 'text-amber-200' : 'text-violet-300'}>{animationsEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setHapticsEnabled(!hapticsEnabled)}
               aria-pressed={hapticsEnabled}
-              className={`flex items-center justify-between rounded-xl border p-3.5 text-xs font-bold cursor-pointer ${
+              className={`flex min-h-[46px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
                 hapticsEnabled
-                  ? 'border-violet-300/60 bg-violet-500/25 text-violet-100'
-                  : 'border-violet-300/25 bg-[#1B0740]/85 text-violet-200'
+                  ? 'border-amber-300/60 bg-violet-600/32 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]'
+                  : 'border-violet-300/22 bg-[#140530]/90 text-violet-200 hover:border-violet-300/45'
               }`}
             >
               <span>Haptics</span>
-              <span>{hapticsEnabled ? 'ON' : 'OFF'}</span>
+              <span className={hapticsEnabled ? 'text-amber-200' : 'text-violet-300'}>{hapticsEnabled ? 'ON' : 'OFF'}</span>
             </button>
           </div>
 
-          <div className="rounded-xl border border-violet-300/25 bg-[#1B0740]/85 p-3.5 text-xs space-y-2.5">
+          <div className="rounded-xl border border-violet-300/25 bg-[#150633]/92 p-3.5 text-xs space-y-2.5 shadow-[inset_0_1px_0_rgba(254,240,138,0.12)]">
             <div className="flex items-center gap-2 font-bold text-white">
               <Palette className="h-4 w-4 text-amber-300" aria-hidden="true" />
               <span>Board Surface Theme</span>
@@ -512,25 +566,31 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     type="button"
                     onClick={() => setBoardTheme(themeKey)}
                     aria-pressed={active}
-                    className={`rounded-xl border px-2 py-2.5 text-left transition-all cursor-pointer ${
+                    className={`min-h-[58px] rounded-xl border px-2.5 py-2 text-left transition-all active:scale-[0.98] cursor-pointer ${
                       active
-                        ? 'border-amber-300 bg-violet-600/35 text-white shadow-sm'
-                        : 'border-violet-300/25 bg-[#1D0846]/85 text-violet-200 hover:border-violet-300/55'
+                        ? 'border-amber-300 bg-violet-600/38 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.3)]'
+                        : 'border-violet-300/25 bg-[#1C0842]/88 text-violet-100 hover:border-violet-300/55'
                     }`}
                   >
-                    <p className="font-bold text-[11px] truncate">{info.label}</p>
-                    <p className="text-[10px] text-violet-200/80 truncate">{info.badge}</p>
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span
+                        className={`h-3 w-3 rounded-full border border-white/60 shrink-0 ${BOARD_SWATCH[themeKey]}`}
+                        aria-hidden="true"
+                      />
+                      <p className="font-bold text-[11px] truncate">{info.label}</p>
+                    </div>
+                    <p className="text-[10px] text-violet-200/85 truncate">{info.badge}</p>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="rounded-xl border border-violet-300/25 bg-[#200A4D]/82 p-3.5 text-xs space-y-2.5">
+          <div className="rounded-xl border border-violet-300/25 bg-[#170638]/92 p-3.5 text-xs space-y-3 shadow-[inset_0_1px_0_rgba(254,240,138,0.12)]">
             <div className="flex items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="font-bold text-white">Auto-Move Single Choice</p>
-                <p className="text-[11px] text-violet-200/80">
+                <p className="text-[11px] text-violet-200/85 leading-snug mt-0.5">
                   Automatically play when only 1 legal token option exists
                 </p>
               </div>
@@ -538,17 +598,17 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                 type="button"
                 onClick={() => setAutoMoveSingle(!autoMoveSingle)}
                 aria-pressed={autoMoveSingle}
-                className={`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`min-h-[44px] min-w-[56px] shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-extrabold cursor-pointer transition-all active:scale-95 ${
                   autoMoveSingle
-                    ? 'border-violet-300/65 bg-violet-600/40 text-white'
-                    : 'border-violet-300/25 bg-[#19073E] text-violet-200'
+                    ? 'border-amber-300/65 bg-violet-600/42 text-amber-200 shadow-[inset_0_1px_0_rgba(254,240,138,0.25)]'
+                    : 'border-violet-300/25 bg-[#12042B] text-violet-200'
                 }`}
               >
                 {autoMoveSingle ? 'ON' : 'OFF'}
               </button>
             </div>
 
-            <div className="pt-2 border-t border-violet-300/15">
+            <div className="pt-2.5 border-t border-violet-300/15">
               <p className="font-bold text-white mb-2">Computer AI Difficulty</p>
               <div className="grid grid-cols-3 gap-2">
                 {(['casual', 'tactical', 'master'] as BotDifficulty[]).map((diff) => (
@@ -557,10 +617,10 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                     type="button"
                     onClick={() => setBotDifficulty(diff)}
                     aria-pressed={botDifficulty === diff}
-                    className={`rounded-xl border py-2 text-[11px] font-bold capitalize cursor-pointer transition-all ${
+                    className={`min-h-[44px] rounded-xl border py-2 text-[11px] font-bold capitalize cursor-pointer transition-all active:scale-95 ${
                       botDifficulty === diff
-                        ? 'border-amber-300 bg-violet-600/35 text-white shadow-sm'
-                        : 'border-violet-300/25 bg-[#1D0846]/85 text-violet-200 hover:border-violet-300/55'
+                        ? 'border-amber-300 bg-violet-600/38 text-white shadow-[inset_0_1px_0_rgba(254,240,138,0.3)]'
+                        : 'border-violet-300/25 bg-[#1C0842]/88 text-violet-100 hover:border-violet-300/55'
                     }`}
                   >
                     {diff}
@@ -570,10 +630,10 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-300/25 bg-[#200A4D]/82 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-300/25 bg-[#170638]/92 p-3.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
             <div>
               <p className="font-bold text-white">App Version v{CURRENT_APP_VERSION}</p>
-              <p className="text-[11px] text-violet-300">Sync website changes to mobile</p>
+              <p className="text-[11px] text-violet-200/85">Sync website changes to mobile</p>
             </div>
             <Button
               size="sm"
@@ -598,23 +658,40 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
         description="Friend approvals, private room invites, and reward alerts."
       >
         {visibleNotifications.length === 0 ? (
-          <p className="text-sm text-violet-200 py-4 text-center">
-            All caught up! New invites and reward alerts will appear here.
-          </p>
+          <div className="rounded-2xl border border-violet-300/20 bg-[#140530]/85 px-4 py-7 text-center space-y-2.5">
+            <span
+              className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-300/35 bg-violet-600/25 text-amber-300"
+              aria-hidden="true"
+            >
+              <Bell className="h-5 w-5" />
+            </span>
+            <p className="text-sm text-violet-100/90">
+              All caught up! New invites and reward alerts will appear here.
+            </p>
+          </div>
         ) : (
           <div className="space-y-2.5">
             {visibleNotifications.map((n) => (
               <div
                 key={n.id}
-                className="rounded-xl border border-violet-300/25 bg-[#1B0740]/85 p-3.5 text-xs space-y-1"
+                className={`rounded-xl border p-3.5 text-xs space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ${
+                  n.isRead
+                    ? 'border-violet-300/22 bg-[#160635]/88'
+                    : 'border-amber-300/45 bg-[#230B4E]/92'
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-white">{n.title}</span>
-                  <span className="text-[10px] text-violet-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-bold text-white min-w-0">
+                    {!n.isRead && (
+                      <span className="h-2 w-2 rounded-full bg-amber-300 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{n.title}</span>
+                  </span>
+                  <span className="text-[10px] font-medium text-violet-200/80 shrink-0">
                     {new Date(n.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <p className="text-violet-200">{n.body}</p>
+                <p className="text-violet-100/90 leading-relaxed">{n.body}</p>
                 {n.actionUrl && (
                   <button
                     type="button"
@@ -622,7 +699,7 @@ export function AppShell({ children, showFooter = false, hideMobileNav = false }
                       setNotifOpen(false);
                       navigate(n.actionUrl!);
                     }}
-                    className="text-amber-300 font-bold hover:text-amber-200 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center text-amber-300 font-bold hover:text-amber-200 cursor-pointer"
                   >
                     Open &rarr;
                   </button>

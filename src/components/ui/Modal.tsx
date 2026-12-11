@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -21,6 +21,9 @@ export function Modal({
   maxWidthClass = 'max-w-lg',
   closeOnBackdrop = true,
 }: ModalProps) {
+  const uid = useId();
+  const titleId = `modal-title-${uid}`;
+  const descId = `modal-desc-${uid}`;
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -83,12 +86,12 @@ export function Modal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[50] flex items-center justify-center p-3 sm:p-4 bg-[#090513]/82 backdrop-blur-sm"
+      className="fixed inset-0 z-[50] flex items-center justify-center p-3 sm:p-4 bg-[#070114]/86 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? 'modal-title' : description ? 'modal-description' : undefined}
+      aria-labelledby={title ? titleId : description ? descId : undefined}
       aria-label={!title && !description ? 'Dialog' : undefined}
-      aria-describedby={description ? 'modal-description' : undefined}
+      aria-describedby={description ? descId : undefined}
       onClick={(e) => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
@@ -100,23 +103,27 @@ export function Modal({
         transition={{ type: 'spring', stiffness: 400, damping: 28 }}
         ref={panelRef}
         tabIndex={-1}
-        className={`w-full ${maxWidthClass} glass-card rounded-2xl p-4 sm:p-6 text-white shadow-xl border border-white/10 outline-none max-h-[calc(100dvh_-_1.5rem)] overflow-y-auto`}
+        className={`w-full max-w-[calc(100vw-1.5rem)] ${maxWidthClass} glass-card rounded-2xl p-4 sm:p-6 text-white border border-violet-300/30 shadow-[inset_0_1px_0_rgba(254,240,138,0.22),0_28px_72px_-24px_rgba(4,1,14,0.98),0_0_48px_-16px_rgba(147,51,234,0.58)] outline-none max-h-[calc(100dvh_-_1.5rem)] overflow-y-auto`}
       >
         {title || description ? (
-          <div className="flex items-start justify-between gap-4 mb-6">
-            <div>
+          <div className="flex items-start justify-between gap-3 border-b border-violet-300/15 pb-4 mb-5">
+            <div className="min-w-0">
               {title && (
-                <h2 id="modal-title" className="font-display text-xl font-bold tracking-wide text-white">
+                <h2 id={titleId} className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
                   {title}
                 </h2>
               )}
-              {description && <p id="modal-description" className="mt-1.5 text-sm text-violet-200">{description}</p>}
+              {description && (
+                <p id={descId} className="mt-1 text-xs sm:text-sm text-violet-100/90 leading-relaxed">
+                  {description}
+                </p>
+              )}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-violet-200 hover:bg-white/5 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-300/25 bg-[#1B0740]/85 text-violet-100 hover:border-amber-300/55 hover:bg-violet-500/25 hover:text-white active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>

@@ -6,6 +6,7 @@ interface AvatarProps {
   imageUrl?: string | null;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   isOnline?: boolean;
+  className?: string;
 }
 
 const sizeMap = {
@@ -22,21 +23,29 @@ const iconSizeMap = {
   xl: 'h-10 w-10',
 };
 
-export function Avatar({ name, preset = 'crown', imageUrl, size = 'md', isOnline }: AvatarProps) {
+const statusSizeMap = {
+  sm: 'h-3 w-3 -bottom-0.5 -right-0.5',
+  md: 'h-3.5 w-3.5 -bottom-0.5 -right-0.5',
+  lg: 'h-4 w-4 bottom-0 right-0',
+  xl: 'h-5 w-5 bottom-0.5 right-0.5',
+};
+
+export function Avatar({ name, preset = 'crown', imageUrl, size = 'md', isOnline, className = '' }: AvatarProps) {
   const matched = AVATAR_PRESETS.find((p) => p.id === preset) ?? AVATAR_PRESETS[0];
   const Icon = matched.Icon;
 
   return (
-    <div className={`relative inline-flex shrink-0 ${sizeMap[size]}`}>
+    <div className={`relative inline-flex shrink-0 ${sizeMap[size]} ${className}`}>
       {imageUrl ? (
         <img
           src={imageUrl}
           alt={`${name} avatar`}
-          className="h-full w-full rounded-full object-cover border-2 border-violet-300/75 shadow-md"
+          className="h-full w-full rounded-full object-cover border-2 border-amber-200/65 ring-1 ring-violet-300/40 shadow-[0_6px_16px_rgba(10,2,27,0.75)]"
         />
       ) : (
         <div
-          className={`flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br ${matched.bg} border-2 border-violet-200/80 text-white shadow-[0_4px_14px_rgba(124,58,237,0.45)]`}
+          className={`flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br ${matched.bg} border-2 border-violet-200/80 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_16px_rgba(124,58,237,0.48)]`}
+          role="img"
           aria-label={`${name} avatar`}
         >
           <Icon className={iconSizeMap[size]} aria-hidden="true" />
@@ -46,8 +55,10 @@ export function Avatar({ name, preset = 'crown', imageUrl, size = 'md', isOnline
         <span
           title={isOnline ? 'Online' : 'Offline'}
           aria-label={isOnline ? 'Online' : 'Offline'}
-          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#1A0840] ${
-            isOnline ? 'bg-emerald-400' : 'bg-slate-400'
+          className={`absolute rounded-full border-2 border-[#0E0322] ${statusSizeMap[size]} ${
+            isOnline
+              ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
+              : 'bg-slate-400'
           }`}
         />
       )}

@@ -125,9 +125,11 @@ export function AppUpdateModal({ manualCheckTrigger = 0 }: AppUpdateModalProps) 
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#160738]/90 border border-violet-400/35 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#150634]/95 border border-amber-300/30 shadow-[inset_0_1px_0_rgba(254,240,138,0.18)] px-3.5 py-2.5 text-xs">
           <div className="flex items-center gap-2 font-bold text-white">
-            <Sparkles className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400/15 border border-amber-300/40 shrink-0" aria-hidden="true">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            </span>
             <span>Version {updateInfo.version}</span>
           </div>
           <Badge tone={updateInfo.forceUpdate ? 'amber' : 'emerald'}>
@@ -135,19 +137,26 @@ export function AppUpdateModal({ manualCheckTrigger = 0 }: AppUpdateModalProps) 
           </Badge>
         </div>
 
-        <p className="text-xs sm:text-sm text-violet-100 leading-relaxed">
+        <p className="text-xs sm:text-sm text-violet-100/95 leading-relaxed">
           {updateInfo.releaseNotes}
         </p>
 
         {installing && (
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[11px] font-bold text-violet-200">
+            <div className="flex justify-between text-[11px] font-bold text-violet-100">
               <span>Downloading update...</span>
-              <span className="font-mono-code">{progress}%</span>
+              <span className="font-mono-code text-amber-200">{progress}%</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-[#11042A] overflow-hidden border border-violet-400/30">
+            <div
+              role="progressbar"
+              aria-label="Update download progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              className="h-2.5 w-full rounded-full bg-[#0E0322] overflow-hidden border border-violet-300/30 shadow-inner"
+            >
               <div
-                className="h-full bg-gradient-to-r from-violet-500 to-amber-400 transition-all duration-200"
+                className="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 transition-all duration-200"
                 style={{ width: `${progress}%` }}
               />
             </div>
