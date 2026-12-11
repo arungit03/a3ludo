@@ -4,22 +4,32 @@ import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
+  Bot,
   Crown,
   Film,
+  Flag,
+  Flame,
   GraduationCap,
   History,
+  Medal,
   MessageSquare,
   Music,
   Palette,
   RotateCcw,
   Send,
+  ShieldCheck,
   Smile,
   Sparkles,
+  Star,
+  Swords,
   ThumbsUp,
+  Timer,
   Trophy,
   Volume2,
   VolumeX,
   WifiOff,
+  Zap,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/common/Button';
@@ -29,7 +39,16 @@ import { LudoBoardSVG } from '@/components/game/LudoBoardSVG';
 import { DiceRoller } from '@/components/game/DiceRoller';
 import { PlayerHudCard } from '@/components/game/PlayerHudCard';
 import { MatchReplayModal } from '@/components/game/MatchReplayModal';
-import { TUTORIAL_LESSONS, chooseBotMove, computeMatchMvpStats, type PlayerColor } from '@/game-engine';
+import {
+  FINISH_PROGRESS,
+  HOME_STRETCH_START,
+  MAX_OUTER_PROGRESS,
+  TUTORIAL_LESSONS,
+  chooseBotMove,
+  computeMatchMvpStats,
+  isSafeProgress,
+  type PlayerColor,
+} from '@/game-engine';
 import { createQuickDemoMatch, useGameStore } from '@/stores/gameStore';
 import { useAuthStore } from '@/stores/authStore';
 import { BOARD_THEME_META, useSettingsStore } from '@/stores/settingsStore';
@@ -61,6 +80,14 @@ const QUICK_REACTIONS = [
   { label: 'Nice!', phrase: 'Nice roll!', Icon: ThumbsUp, tone: 'text-amber-300' },
   { label: 'Watch out!', phrase: 'Watch out!', Icon: Smile, tone: 'text-amber-300' },
   { label: 'GG!', phrase: 'GG!', Icon: Crown, tone: 'text-yellow-300' },
+];
+
+const EMOJI_REACTIONS = [
+  { emoji: '👑', label: 'Send Crown reaction' },
+  { emoji: '🔥', label: 'Send Fire reaction' },
+  { emoji: '⚡', label: 'Send Lightning reaction' },
+  { emoji: '🎯', label: 'Send Bullseye reaction' },
+  { emoji: '👏', label: 'Send Clap reaction' },
 ];
 
 export default function GamePlayPage() {
@@ -754,7 +781,9 @@ export default function GamePlayPage() {
         <div className="match-layout">
           {isOnline && !realtimeConnected && (
             <div className="match-connection" role="status">
-              <span><WifiOff className="h-4 w-4" aria-hidden="true" /> Connection interrupted · resynchronizing</span>
+              <span>
+                <WifiOff className="h-4 w-4" aria-hidden="true" /> Connection interrupted · resynchronizing
+              </span>
               <Button size="sm" variant="secondary" onClick={() => void resyncOnlineMatch()}>
                 Resync
               </Button>
@@ -777,26 +806,62 @@ export default function GamePlayPage() {
               </div>
               <div className="match-header__copy">
                 <p className="match-kicker">
-                  <span>Ludo Arena</span>
-                  <span className={`match-connection-dot ${isOnline && realtimeConnected ? 'is-online' : ''}`} />
-                  <span>{isOnline ? (realtimeConnected ? 'Online match' : 'Reconnecting') : 'Local match'}</span>
+                  <span className="whitespace-nowrap">Ludo Arena</span>
+                  <span
+                    className={`match-connection-dot ${isOnline && realtimeConnected ? 'is-online' : ''}`}
+                  />
+                  <span className="truncate">
+                    {isOnline ? (realtimeConnected ? 'Online match' : 'Reconnecting') : 'Local match'}
+                  </span>
                 </p>
-                <h1>{mode.replace(/_/g, ' ')} <span>·</span> {matchState.rules.preset}</h1>
+                <h1>
+                  {mode.replace(/_/g, ' ')} <span>·</span> {matchState.rules.preset}
+                </h1>
                 <p className="match-header__detail">
                   Turn {matchState.turnNumber} <span>·</span> {matchState.lastEvent.message}
                 </p>
               </div>
             </div>
 
-            <div className="match-header__turn" data-color={activePlayer.color} aria-live="polite">
+            <div className="match-header__turn" data-color={turnHandoff.active && turnHandoff.holderColor ? turnHandoff.holderColor : activePlayer.color} aria-live="polite">
               <span className="match-header__turn-dot" aria-hidden="true" />
               <span className="match-header__turn-copy">
-                <strong>{matchState.phase === 'FINISHED' ? 'Match complete' : isHumanTurn ? 'Your turn' : `${activePlayer.displayName}'s turn`}</strong>
-                <span>{matchState.phase === 'MOVE' ? 'Choose a pawn' : matchState.phase === 'ROLL' ? 'Roll the die' : matchState.phase === 'FINISHED' ? 'Final standings' : diceLabel}</span>
+                <strong>
+                  {matchState.phase === 'FINISHED'
+                    ? 'Match complete'
+                    : turnHandoff.active
+                      ? 'Passing turn'
+                      : isHumanTurn
+                        ? 'Your turn'
+                        : `${activePlayer.displayName}'s turn`}
+                </strong>
+                <span>
+                  {turnHandoff.active
+                    ? `Next: ${activePlayer.displayName}`
+                    : matchState.phase === 'MOVE'
+                      ? 'Choose a pawn'
+                      : matchState.phase === 'ROLL'
+                        ? 'Roll the die'
+                        : matchState.phase === 'FINISHED'
+                          ? 'Final standings'
+                          : diceLabel}
+                </span>
               </span>
             </div>
 
             <div className="match-header__tools" aria-label="Match controls">
+              {replayFrames.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setReplayOpen(true)}
+                  aria-label="Open match replay"
+                  title="Watch match replay"
+                  className="match-tool !hidden sm:!inline-flex"
+                >
+                  <Film className="h-4 w-4" aria-hidden="true" />
+                  <span>Replay</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={cycleBoardTheme}
@@ -824,7 +889,11 @@ export default function GamePlayPage() {
                 aria-pressed={soundEnabled}
                 className="match-tool match-tool--icon"
               >
-                {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+                {soundEnabled ? (
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
               <button
                 type="button"
@@ -837,363 +906,523 @@ export default function GamePlayPage() {
               </button>
             </div>
           </header>
-        {activeTutorial && (
-          <div className="match-tutorial rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#36116E]/95 via-[#250A54]/95 to-[#1B073F]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
-            <div className="space-y-1 min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Interactive Tutorial &bull; Lesson {activeTutorial.stepNumber} of {TUTORIAL_LESSONS.length}: {activeTutorial.title}
-                </span>
+
+          {/* Compact Rule Summary Micro-Chips Bar */}
+          <div
+            className="mt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2"
+            aria-label="Match rule summary"
+          >
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap">
+              <Flag className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
+              Goal: {matchState.rules.tokensToWin} Home
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/30 bg-[#250A54]/80 px-2.5 py-1 text-[11px] font-semibold text-violet-100 whitespace-nowrap">
+              <Star className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
+              {matchState.rules.safeSquaresEnabled ? 'Safe Stars On' : 'No Safe Tiles'}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/30 bg-[#250A54]/80 px-2.5 py-1 text-[11px] font-semibold text-violet-100 whitespace-nowrap">
+              <Timer className="h-3 w-3 text-violet-300 shrink-0" aria-hidden="true" />
+              {matchState.rules.turnTimeoutSeconds}s Turn
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/30 bg-[#250A54]/80 px-2.5 py-1 text-[11px] font-semibold text-violet-100 whitespace-nowrap">
+              <Zap className="h-3 w-3 text-fuchsia-300 shrink-0" aria-hidden="true" />
+              Deploy: {matchState.rules.unlockDiceValues.join(' or ')}
+            </span>
+            {mode === 'computer' && !isTutorial && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/35 bg-violet-600/25 px-2.5 py-1 text-[11px] font-bold capitalize text-violet-100 whitespace-nowrap">
+                <Bot className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
+                AI: {botDifficulty}
+              </span>
+            )}
+            {matchState.rules.requireCaptureForHomeEntry && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-200 whitespace-nowrap">
+                <Swords className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Capture Gate
+              </span>
+            )}
+          </div>
+
+          {activeTutorial && (
+            <div className="match-tutorial rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#36116E]/95 via-[#250A54]/95 to-[#1B073F]/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_-10px_rgba(251,191,36,0.35)]">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                  <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Interactive Tutorial &bull; Lesson {activeTutorial.stepNumber} of{' '}
+                    {TUTORIAL_LESSONS.length}: {activeTutorial.title}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-white">
+                  {tutorialLessonCompleted
+                    ? activeTutorial.completionMessage
+                    : activeTutorial.instruction}
+                </p>
+                {!tutorialLessonCompleted && (
+                  <p className="text-[11px] font-semibold text-violet-200">{activeTutorial.hint}</p>
+                )}
               </div>
-              <p className="text-xs sm:text-sm font-medium text-white">
-                {tutorialLessonCompleted ? activeTutorial.completionMessage : activeTutorial.instruction}
-              </p>
-              {!tutorialLessonCompleted && (
-                <p className="text-[11px] font-semibold text-violet-200">{activeTutorial.hint}</p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {tutorialLessonCompleted && (
+              <div className="flex items-center gap-2 shrink-0">
+                {tutorialLessonCompleted && (
+                  <Button
+                    size="sm"
+                    variant="gold"
+                    onClick={() => {
+                      if (tutorialStepIndex >= TUTORIAL_LESSONS.length - 1) {
+                        clearMatch();
+                        navigate('/lobby');
+                      } else {
+                        advanceTutorialLesson();
+                      }
+                    }}
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    {tutorialStepIndex >= TUTORIAL_LESSONS.length - 1
+                      ? 'Finish Tutorial'
+                      : 'Next Lesson'}
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  variant="gold"
+                  variant="ghost"
                   onClick={() => {
-                    if (tutorialStepIndex >= TUTORIAL_LESSONS.length - 1) {
-                      clearMatch();
-                      navigate('/lobby');
-                    } else {
-                      advanceTutorialLesson();
-                    }
+                    clearMatch();
+                    navigate('/lobby');
                   }}
-                  rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
                 >
-                  {tutorialStepIndex >= TUTORIAL_LESSONS.length - 1 ? 'Finish Tutorial' : 'Next Lesson'}
+                  Exit
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  clearMatch();
-                  navigate('/lobby');
-                }}
-              >
-                Exit
-              </Button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="match-grid">
-          <aside className="match-player-rail" aria-label="Players">
-            <div className="match-section-heading">
-              <div>
-                <p>AT THE TABLE</p>
-                <h2>Players</h2>
-              </div>
-              <span>{matchState.players.length} seats</span>
-            </div>
-            <div className="match-player-list">
-              {matchState.players.map((player) => (
-                <PlayerHudCard
-                  key={player.color}
-                  player={player}
-                  rankNumber={rankMap.get(player.color)}
-                  isCurrentTurn={
-                    matchState.phase !== 'FINISHED' &&
-                    matchState.currentTurnSeat === player.seatIndex
-                  }
-                  tokensToWin={matchState.rules.tokensToWin}
-                  secondsRemaining={
-                    matchState.currentTurnSeat === player.seatIndex ? secondsLeft : undefined
-                  }
-                  turnTimeoutSeconds={matchState.rules.turnTimeoutSeconds}
-                  activeEmote={playerEmotes[player.seatIndex] ?? null}
-                />
-              ))}
-            </div>
-          </aside>
-
-          <section className="match-board-stage" aria-label="Ludo board">
-            <div className="match-board-heading">
-              <div>
-                <p>THE BOARD</p>
-                <h2>
-                  {matchState.phase === 'FINISHED'
-                    ? 'Match complete'
-                    : canMove
-                      ? 'Choose a pawn'
-                      : canRoll
-                        ? 'Roll to begin'
-                        : activePlayer.isBot
-                          ? `${activePlayer.displayName} is taking a turn`
-                          : `${activePlayer.displayName} is playing`}
-                </h2>
-              </div>
-              <span className="match-board-turn">TURN {matchState.turnNumber}</span>
-            </div>
-            {callout && (
-              <div
-                role="status"
-                className={`animate-scale-in pointer-events-none absolute top-3 z-20 rounded-full border px-4 py-1.5 text-xs font-black uppercase tracking-wider shadow-lg ${
-                  callout.tone === 'red'
-                    ? 'border-rose-300/75 bg-rose-600/95 text-white'
-                    : callout.tone === 'gold'
-                      ? 'border-amber-200/80 bg-gradient-to-b from-amber-300 to-amber-500 text-[#1F1206]'
-                      : 'border-violet-300/65 bg-violet-600/95 text-white'
-                }`}
-              >
-                {callout.text}
-              </div>
-            )}
-            <div className="match-board-frame" data-turn-color={activePlayer.color}>
-              <div className="relative z-10">
-                <LudoBoardSVG
-                  matchState={matchState}
-                  legalMoves={legalMoves}
-                  canInteract={canMove}
-                  animationsEnabled={animationsEnabled}
-                  theme={boardTheme}
-                  highlightedTokenIdx={canMove ? highlightedTokenIdx : null}
-                  onSelectToken={(idx) => {
-                    setHighlightedTokenIdx(null);
-                    handleSelectToken(idx);
-                  }}
-                />
-              </div>
-            </div>
-            <p className="match-board-hint" aria-live="polite">
-              {canMove
-                ? 'Choose a highlighted pawn, or pick a move from the list.'
-                : canRoll
-                  ? 'Tap the die or press Space to roll.'
-                  : activePlayer.isBot
-                    ? `${activePlayer.displayName} is thinking…`
-                    : `Waiting for ${activePlayer.displayName} to play.`}
-            </p>
-          </section>
-
-          <aside className="match-command-rail" aria-label="Dice, moves, and match chat">
-            <section className="match-action-dock" aria-label="Turn controls">
-              <div className="match-action-dock__heading">
+          <div className="match-grid">
+            <aside className="match-player-rail" aria-label="Players">
+              <div className="match-section-heading">
                 <div>
-                  <p>TURN ACTION</p>
+                  <p>AT THE TABLE</p>
+                  <h2>Players</h2>
+                </div>
+                <span>{matchState.players.length} seats</span>
+              </div>
+              <div className="match-player-list">
+                {matchState.players.map((player) => (
+                  <PlayerHudCard
+                    key={player.color}
+                    player={player}
+                    rankNumber={rankMap.get(player.color)}
+                    isCurrentTurn={
+                      matchState.phase !== 'FINISHED' &&
+                      matchState.currentTurnSeat === player.seatIndex
+                    }
+                    tokensToWin={matchState.rules.tokensToWin}
+                    secondsRemaining={
+                      matchState.currentTurnSeat === player.seatIndex ? secondsLeft : undefined
+                    }
+                    turnTimeoutSeconds={matchState.rules.turnTimeoutSeconds}
+                    activeEmote={playerEmotes[player.seatIndex] ?? null}
+                  />
+                ))}
+              </div>
+            </aside>
+
+            <section className="match-board-stage" aria-label="Ludo board">
+              <div className="match-board-heading">
+                <div>
+                  <p>THE BOARD</p>
                   <h2>
                     {matchState.phase === 'FINISHED'
                       ? 'Match complete'
                       : canMove
                         ? 'Choose a pawn'
                         : canRoll
-                          ? 'Roll the die'
+                          ? 'Roll to begin'
                           : activePlayer.isBot
-                            ? `${activePlayer.displayName} is playing`
-                            : 'Opponent turn'}
+                            ? `${activePlayer.displayName} is taking a turn`
+                            : `${activePlayer.displayName} is playing`}
                   </h2>
                 </div>
-                <span>{matchState.phase === 'FINISHED' ? 'DONE' : `T${matchState.turnNumber}`}</span>
-              </div>
-              <DiceRoller
-                value={matchState.diceValue}
-                activeColor={
-                  turnHandoff.active && turnHandoff.holderColor
-                    ? turnHandoff.holderColor
-                    : activePlayer.color
-                }
-                canRoll={canRoll}
-                isRolling={isRolling}
-                isHandoff={turnHandoff.active}
-                animationsEnabled={animationsEnabled}
-                label={diceLabel}
-                onRoll={handleDiceClick}
-              />
-
-              {canMove && legalMoves.length > 0 && (
-                <div className="match-legal-moves">
-                  <p className="match-legal-moves__label">
-                    <span>Available moves</span>
-                    <span>{legalMoves.length} options</span>
-                  </p>
-                  <div className="match-legal-moves__list">
-                    {legalMoves.map((m) => (
-                      <button
-                        key={m.tokenIndex}
-                        type="button"
-                        className="match-move-option"
-                        aria-label={`Move Token #${m.tokenIndex + 1}${m.capturedTokens.length > 0 ? ', capture an opponent' : m.willFinish ? ', reach home' : ''}`}
-                        onMouseEnter={() => setHighlightedTokenIdx(m.tokenIndex)}
-                        onMouseLeave={() => setHighlightedTokenIdx(null)}
-                        onFocus={() => setHighlightedTokenIdx(m.tokenIndex)}
-                        onBlur={() => setHighlightedTokenIdx(null)}
-                        onClick={() => {
-                          setHighlightedTokenIdx(null);
-                          handleSelectToken(m.tokenIndex);
-                        }}
-                      >
-                        <span className="match-move-option__pawn">{m.tokenIndex + 1}</span>
-                        <span className="match-move-option__copy">
-                          <strong>Token #{m.tokenIndex + 1}</strong>
-                          <span>{m.fromProgress < 0 ? 'Deploy to Start' : m.willFinish ? 'Reach Crown' : `Advance ${matchState.diceValue} spaces`}</span>
-                        </span>
-                        <span className={`match-move-option__tag ${m.capturedTokens.length > 0 ? 'is-capture' : m.willFinish ? 'is-home' : ''}`}>
-                          {m.capturedTokens.length > 0 ? 'Capture' : m.willFinish ? 'Home' : 'Move'}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="match-audio-settings">
-                <div className="match-audio-settings__toggles">
-                  <button
-                    type="button"
-                    onClick={toggleSound}
-                    aria-pressed={soundEnabled}
-                    className="game-audio-toggle match-audio-toggle"
-                  >
-                    {soundEnabled ? (
-                      <Volume2 className="h-3.5 w-3.5 text-white" />
-                    ) : (
-                      <VolumeX className="h-3.5 w-3.5 text-violet-300/60" />
-                    )}
-                    <span>SFX {soundEnabled ? 'On' : 'Off'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleMusic}
-                    aria-pressed={musicEnabled}
-                    className="game-audio-toggle match-audio-toggle"
-                  >
-                    <Music className={`h-3.5 w-3.5 ${musicEnabled ? 'text-white' : 'text-violet-300/60'}`} />
-                    <span>Music {musicEnabled ? 'On' : 'Off'}</span>
-                  </button>
-                </div>
-                <label className="match-volume-control">
-                  <span>Volume ({Math.round(volume * 100)}%)</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(volume * 100)}
-                    onChange={(e) => setVolume(Number(e.target.value) / 100)}
-                    aria-label="Master audio volume"
-                    className="w-28 accent-violet-400"
-                  />
-                </label>
-              </div>
-            </section>
-
-            <section className={`match-comms ${chatOpenMobile ? 'is-open' : ''}`} aria-label="Match chat and move log">
-              <div className="match-comms__header">
-                <h2>Match activity</h2>
-                <div className="match-comms__tabs" role="tablist" aria-label="Match activity">
-                  <button
-                    type="button"
-                    onClick={() => setRightTab('chat')}
-                    role="tab"
-                    id="match-chat-tab"
-                    aria-controls="match-activity-panel"
-                    aria-selected={rightTab === 'chat'}
-                    className="match-comms__tab"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Chat</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRightTab('log')}
-                    role="tab"
-                    id="match-log-tab"
-                    aria-controls="match-activity-panel"
-                    aria-selected={rightTab === 'log'}
-                    className="match-comms__tab"
-                  >
-                    <History className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Log <small>{replayFrames.length}</small></span>
-                  </button>
-                </div>
-              </div>
-
-              <div
-                className="match-comms__panel"
-                id="match-activity-panel"
-                role="tabpanel"
-                aria-labelledby={rightTab === 'chat' ? 'match-chat-tab' : 'match-log-tab'}
-                tabIndex={0}
-              >
-              {rightTab === 'log' ? (
-                <div className="match-log-feed">
-                  {[...replayFrames].reverse().slice(0, 30).map((f) => (
-                    <div
-                      key={f.id}
-                      className="match-log-entry"
+                <div className="flex items-center gap-1.5">
+                  {matchState.consecutiveSixes > 0 && matchState.phase !== 'FINISHED' && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-400/20 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-200"
+                      title="Three consecutive 6s forfeit your turn"
                     >
-                      <span>{f.event.message}</span>
-                      <span className="font-mono-code">
-                        T{f.turnNumber}
-                      </span>
-                    </div>
-                  ))}
+                      <Flame className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                      {matchState.consecutiveSixes}/{matchState.rules.maxConsecutiveSixes} Sixes
+                    </span>
+                  )}
+                  <span className="match-board-turn">TURN {matchState.turnNumber}</span>
                 </div>
-              ) : (
-                <>
-                  <div className="match-chat-feed" role="log" aria-live="polite" aria-relevant="additions">
-                    {chatMessages.map((msg) => (
-                      <div key={msg.id} className="match-chat-message">
-                        <Avatar name={msg.sender} preset="crown" size="sm" />
-                        <div className="match-chat-message__body">
-                          <p className="match-chat-message__sender">{msg.sender}</p>
-                          <p className="match-chat-message__text">{msg.content}</p>
-                          <p className="match-chat-message__time">
-                            {msg.timestamp}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <form onSubmit={handleSendChat} className="match-chat-form">
-                    <div className="relative flex-1 min-w-0">
-                      <Smile
-                        className="match-chat-input-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-300/80"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        placeholder="Type a message..."
-                        maxLength={240}
-                        aria-label="Chat message"
-                        className="match-chat-input w-full min-h-[42px] rounded-full bg-[#1B0740]/95 border border-violet-300/35 pl-9 pr-3.5 text-xs text-white placeholder:text-violet-200/65 focus:border-violet-300 focus:outline-none"
-                      />
-                    </div>
-                    <button type="submit" className="match-send-button" aria-label="Send message">
-                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </form>
-
-                  <div className="match-chat-reactions">
-                    {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
-                      <button
-                        key={label}
-                        type="button"
-                        onClick={() => void handleQuickReaction(phrase)}
-                        className="match-reaction"
-                      >
-                        <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
-                        <span>{label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
               </div>
+              {callout && (
+                <div
+                  role="status"
+                  className={`animate-scale-in pointer-events-none absolute top-3 z-20 rounded-full border px-4 py-1.5 text-xs font-black uppercase tracking-wider shadow-lg ${
+                    callout.tone === 'red'
+                      ? 'border-rose-300/75 bg-rose-600/95 text-white'
+                      : callout.tone === 'gold'
+                        ? 'border-amber-200/80 bg-gradient-to-b from-amber-300 to-amber-500 text-[#1F1206]'
+                        : 'border-violet-300/65 bg-violet-600/95 text-white'
+                  }`}
+                >
+                  {callout.text}
+                </div>
+              )}
+              <div className="match-board-frame" data-turn-color={activePlayer.color}>
+                <div className="relative z-10">
+                  <LudoBoardSVG
+                    matchState={matchState}
+                    legalMoves={legalMoves}
+                    canInteract={canMove}
+                    animationsEnabled={animationsEnabled}
+                    theme={boardTheme}
+                    highlightedTokenIdx={canMove ? highlightedTokenIdx : null}
+                    onSelectToken={(idx) => {
+                      setHighlightedTokenIdx(null);
+                      handleSelectToken(idx);
+                    }}
+                  />
+                </div>
+              </div>
+              <p className="match-board-hint" aria-live="polite">
+                {canMove
+                  ? 'Choose a highlighted pawn, or pick a move from the list.'
+                  : canRoll
+                    ? 'Tap the die or press Space to roll.'
+                    : activePlayer.isBot
+                      ? `${activePlayer.displayName} is thinking…`
+                      : `Waiting for ${activePlayer.displayName} to play.`}
+              </p>
             </section>
-          </aside>
+
+            <aside className="match-command-rail" aria-label="Dice, moves, and match chat">
+              <section className="match-action-dock" aria-label="Turn controls">
+                <div className="match-action-dock__heading">
+                  <div>
+                    <p>TURN ACTION</p>
+                    <h2>
+                      {matchState.phase === 'FINISHED'
+                        ? 'Match complete'
+                        : canMove
+                          ? 'Choose a pawn'
+                          : canRoll
+                            ? 'Roll the die'
+                            : activePlayer.isBot
+                              ? `${activePlayer.displayName} is playing`
+                              : 'Opponent turn'}
+                    </h2>
+                  </div>
+                  <span>{matchState.phase === 'FINISHED' ? 'DONE' : `T${matchState.turnNumber}`}</span>
+                </div>
+                <DiceRoller
+                  value={matchState.diceValue}
+                  activeColor={
+                    turnHandoff.active && turnHandoff.holderColor
+                      ? turnHandoff.holderColor
+                      : activePlayer.color
+                  }
+                  canRoll={canRoll}
+                  isRolling={isRolling}
+                  isHandoff={turnHandoff.active}
+                  animationsEnabled={animationsEnabled}
+                  label={diceLabel}
+                  onRoll={handleDiceClick}
+                />
+
+                {canMove && legalMoves.length > 0 && (
+                  <div className="match-legal-moves">
+                    <p className="match-legal-moves__label">
+                      <span>Available moves</span>
+                      <span>{legalMoves.length} options</span>
+                    </p>
+                    <div className="match-legal-moves__list">
+                      {legalMoves.map((m) => {
+                        const isCapture = m.capturedTokens.length > 0;
+                        const isSafeLanding =
+                          !m.willFinish &&
+                          m.toProgress <= MAX_OUTER_PROGRESS &&
+                          isSafeProgress(activePlayer.color, m.toProgress, matchState.rules);
+                        const entersStretch =
+                          !m.willFinish &&
+                          m.fromProgress < HOME_STRETCH_START &&
+                          m.toProgress >= HOME_STRETCH_START;
+                        const progressPct = Math.min(
+                          100,
+                          Math.max(0, Math.round((m.toProgress / FINISH_PROGRESS) * 100))
+                        );
+
+                        return (
+                          <button
+                            key={m.tokenIndex}
+                            type="button"
+                            className="match-move-option"
+                            aria-label={`Move Token #${m.tokenIndex + 1}${isCapture ? ', capture an opponent' : m.willFinish ? ', reach home' : isSafeLanding ? ', safe star tile' : ''}`}
+                            onMouseEnter={() => setHighlightedTokenIdx(m.tokenIndex)}
+                            onMouseLeave={() => setHighlightedTokenIdx(null)}
+                            onFocus={() => setHighlightedTokenIdx(m.tokenIndex)}
+                            onBlur={() => setHighlightedTokenIdx(null)}
+                            onClick={() => {
+                              setHighlightedTokenIdx(null);
+                              handleSelectToken(m.tokenIndex);
+                            }}
+                          >
+                            <span className="match-move-option__pawn">{m.tokenIndex + 1}</span>
+                            <span className="match-move-option__copy">
+                              <span className="flex items-center justify-between gap-1.5 min-w-0">
+                                <strong>Token #{m.tokenIndex + 1}</strong>
+                                <span className="font-mono-code text-[10px] font-bold text-amber-200/90 shrink-0">
+                                  {progressPct}%
+                                </span>
+                              </span>
+                              <span>
+                                {m.fromProgress < 0
+                                  ? 'Deploy to Start'
+                                  : m.willFinish
+                                    ? 'Reach Crown'
+                                    : entersStretch
+                                      ? 'Enter Safe Home Lane'
+                                      : `Advance ${matchState.diceValue} spaces`}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-[#13042C]/90"
+                              >
+                                <span
+                                  className={`block h-full rounded-full ${
+                                    isCapture
+                                      ? 'bg-gradient-to-r from-rose-400 to-amber-300'
+                                      : m.willFinish
+                                        ? 'bg-gradient-to-r from-emerald-400 to-amber-300'
+                                        : 'bg-gradient-to-r from-violet-400 to-fuchsia-400'
+                                  }`}
+                                  style={{ width: `${Math.max(8, progressPct)}%` }}
+                                />
+                              </span>
+                            </span>
+                            <span className="flex flex-col items-end gap-1 shrink-0">
+                              <span
+                                className={`match-move-option__tag inline-flex items-center gap-1 ${
+                                  isCapture ? 'is-capture' : m.willFinish ? 'is-home' : ''
+                                }`}
+                              >
+                                {isCapture ? (
+                                  <>
+                                    <Swords className="h-2.5 w-2.5" aria-hidden="true" />
+                                    <span>Capture</span>
+                                  </>
+                                ) : m.willFinish ? (
+                                  <>
+                                    <Crown className="h-2.5 w-2.5" aria-hidden="true" />
+                                    <span>Home</span>
+                                  </>
+                                ) : isSafeLanding ? (
+                                  <>
+                                    <ShieldCheck className="h-2.5 w-2.5 text-amber-300" aria-hidden="true" />
+                                    <span>Safe</span>
+                                  </>
+                                ) : (
+                                  <span>{m.fromProgress < 0 ? 'Deploy' : 'Move'}</span>
+                                )}
+                              </span>
+                              <kbd className="hidden lg:inline-block rounded border border-violet-300/25 bg-[#190638] px-1 font-mono-code text-[9px] text-violet-200/80">
+                                {m.tokenIndex + 1}
+                              </kbd>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="match-audio-settings">
+                  <div className="match-audio-settings__toggles">
+                    <button
+                      type="button"
+                      onClick={toggleSound}
+                      aria-pressed={soundEnabled}
+                      className="game-audio-toggle match-audio-toggle"
+                    >
+                      {soundEnabled ? (
+                        <Volume2 className="h-3.5 w-3.5 text-white" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5 text-violet-300/60" />
+                      )}
+                      <span>SFX {soundEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleMusic}
+                      aria-pressed={musicEnabled}
+                      className="game-audio-toggle match-audio-toggle"
+                    >
+                      <Music
+                        className={`h-3.5 w-3.5 ${musicEnabled ? 'text-white' : 'text-violet-300/60'}`}
+                      />
+                      <span>Music {musicEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                  </div>
+                  <label className="match-volume-control">
+                    <span>Volume ({Math.round(volume * 100)}%)</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(volume * 100)}
+                      onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                      aria-label="Master audio volume"
+                      className="w-28 accent-violet-400"
+                    />
+                  </label>
+                </div>
+              </section>
+
+              <section
+                className={`match-comms ${chatOpenMobile ? 'is-open' : ''}`}
+                aria-label="Match chat and move log"
+              >
+                <div className="match-comms__header">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2>Match activity</h2>
+                    {replayFrames.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setReplayOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-400/25 cursor-pointer"
+                      >
+                        <Film className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                        <span>Replay</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="match-comms__tabs" role="tablist" aria-label="Match activity">
+                    <button
+                      type="button"
+                      onClick={() => setRightTab('chat')}
+                      role="tab"
+                      id="match-chat-tab"
+                      aria-controls="match-activity-panel"
+                      aria-selected={rightTab === 'chat'}
+                      className="match-comms__tab"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Chat</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightTab('log')}
+                      role="tab"
+                      id="match-log-tab"
+                      aria-controls="match-activity-panel"
+                      aria-selected={rightTab === 'log'}
+                      className="match-comms__tab"
+                    >
+                      <History className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Log <small>{replayFrames.length}</small>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className="match-comms__panel"
+                  id="match-activity-panel"
+                  role="tabpanel"
+                  aria-labelledby={rightTab === 'chat' ? 'match-chat-tab' : 'match-log-tab'}
+                  tabIndex={0}
+                >
+                  {rightTab === 'log' ? (
+                    <div className="match-log-feed">
+                      {[...replayFrames]
+                        .reverse()
+                        .slice(0, 30)
+                        .map((f) => (
+                          <div key={f.id} className="match-log-entry">
+                            <span>{f.event.message}</span>
+                            <span className="font-mono-code">T{f.turnNumber}</span>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className="match-chat-feed"
+                        role="log"
+                        aria-live="polite"
+                        aria-relevant="additions"
+                      >
+                        {chatMessages.map((msg) => (
+                          <div key={msg.id} className="match-chat-message">
+                            <Avatar name={msg.sender} preset="crown" size="sm" />
+                            <div className="match-chat-message__body">
+                              <p className="match-chat-message__sender">{msg.sender}</p>
+                              <p className="match-chat-message__text">{msg.content}</p>
+                              <p className="match-chat-message__time">{msg.timestamp}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <form onSubmit={handleSendChat} className="match-chat-form">
+                        <div className="relative flex-1 min-w-0">
+                          <Smile
+                            className="match-chat-input-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-300/80"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            placeholder="Type a message..."
+                            maxLength={240}
+                            aria-label="Chat message"
+                            className="match-chat-input w-full min-h-[42px] rounded-full bg-[#1B0740]/95 border border-violet-300/35 pl-9 pr-3.5 text-xs text-white placeholder:text-violet-200/65 focus:border-violet-300 focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="match-send-button"
+                          aria-label="Send message"
+                        >
+                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </form>
+
+                      <div className="mt-2 flex items-center justify-between gap-1.5 rounded-xl border border-violet-300/20 bg-[#1B0740]/70 px-2 py-1.5">
+                        {EMOJI_REACTIONS.map(({ emoji, label }) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            aria-label={label}
+                            onClick={() => void handleQuickReaction(emoji)}
+                            className="inline-flex h-8 flex-1 items-center justify-center rounded-lg text-base hover:bg-violet-500/25 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                          >
+                            <span aria-hidden="true">{emoji}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="match-chat-reactions">
+                        {QUICK_REACTIONS.map(({ label, phrase, Icon, tone }) => (
+                          <button
+                            key={label}
+                            type="button"
+                            onClick={() => void handleQuickReaction(phrase)}
+                            className="match-reaction"
+                          >
+                            <Icon className={`h-3 w-3 shrink-0 ${tone}`} aria-hidden="true" />
+                            <span>{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+            </aside>
+          </div>
         </div>
-      </div>
       </div>
 
       <Modal
@@ -1201,13 +1430,29 @@ export default function GamePlayPage() {
         onClose={() => navigate('/lobby')}
         title="Championship Podium"
         description={matchState.lastEvent.message}
+        maxWidthClass="max-w-xl"
       >
         <div className="space-y-5">
           {(() => {
             const champColor = matchState.placements[0];
-            const champion = matchState.players.find((pl) => pl.color === champColor) ?? matchState.players[0];
+            const champion =
+              matchState.players.find((pl) => pl.color === champColor) ?? matchState.players[0];
             const mvpRows = computeMatchMvpStats(replayFrames, matchState);
             const podiumLabels = ['1ST PLACE', '2ND PLACE', '3RD PLACE', '4TH PLACE'];
+
+            const orderedStandings = [
+              ...matchState.placements
+                .map((c) => matchState.players.find((pl) => pl.color === c))
+                .filter((pl): pl is NonNullable<typeof pl> => Boolean(pl)),
+              ...matchState.players.filter((pl) => !matchState.placements.includes(pl.color)),
+            ];
+            const firstPlace = orderedStandings[0];
+            const secondPlace = orderedStandings[1];
+            const thirdPlace = orderedStandings[2];
+
+            const topStriker = [...mvpRows].sort((a, b) => b.capturesCount - a.capturesCount)[0];
+            const luckyRoller = [...mvpRows].sort((a, b) => b.sixesCount - a.sixesCount)[0];
+
             return (
               <>
                 <div className="relative overflow-hidden rounded-2xl border border-amber-300/50 bg-gradient-to-br from-amber-400/20 via-[#2E0E60]/95 to-[#1A063B]/98 px-5 py-4 text-center shadow-[0_14px_34px_-12px_rgba(251,191,36,0.45)]">
@@ -1226,12 +1471,108 @@ export default function GamePlayPage() {
                       Team {champColor}
                     </span>
                   )}
+
+                  {/* Visual Stepped Podium Pedestal */}
+                  {firstPlace && (
+                    <div
+                      className="mt-4 grid grid-cols-3 items-end gap-2 pt-2"
+                      aria-label="Championship podium standings"
+                    >
+                      {/* 2nd Place Pedestal */}
+                      <div className="flex flex-col items-center min-w-0">
+                        {secondPlace ? (
+                          <>
+                            <Avatar
+                              name={secondPlace.displayName}
+                              preset={secondPlace.avatarPreset}
+                              size="sm"
+                            />
+                            <p className="mt-1 w-full truncate text-[11px] font-bold text-white">
+                              {secondPlace.displayName}
+                            </p>
+                            <div className="mt-1 flex h-12 w-full flex-col items-center justify-center rounded-t-xl border border-slate-200/40 bg-gradient-to-b from-slate-300/30 to-slate-500/20 px-1">
+                              <Medal className="h-3.5 w-3.5 text-slate-200" aria-hidden="true" />
+                              <span className="text-[10px] font-black text-slate-100">2ND</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="h-12 w-full" />
+                        )}
+                      </div>
+
+                      {/* 1st Place Pedestal */}
+                      <div className="flex flex-col items-center min-w-0">
+                        <Avatar
+                          name={firstPlace.displayName}
+                          preset={firstPlace.avatarPreset}
+                          size="md"
+                        />
+                        <p className="mt-1 w-full truncate text-xs font-extrabold text-amber-200">
+                          {firstPlace.displayName}
+                        </p>
+                        <div className="mt-1 flex h-16 w-full flex-col items-center justify-center rounded-t-xl border border-amber-300/70 bg-gradient-to-b from-amber-300/40 to-amber-500/25 px-1 shadow-[0_0_20px_rgba(251,191,36,0.28)]">
+                          <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                          <span className="text-[11px] font-black text-amber-100">1ST</span>
+                        </div>
+                      </div>
+
+                      {/* 3rd Place Pedestal */}
+                      <div className="flex flex-col items-center min-w-0">
+                        {thirdPlace ? (
+                          <>
+                            <Avatar
+                              name={thirdPlace.displayName}
+                              preset={thirdPlace.avatarPreset}
+                              size="sm"
+                            />
+                            <p className="mt-1 w-full truncate text-[11px] font-bold text-white">
+                              {thirdPlace.displayName}
+                            </p>
+                            <div className="mt-1 flex h-10 w-full flex-col items-center justify-center rounded-t-xl border border-amber-500/40 bg-gradient-to-b from-amber-600/30 to-amber-800/20 px-1">
+                              <Award className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                              <span className="text-[10px] font-black text-amber-200">3RD</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="h-10 w-full" />
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
+                {/* Match Awards Strip */}
+                {(topStriker || luckyRoller) && (
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    {topStriker && (
+                      <div className="rounded-xl border border-rose-400/30 bg-[#22094E]/85 px-3 py-2">
+                        <p className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-300">
+                          <Swords className="h-3 w-3" aria-hidden="true" />
+                          Top Striker
+                        </p>
+                        <p className="mt-0.5 font-bold text-white truncate">{topStriker.displayName}</p>
+                        <p className="font-mono-code text-[11px] text-violet-200">
+                          {topStriker.capturesCount} captures
+                        </p>
+                      </div>
+                    )}
+                    {luckyRoller && (
+                      <div className="rounded-xl border border-amber-300/30 bg-[#22094E]/85 px-3 py-2">
+                        <p className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          Lucky Sixes
+                        </p>
+                        <p className="mt-0.5 font-bold text-white truncate">{luckyRoller.displayName}</p>
+                        <p className="font-mono-code text-[11px] text-violet-200">
+                          {luckyRoller.sixesCount} sixes / {luckyRoller.rollsCount} rolls
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-2.5">
-                  {matchState.placements.map((color, idx) => {
-                    const p = matchState.players.find((pl) => pl.color === color);
-                    if (!p) return null;
+                  {orderedStandings.map((p, idx) => {
                     const statsRow = mvpRows.find((s) => s.seatIndex === p.seatIndex);
                     const isWinner = idx === 0;
                     const badgeTone =
@@ -1244,7 +1585,7 @@ export default function GamePlayPage() {
                             : 'bg-violet-900/80 text-violet-200 border-violet-400/35';
                     return (
                       <div
-                        key={color}
+                        key={p.color}
                         className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${
                           isWinner
                             ? 'border-amber-300/60 bg-gradient-to-r from-amber-400/15 via-[#2C0E5E]/95 to-[#1B0740]/95'
@@ -1252,15 +1593,19 @@ export default function GamePlayPage() {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-black tracking-wider ${badgeTone}`}>
+                          <span
+                            className={`rounded-lg border px-2 py-0.5 text-[10px] font-black tracking-wider ${badgeTone}`}
+                          >
                             {podiumLabels[idx] ?? `#${idx + 1}`}
                           </span>
                           <span className="font-bold text-white truncate">
-                            {p.displayName} <span className="text-violet-300 text-xs">({color.toUpperCase()})</span>
+                            {p.displayName}{' '}
+                            <span className="text-violet-300 text-xs">({p.color.toUpperCase()})</span>
                           </span>
                         </div>
                         <span className="font-mono-code text-xs text-violet-200">
-                          {p.capturesCount} KO &bull; {statsRow?.sixesCount ?? 0}x6 &bull; {statsRow?.rollsCount ?? 0} Rolls
+                          {p.capturesCount} KO &bull; {statsRow?.sixesCount ?? 0}x6 &bull;{' '}
+                          {statsRow?.rollsCount ?? 0} Rolls
                         </span>
                       </div>
                     );
