@@ -3,6 +3,7 @@ import { ArrowLeft, Download, Shield, Smartphone, FileText, HelpCircle } from 'l
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
+import { Badge } from '@/components/common/Badge';
 import { useInstallStore } from '@/stores/installStore';
 
 const supportEntry = {
@@ -69,39 +70,67 @@ const legalContent: Record<
   support: supportEntry,
 };
 
+const DOC_TABS = [
+  { id: 'terms', label: 'Terms of Service' },
+  { id: 'privacy', label: 'Privacy Policy' },
+  { id: 'fair-play', label: 'Fair Play & RNG' },
+  { id: 'support', label: 'Help & Support' },
+];
+
 export default function LegalPage() {
   const { doc = 'support' } = useParams();
-  const entry = legalContent[doc] ?? supportEntry;
+  const activeDoc = legalContent[doc] ? doc : 'support';
+  const entry = legalContent[activeDoc] ?? supportEntry;
   const isDownloadingApk = useInstallStore((s) => s.isDownloadingApk);
   const triggerWebInstall = useInstallStore((s) => s.triggerWebInstall);
   const downloadAndroidApk = useInstallStore((s) => s.downloadAndroidApk);
+  const openInstallGuide = useInstallStore((s) => s.openInstallGuide);
 
   const Icon =
-    doc === 'terms'
+    activeDoc === 'terms'
       ? FileText
-      : doc === 'privacy'
+      : activeDoc === 'privacy'
         ? Shield
-        : doc === 'fair-play'
+        : activeDoc === 'fair-play'
           ? Smartphone
           : HelpCircle;
 
   return (
     <AppShell showFooter>
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-sm font-bold text-amber-300 hover:text-amber-200"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to Home</span>
-        </Link>
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:py-10 sm:px-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-bold text-amber-300 hover:text-amber-200 min-h-[44px]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Home</span>
+          </Link>
 
-        <Card variant="glass" padding="lg" className="space-y-6">
-          <div className="flex items-start gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-violet-500/25 border border-violet-400/45 flex items-center justify-center text-violet-200 shrink-0">
-              <Icon className="h-5 w-5" aria-hidden="true" />
+          <nav aria-label="Documentation sections" className="flex flex-wrap items-center gap-1.5">
+            {DOC_TABS.map((item) => (
+              <Link
+                key={item.id}
+                to={`/legal/${item.id}`}
+                className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-bold transition-all min-h-[36px] ${
+                  activeDoc === item.id
+                    ? 'gradient-arena-btn border-violet-300/60 text-white shadow-sm'
+                    : 'border-violet-300/25 bg-[#1B0740]/85 text-violet-200 hover:border-violet-300/55 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        <Card variant="bezel" padding="lg" className="space-y-6">
+          <div className="flex items-start gap-3.5">
+            <div className="h-12 w-12 rounded-2xl bg-violet-500/25 border border-violet-300/45 flex items-center justify-center text-amber-300 shrink-0">
+              <Icon className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
+              <Badge tone="indigo" className="mb-1.5 text-[10px]">LUDO ARENA Documentation</Badge>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
                 {entry.title}
               </h1>
@@ -109,38 +138,54 @@ export default function LegalPage() {
             </div>
           </div>
 
-          <div className="space-y-5 pt-4 border-t border-violet-400/25">
+          <div className="space-y-4 pt-4 border-t border-violet-300/20">
             {entry.sections.map((section) => (
-              <section key={section.heading} className="space-y-2">
+              <section
+                key={section.heading}
+                className="rounded-2xl border border-violet-300/25 bg-[#18073B]/85 p-4 sm:p-5 space-y-2"
+              >
                 <h2 className="font-display text-base font-bold text-amber-300">
                   {section.heading}
                 </h2>
-                <p className="text-sm text-violet-200 leading-relaxed">{section.body}</p>
+                <p className="text-sm text-violet-100/90 leading-relaxed">{section.body}</p>
               </section>
             ))}
 
-            {doc === 'support' && (
+            {activeDoc === 'support' && (
               <div
                 id="android-download"
-                className="rounded-2xl border border-violet-400/30 bg-[#120A31]/80 p-4 flex flex-wrap items-center gap-3"
+                className="rounded-2xl border border-amber-300/35 bg-[#120531]/90 p-4 sm:p-5 space-y-3"
               >
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => void triggerWebInstall()}
-                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Install Web App
-                </Button>
-                <Button
-                  variant="gold"
-                  size="md"
-                  isLoading={isDownloadingApk}
-                  onClick={() => void downloadAndroidApk()}
-                  leftIcon={<Smartphone className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Download Android APK
-                </Button>
+                <p className="font-display text-sm font-bold text-white">
+                  Install &amp; Download Console
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => void triggerWebInstall()}
+                    leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                  >
+                    Install Web App
+                  </Button>
+                  <Button
+                    variant="gold"
+                    size="md"
+                    isLoading={isDownloadingApk}
+                    onClick={() => void downloadAndroidApk()}
+                    leftIcon={<Smartphone className="h-4 w-4" aria-hidden="true" />}
+                  >
+                    Download Android APK
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => openInstallGuide()}
+                    leftIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
+                  >
+                    Install Guide
+                  </Button>
+                </div>
               </div>
             )}
           </div>
