@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Ban,
   Check,
+  Copy,
+  Gamepad2,
+  Radar,
   Search,
   Send,
   ShieldAlert,
+  Swords,
+  Timer,
   UserCheck,
   UserPlus,
   Users,
@@ -58,6 +63,12 @@ interface RequestItem {
   peerAvatar: string;
 }
 
+function formatQueueTimer(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export default function FriendsPage() {
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as SocialTab) || 'friends';
@@ -72,10 +83,13 @@ export default function FriendsPage() {
   const navigate = useNavigate();
 
   const [friends, setFriends] = useState<FriendItem[]>([]);
+  const [friendFilter, setFriendFilter] = useState('');
   const [incomingRequests, setIncomingRequests] = useState<RequestItem[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<FriendItem[]>([]);
   const [recentPlayers, setRecentPlayers] = useState<FriendItem[]>([]);
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PublicProfileCard[]>([]);
@@ -85,6 +99,8 @@ export default function FriendsPage() {
   const [mmPlayers, setMmPlayers] = useState<PlayerCount>(2);
   const [mmPreset, setMmPreset] = useState<'classic' | 'quick'>('classic');
   const [mmSearching, setMmSearching] = useState(false);
+  const [mmElapsedSec, setMmElapsedSec] = useState(0);
+  const [mmQueuedCount, setMmQueuedCount] = useState(1);
   const [mmStatusText, setMmStatusText] = useState('');
 
   const loadSocialLists = useCallback(async () => {
@@ -185,23 +201,69 @@ export default function FriendsPage() {
 
   useEffect(() => {
     if (!mmSearching) return;
-    const interval = window.setInterval(async () => {
+    const tick = window.setInterval(() => {
+      setMmElapsedSec((prev) => prev + 1);
+    }, 1000);
+    const poll = window.setInterval(async () => {
       try {
         const res = await pollMatchmakingQueue();
         if (res.ticket?.status === 'matched' && res.ticket.gameRooms?.matchId) {
           setMmSearching(false);
+          setMmElapsedSec(0);
           pushToast({ title: 'Match found! Entering arena...', variant: 'success' });
           navigate(`/play/${res.ticket.gameRooms.matchId}`);
         } else if (res.ticket?.status === 'expired') {
           setMmSearching(false);
+          setMmElapsedSec(0);
           setMmStatusText('Matchmaking request expired. Try again.');
         }
       } catch {
         // Ignore transient poll errors
       }
     }, 2500);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(tick);
+      window.clearInterval(poll);
+    };
   }, [mmSearching, navigate, pushToast]);
+
+  const sortedAndFilteredFriends = useMemo(() => {
+    const q = friendFilter.trim().toLowerCase();
+    return [...friends]
+      .filter((f) => {
+        if (!q) return true;
+        return f.displayName.toLowerCase().includes(q) || f.username.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        const aOn = onlineIds.includes(a.id) ? 1 : 0;
+        const bOn = onlineIds.includes(b.id) ? 1 : 0;
+        return bOn - aOn || b.level - a.level;
+      });
+  }, [friends, friendFilter, onlineIds]);
+
+  const onlineFriendsCount = useMemo(
+    () => friends.filter((f) => onlineIds.includes(f.id)).length,
+    [friends, onlineIds]
+  );
+
+  const handleCopyCode = async () => {
+    if (!profile?.playerCode) return;
+    try {
+      await navigator.clipboard?.writeText(profile.playerCode);
+      setCopiedCode(true);
+      pushToast({
+        title: `Copied Player ID ${profile.playerCode}`,
+        description: 'Share this code so friends can add you directly.',
+        variant: 'success',
+      });
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      pushToast({
+        title: `Your Player ID: ${profile.playerCode}`,
+        variant: 'info',
+      });
+    }
+  };
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -218,6 +280,7 @@ export default function FriendsPage() {
   const handleInviteFriend = async (friend: FriendItem) => {
     const services = getFirebaseServices();
     if (!services || !profile || profile.isGuest) return;
+    setInvitingId(friend.id);
     try {
       const room = await createOnlineRoom({
         mode: 'play_with_friends',
@@ -238,8 +301,8 @@ export default function FriendsPage() {
         updatedAt: nowIso,
       });
       pushToast({
-        title: `Invited ${friend.displayName}`,
-        description: `Room ${room.roomCode} created.`,
+        title: `Room challenge sent to ${friend.displayName}`,
+        description: `Room ${room.roomCode} ready.`,
         variant: 'success',
       });
       navigate(`/room/${room.roomCode}`);
@@ -249,6 +312,8 @@ export default function FriendsPage() {
         description: err instanceof Error ? err.message : undefined,
         variant: 'error',
       });
+    } finally {
+      setInvitingId(null);
     }
   };
 
@@ -262,19 +327,24 @@ export default function FriendsPage() {
       return;
     }
     setMmSearching(true);
-    setMmStatusText('Searching for compatible challengers...');
+    setMmElapsedSec(0);
+    setMmQueuedCount(1);
+    setMmStatusText('Scanning skill-rated pool for compatible challengers...');
     try {
       const res = await joinMatchmakingQueue(mmPlayers, mmPreset);
       if (res.status === 'matched' && res.matchId) {
         setMmSearching(false);
+        setMmElapsedSec(0);
         navigate(`/play/${res.matchId}`);
       } else {
+        setMmQueuedCount(res.queuedCount ?? 1);
         setMmStatusText(
           `Queued (${res.queuedCount ?? 1}/${res.needed ?? mmPlayers} ready). Expanding rating band automatically...`
         );
       }
     } catch (err) {
       setMmSearching(false);
+      setMmElapsedSec(0);
       pushToast({
         title: 'Matchmaking error',
         description: err instanceof Error ? err.message : 'Unable to join queue.',
@@ -285,6 +355,7 @@ export default function FriendsPage() {
 
   const handleCancelMatchmaking = async () => {
     setMmSearching(false);
+    setMmElapsedSec(0);
     setMmStatusText('Matchmaking cancelled.');
     try {
       await cancelMatchmakingQueue();
@@ -296,14 +367,55 @@ export default function FriendsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Badge tone="indigo">Social &amp; Matchmaking</Badge>
-            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-white">
+        {/* Social Hub Header */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="indigo">Social &amp; Matchmaking</Badge>
+              <Badge tone="emerald">{onlineIds.length} Arena Players Online</Badge>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
               Friends, Presence &amp; Quick Match
             </h1>
           </div>
-          <Badge tone="emerald">{onlineIds.length} Arena Players Online</Badge>
+
+          {/* Copy-Code Share Pill */}
+          {profile && (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-300/30 bg-[#1B0740]/92 px-3.5 py-2.5">
+              <div className="min-w-0 pr-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                  Your Friend Code
+                </p>
+                <p className="font-mono-code text-sm font-extrabold text-amber-300">
+                  {profile.playerCode}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="!min-h-[40px]"
+                onClick={() => void handleCopyCode()}
+                leftIcon={
+                  copiedCode ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )
+                }
+              >
+                {copiedCode ? 'Copied' : 'Copy Code'}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                className="!min-h-[40px]"
+                onClick={() => navigate('/lobby?mode=play_with_friends')}
+                leftIcon={<Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Host Room
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}
@@ -332,7 +444,10 @@ export default function FriendsPage() {
           <Card variant="elevated" className="border-amber-400/45 bg-amber-500/15">
             <p className="text-sm text-amber-100 font-medium">
               Friends, requests, and online matchmaking require a free registered Arena account.{' '}
-              <Link to="/auth?mode=register" className="font-bold underline text-amber-300 hover:text-amber-200">
+              <Link
+                to="/auth?mode=register"
+                className="font-bold underline text-amber-300 hover:text-amber-200"
+              >
                 Create an account
               </Link>
               .
@@ -340,21 +455,64 @@ export default function FriendsPage() {
           </Card>
         )}
 
+        {/* Friends Tab */}
         {tab === 'friends' && (
           <Card variant="glass" className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-white">Your Arena Friends</h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-lg font-bold text-white">Your Arena Friends</h2>
+                {friends.length > 0 && (
+                  <Badge tone="emerald">{onlineFriendsCount} Online</Badge>
+                )}
+              </div>
+              {friends.length > 0 && (
+                <div className="relative w-full sm:w-64">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-300"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={friendFilter}
+                    onChange={(e) => setFriendFilter(e.target.value)}
+                    placeholder="Filter friends..."
+                    aria-label="Filter friends"
+                    className="w-full min-h-[40px] rounded-xl bg-[#160738]/90 border border-violet-400/35 pl-9 pr-3 text-xs text-white placeholder:text-violet-300/60"
+                  />
+                </div>
+              )}
+            </div>
+
             {friends.length === 0 ? (
-              <p className="text-sm text-violet-200">
-                No friends added yet. Switch to &ldquo;Find &amp; Recent&rdquo; to search players by username or code.
-              </p>
+              <div className="rounded-2xl border border-violet-300/20 bg-[#17063A]/80 p-6 text-center space-y-3">
+                <Users className="mx-auto h-7 w-7 text-amber-300" aria-hidden="true" />
+                <p className="text-sm font-bold text-white">Build Your Squad</p>
+                <p className="text-xs text-violet-200 max-w-md mx-auto">
+                  No friends added yet. Switch to &ldquo;Find &amp; Recent&rdquo; to search players by username or friend code, or share your code above.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                  <Button size="sm" variant="primary" onClick={() => setTab('find')}>
+                    Find Players
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setTab('matchmaking')}>
+                    Open Match Radar
+                  </Button>
+                </div>
+              </div>
+            ) : sortedAndFilteredFriends.length === 0 ? (
+              <p className="text-sm text-violet-200">No friends match &ldquo;{friendFilter}&rdquo;.</p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {friends.map((friend) => {
+                {sortedAndFilteredFriends.map((friend) => {
                   const isOnline = onlineIds.includes(friend.id);
                   return (
                     <div
                       key={friend.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3.5 shadow-sm"
+                      className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-sm transition-colors ${
+                        isOnline
+                          ? 'bg-[#230C52]/95 border-emerald-400/35'
+                          : 'bg-[#1F0B4A]/90 border-violet-400/30'
+                      }`}
                     >
                       <Link to={`/profile/${friend.id}`} className="flex items-center gap-3 min-w-0">
                         <Avatar
@@ -368,18 +526,22 @@ export default function FriendsPage() {
                           <p className="text-sm font-bold text-white truncate">
                             {friend.displayName}
                           </p>
-                          <p className="text-xs text-violet-300 font-medium">
-                            @{friend.username} &bull; {isOnline ? 'Online' : 'Offline'}
+                          <p className="text-xs text-violet-300 font-medium truncate">
+                            @{friend.username} &bull; Lv.{friend.level} &bull;{' '}
+                            <span className={isOnline ? 'text-emerald-300 font-semibold' : ''}>
+                              {isOnline ? 'Online' : 'Offline'}
+                            </span>
                           </p>
                         </div>
                       </Link>
                       <Button
                         size="sm"
-                        variant="primary"
+                        variant={isOnline ? 'gold' : 'primary'}
+                        isLoading={invitingId === friend.id}
                         onClick={() => void handleInviteFriend(friend)}
-                        leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                        leftIcon={<Swords className="h-3.5 w-3.5" aria-hidden="true" />}
                       >
-                        Invite
+                        Challenge
                       </Button>
                     </div>
                   );
@@ -389,6 +551,7 @@ export default function FriendsPage() {
           </Card>
         )}
 
+        {/* Requests Tab */}
         {tab === 'requests' && (
           <Card variant="glass" className="space-y-4">
             <h2 className="font-display text-lg font-bold text-white">Incoming Friend Requests</h2>
@@ -405,7 +568,9 @@ export default function FriendsPage() {
                       <Avatar name={req.peerName} preset={req.peerAvatar} size="md" />
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-white truncate">{req.peerName}</p>
-                        <p className="text-xs text-violet-300 font-medium truncate">@{req.peerUsername}</p>
+                        <p className="text-xs text-violet-300 font-medium truncate">
+                          @{req.peerUsername}
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -440,10 +605,14 @@ export default function FriendsPage() {
           </Card>
         )}
 
+        {/* Find & Recent Tab */}
         {tab === 'find' && (
           <div className="grid gap-5 lg:grid-cols-12">
             <Card variant="glass" className="lg:col-span-7 space-y-4">
-              <h2 className="font-display text-lg font-bold text-white">Search Players</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold text-white">Search Players</h2>
+                <Badge tone="slate">Handle or LA-Code</Badge>
+              </div>
               <form onSubmit={handleSearch} className="flex gap-2">
                 <input
                   type="text"
@@ -464,7 +633,7 @@ export default function FriendsPage() {
                     key={player.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#1F0B4A]/90 border border-violet-400/30 p-3.5 shadow-sm"
                   >
-                    <Link to={`/profile/${player.id}`} className="flex items-center gap-3">
+                    <Link to={`/profile/${player.id}`} className="flex items-center gap-3 min-w-0">
                       <Avatar
                         name={player.displayName}
                         preset={player.avatarPreset}
@@ -472,9 +641,9 @@ export default function FriendsPage() {
                         size="sm"
                         isOnline={onlineIds.includes(player.id)}
                       />
-                      <div>
-                        <p className="text-sm font-bold text-white">{player.displayName}</p>
-                        <p className="text-xs text-violet-300 font-medium">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white truncate">{player.displayName}</p>
+                        <p className="text-xs text-violet-300 font-medium truncate">
                           @{player.username} &bull; Lv.{player.level} &bull; SR {player.skillRating}
                         </p>
                       </div>
@@ -486,7 +655,11 @@ export default function FriendsPage() {
                         onClick={async () => {
                           if (!profile || profile.isGuest) return;
                           try {
-                            await sendFriendRequest(profile.id, player.id);
+                            await sendFriendRequest(profile.id, player.id, {
+                              displayName: profile.displayName,
+                              username: profile.username,
+                              avatarPreset: profile.avatarPreset,
+                            });
                             pushToast({
                               title: `Friend request sent to ${player.displayName}`,
                               variant: 'success',
@@ -509,7 +682,13 @@ export default function FriendsPage() {
                         aria-label={`Block ${player.displayName}`}
                         onClick={async () => {
                           if (!profile || profile.isGuest) return;
-                          await blockPlayer(profile.id, player.id);
+                          await blockPlayer(profile.id, player.id, {
+                            username: player.username,
+                            displayName: player.displayName,
+                            avatarPreset: player.avatarPreset,
+                            avatarUrl: player.avatarUrl,
+                            level: player.level,
+                          });
                           pushToast({ title: `Blocked ${player.displayName}`, variant: 'info' });
                           await loadSocialLists();
                         }}
@@ -533,19 +712,28 @@ export default function FriendsPage() {
                   {recentPlayers.map((rp) => (
                     <div
                       key={rp.id}
-                      className="flex items-center justify-between rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-3.5 py-2.5 shadow-sm"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-3.5 py-2.5 shadow-sm"
                     >
-                      <Link to={`/profile/${rp.id}`} className="text-sm font-bold text-white hover:text-amber-300">
-                        {rp.displayName}
+                      <Link
+                        to={`/profile/${rp.id}`}
+                        className="flex items-center gap-2.5 text-sm font-bold text-white hover:text-amber-300 min-w-0"
+                      >
+                        <Avatar name={rp.displayName} preset={rp.avatarPreset} size="sm" />
+                        <span className="truncate">{rp.displayName}</span>
                       </Link>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={async () => {
                           if (!profile || profile.isGuest) return;
-                          await sendFriendRequest(profile.id, rp.id);
+                          await sendFriendRequest(profile.id, rp.id, {
+                            displayName: profile.displayName,
+                            username: profile.username,
+                            avatarPreset: profile.avatarPreset,
+                          });
                           pushToast({ title: 'Friend request sent', variant: 'success' });
                         }}
+                        leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
                       >
                         Add
                       </Button>
@@ -557,94 +745,193 @@ export default function FriendsPage() {
           </div>
         )}
 
+        {/* Quick Matchmaking Queue Radar */}
         {tab === 'matchmaking' && (
-          <Card variant="glass" padding="lg" className="max-w-2xl space-y-5">
-            <div>
-              <Badge tone="indigo">Skill-Rated Queue</Badge>
-              <h2 className="mt-2 font-display text-2xl font-bold text-white">
-                Global Online Matchmaking
-              </h2>
-              <p className="mt-1 text-sm text-violet-200">
-                Pairs players by availability and skill rating (±350 SR) into an authoritative server room.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-12 items-stretch">
+            <Card variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
               <div>
-                <span className="block text-xs font-bold uppercase text-violet-200 mb-2">
-                  Match Size
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([2, 3, 4] as PlayerCount[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      disabled={mmSearching}
-                      onClick={() => setMmPlayers(c)}
-                      className={`min-h-[44px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                        mmPlayers === c
-                          ? 'gradient-arena-btn text-white border-violet-300/60 shadow-md'
-                          : 'bg-[#17063A]/85 border-violet-400/30 text-violet-200 hover:border-violet-300/60'
-                      }`}
-                    >
-                      {c}P
-                    </button>
-                  ))}
+                <Badge tone="indigo">Skill-Rated Queue</Badge>
+                <h2 className="mt-2 font-display text-2xl font-bold text-white">
+                  Global Online Matchmaking
+                </h2>
+                <p className="mt-1 text-sm text-violet-200">
+                  Pairs players by availability and skill rating (&plusmn;350 SR) into an authoritative server room.
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <span className="block text-xs font-bold uppercase text-violet-200 mb-2">
+                    Match Size
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { count: 2 as PlayerCount, label: '2P', sub: 'Duel' },
+                        { count: 3 as PlayerCount, label: '3P', sub: 'Triad' },
+                        { count: 4 as PlayerCount, label: '4P', sub: 'Full' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.count}
+                        type="button"
+                        disabled={mmSearching}
+                        onClick={() => setMmPlayers(opt.count)}
+                        className={`min-h-[54px] rounded-xl border px-2 py-1.5 text-center cursor-pointer transition-all disabled:opacity-60 ${
+                          mmPlayers === opt.count
+                            ? 'gradient-arena-btn text-white border-violet-300/70 shadow-md'
+                            : 'bg-[#17063A]/85 border-violet-400/30 text-violet-200 hover:border-violet-300/60'
+                        }`}
+                      >
+                        <p className="text-xs font-extrabold">{opt.label}</p>
+                        <p className="text-[10px] opacity-85">{opt.sub}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-bold uppercase text-violet-200 mb-2">
+                    Ruleset
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: 'classic', title: 'Classic', sub: 'Tactical' },
+                        { id: 'quick', title: 'Quick', sub: 'Fast Pace' },
+                      ] as const
+                    ).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={mmSearching}
+                        onClick={() => setMmPreset(preset.id)}
+                        className={`min-h-[54px] rounded-xl border px-2 py-1.5 text-center cursor-pointer transition-all disabled:opacity-60 ${
+                          mmPreset === preset.id
+                            ? 'gradient-arena-btn text-white border-violet-300/70 shadow-md'
+                            : 'bg-[#17063A]/85 border-violet-400/30 text-violet-200 hover:border-violet-300/60'
+                        }`}
+                      >
+                        <p className="text-xs font-extrabold capitalize">{preset.title}</p>
+                        <p className="text-[10px] opacity-85">{preset.sub}</p>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <span className="block text-xs font-bold uppercase text-violet-200 mb-2">
-                  Ruleset
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['classic', 'quick'] as const).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      disabled={mmSearching}
-                      onClick={() => setMmPreset(preset)}
-                      className={`min-h-[44px] rounded-xl border text-xs font-bold capitalize cursor-pointer transition-all ${
-                        mmPreset === preset
-                          ? 'gradient-arena-btn text-white border-violet-300/60 shadow-md'
-                          : 'bg-[#17063A]/85 border-violet-400/30 text-violet-200 hover:border-violet-300/60'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
+              {mmStatusText && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-violet-500/20 border border-violet-400/45 px-4 py-3 text-xs font-medium text-white">
+                  <span>{mmStatusText}</span>
+                  {mmSearching && (
+                    <span className="font-mono-code font-bold text-amber-300 shrink-0">
+                      {formatQueueTimer(mmElapsedSec)}
+                    </span>
+                  )}
                 </div>
-              </div>
-            </div>
-
-            {mmStatusText && (
-              <div className="rounded-xl bg-violet-500/20 border border-violet-400/45 px-4 py-3 text-xs font-medium text-white">
-                {mmStatusText}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-3">
-              {!mmSearching ? (
-                <Button
-                  variant="primary"
-                  size="lg"
-                  onClick={() => void handleStartMatchmaking()}
-                  leftIcon={<Zap className="h-5 w-5" aria-hidden="true" />}
-                >
-                  Find Match Now
-                </Button>
-              ) : (
-                <Button variant="danger" size="lg" onClick={() => void handleCancelMatchmaking()}>
-                  Cancel Search
-                </Button>
               )}
-              <Button variant="secondary" size="lg" onClick={() => navigate('/lobby?mode=computer')}>
-                Play Bots Instead
-              </Button>
-            </div>
-          </Card>
+
+              <div className="flex flex-wrap gap-3">
+                {!mmSearching ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => void handleStartMatchmaking()}
+                    leftIcon={<Zap className="h-5 w-5" aria-hidden="true" />}
+                  >
+                    Find Match Now
+                  </Button>
+                ) : (
+                  <Button
+                    variant="danger"
+                    size="lg"
+                    onClick={() => void handleCancelMatchmaking()}
+                    leftIcon={<X className="h-5 w-5" aria-hidden="true" />}
+                  >
+                    Cancel Search
+                  </Button>
+                )}
+                <Button variant="secondary" size="lg" onClick={() => navigate('/lobby?mode=computer')}>
+                  Play Bots Instead
+                </Button>
+              </div>
+            </Card>
+
+            {/* Tactile Queue Radar Display */}
+            <Card
+              variant="bezel"
+              glow={mmSearching ? 'amber' : 'indigo'}
+              className="lg:col-span-5 flex flex-col items-center justify-between text-center gap-4 relative overflow-hidden"
+            >
+              <div className="w-full flex items-center justify-between text-xs">
+                <span className="font-bold uppercase tracking-wider text-violet-200 flex items-center gap-1.5">
+                  <Radar className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <span>Queue Radar</span>
+                </span>
+                <Badge tone={mmSearching ? 'amber' : 'slate'}>
+                  {mmSearching ? 'Scanning Pool' : 'Standby'}
+                </Badge>
+              </div>
+
+              <div className="relative flex h-44 w-44 items-center justify-center my-1">
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-0 rounded-full border border-violet-300/25 ${
+                    mmSearching ? 'animate-ping opacity-40' : ''
+                  }`}
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-4 rounded-full border border-fuchsia-400/30"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-8 rounded-full border border-amber-300/35 bg-[#19063D]/90"
+                />
+                <div className="relative z-10 flex flex-col items-center justify-center">
+                  <Timer
+                    className={`h-5 w-5 mb-1 ${
+                      mmSearching ? 'text-amber-300' : 'text-violet-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-display text-2xl font-black text-white font-mono-code">
+                    {formatQueueTimer(mmElapsedSec)}
+                  </span>
+                  <span className="text-[11px] font-semibold text-violet-200 mt-0.5 capitalize">
+                    {mmPlayers}P &bull; {mmPreset}
+                  </span>
+                </div>
+              </div>
+
+              <div className="w-full space-y-2">
+                <div className="flex items-center justify-center gap-2">
+                  {Array.from({ length: mmPlayers }, (_, idx) => {
+                    const filled = mmSearching ? idx < mmQueuedCount : idx === 0;
+                    return (
+                      <span
+                        key={idx}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border text-xs font-extrabold ${
+                          filled
+                            ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                            : 'border-violet-300/25 bg-[#160535] text-violet-300/70'
+                        }`}
+                      >
+                        P{idx + 1}
+                      </span>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-violet-300">
+                  Skill Band: <strong className="text-amber-300">&plusmn;350 SR</strong> &bull; Your SR{' '}
+                  {profile?.skillRating ?? 1000}
+                </p>
+              </div>
+            </Card>
+          </div>
         )}
 
+        {/* Blocked Tab */}
         {tab === 'blocked' && (
           <Card variant="glass" className="space-y-4">
             <h2 className="font-display text-lg font-bold text-white">Blocked Players</h2>
