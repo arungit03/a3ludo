@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Activity,
   Ban,
   CheckCircle2,
   ClipboardList,
+  Coins,
   Flag,
+  Gamepad2,
   Plus,
+  RefreshCw,
+  Search,
   Settings,
   ShieldAlert,
+  Smartphone,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -26,6 +32,7 @@ import {
   fetchAdminOverview,
   type AdminOverviewData,
 } from '@/services/economy';
+import { formatCoins } from '@/utils/xp';
 
 type AdminTab = 'users' | 'reports' | 'tournaments' | 'settings' | 'rooms' | 'audit';
 
@@ -34,6 +41,11 @@ export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('users');
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Filters
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'banned'>('all');
+  const [reportFilter, setReportFilter] = useState<'all' | 'open'>('open');
 
   // Tournament form
   const [tTitle, setTTitle] = useState('');
@@ -74,13 +86,19 @@ export default function AdminPage() {
       }
       const updateSetting = data.settings.find((s) => s.key === 'appUpdate')?.value;
       if (updateSetting) {
-        if (typeof updateSetting.latestWebVersion === 'string') setLatestWebVersion(updateSetting.latestWebVersion);
-        if (typeof updateSetting.latestBuildId === 'string') setLatestBuildId(updateSetting.latestBuildId);
+        if (typeof updateSetting.latestWebVersion === 'string')
+          setLatestWebVersion(updateSetting.latestWebVersion);
+        if (typeof updateSetting.latestBuildId === 'string')
+          setLatestBuildId(updateSetting.latestBuildId);
         if (typeof updateSetting.bundleUrl === 'string') setBundleUrl(updateSetting.bundleUrl);
-        if (typeof updateSetting.apkDownloadUrl === 'string') setApkDownloadUrl(updateSetting.apkDownloadUrl);
-        if (typeof updateSetting.minNativeVersionCode === 'number') setMinNativeCode(updateSetting.minNativeVersionCode);
-        if (typeof updateSetting.releaseNotes === 'string') setReleaseNotes(updateSetting.releaseNotes);
-        if (typeof updateSetting.forceUpdate === 'boolean') setForceUpdate(updateSetting.forceUpdate);
+        if (typeof updateSetting.apkDownloadUrl === 'string')
+          setApkDownloadUrl(updateSetting.apkDownloadUrl);
+        if (typeof updateSetting.minNativeVersionCode === 'number')
+          setMinNativeCode(updateSetting.minNativeVersionCode);
+        if (typeof updateSetting.releaseNotes === 'string')
+          setReleaseNotes(updateSetting.releaseNotes);
+        if (typeof updateSetting.forceUpdate === 'boolean')
+          setForceUpdate(updateSetting.forceUpdate);
       }
     } catch (err) {
       pushToast({
@@ -96,6 +114,26 @@ export default function AdminPage() {
   useEffect(() => {
     void Promise.resolve().then(() => loadOverview());
   }, [loadOverview]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return (overview?.users ?? []).filter((u) => {
+      if (userStatusFilter === 'active' && u.isBanned) return false;
+      if (userStatusFilter === 'banned' && !u.isBanned) return false;
+      if (!q) return true;
+      return (
+        u.displayName.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.playerCode.toLowerCase().includes(q)
+      );
+    });
+  }, [overview?.users, userSearch, userStatusFilter]);
+
+  const filteredReports = useMemo(() => {
+    return (overview?.reports ?? []).filter((r) =>
+      reportFilter === 'open' ? r.status === 'open' : true
+    );
+  }, [overview?.reports, reportFilter]);
 
   const handleCreateTournament = async (e: FormEvent) => {
     e.preventDefault();
@@ -143,55 +181,134 @@ export default function AdminPage() {
     }
   };
 
+  const kpiTiles = [
+    {
+      label: 'Total Users',
+      value: overview?.metrics.totalUsers ?? 0,
+      Icon: Users,
+      tone: 'text-white',
+      border: 'border-violet-300/30',
+    },
+    {
+      label: 'Active (24h)',
+      value: overview?.metrics.activeUsers24h ?? 0,
+      Icon: Activity,
+      tone: 'text-emerald-300',
+      border: 'border-emerald-400/35',
+    },
+    {
+      label: 'Total Matches',
+      value: overview?.metrics.totalMatches ?? 0,
+      Icon: Gamepad2,
+      tone: 'text-white',
+      border: 'border-violet-300/30',
+    },
+    {
+      label: 'Completed',
+      value: overview?.metrics.completedMatches ?? 0,
+      Icon: CheckCircle2,
+      tone: 'text-sky-300',
+      border: 'border-sky-400/35',
+    },
+    {
+      label: 'Active Rooms',
+      value: overview?.metrics.activeRoomsCount ?? 0,
+      Icon: Trophy,
+      tone: 'text-amber-300',
+      border: 'border-amber-300/35',
+    },
+    {
+      label: 'Open Reports',
+      value: overview?.metrics.openReportsCount ?? 0,
+      Icon: Flag,
+      tone:
+        (overview?.metrics.openReportsCount ?? 0) > 0 ? 'text-rose-300' : 'text-violet-100',
+      border:
+        (overview?.metrics.openReportsCount ?? 0) > 0
+          ? 'border-rose-400/45'
+          : 'border-violet-300/30',
+    },
+  ];
+
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
+        {/* Command Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Badge tone="amber">
-              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Admin Governance</span>
-            </Badge>
-            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-white">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="amber">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Admin Governance</span>
+              </Badge>
+              <Badge tone={isFirebaseConfigured ? 'emerald' : 'slate'}>
+                {isFirebaseConfigured ? 'Live Operations' : 'Firebase Offline'}
+              </Badge>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
               LUDO ARENA Admin Console
             </h1>
           </div>
-          <Button variant="secondary" size="sm" isLoading={loading} onClick={() => void loadOverview()}>
-            Refresh Telemetry
-          </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/tournaments"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-violet-300/30 bg-[#1B0740]/90 px-3.5 text-xs font-bold text-violet-100 hover:border-violet-200/60"
+            >
+              View Tournaments
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={loading}
+              onClick={() => void loadOverview()}
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+            >
+              Refresh Telemetry
+            </Button>
+          </div>
         </div>
 
-        {/* Analytics KPIs */}
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            { label: 'Total Users', value: overview?.metrics.totalUsers ?? 0 },
-            { label: 'Active (24h)', value: overview?.metrics.activeUsers24h ?? 0 },
-            { label: 'Total Matches', value: overview?.metrics.totalMatches ?? 0 },
-            { label: 'Completed', value: overview?.metrics.completedMatches ?? 0 },
-            { label: 'Active Rooms', value: overview?.metrics.activeRoomsCount ?? 0 },
-            { label: 'Open Reports', value: overview?.metrics.openReportsCount ?? 0 },
-          ].map((kpi) => (
-            <Card key={kpi.label} variant="glass" padding="sm">
-              <p className="text-[11px] font-bold uppercase text-violet-300">{kpi.label}</p>
-              <p className="mt-1 font-display text-2xl font-extrabold text-white">{kpi.value}</p>
+        {/* Crisp Summary KPI Tiles */}
+        <div className="grid gap-3.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          {kpiTiles.map(({ label, value, Icon, tone, border }) => (
+            <Card key={label} variant="glass" padding="sm" className={`space-y-1.5 ${border}`}>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                  {label}
+                </p>
+                <Icon className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+              </div>
+              <p className={`font-display text-2xl font-black tabular-nums ${tone}`}>
+                {formatCoins(value)}
+              </p>
             </Card>
           ))}
         </div>
 
-        {/* Section Tabs */}
-        <div className="flex flex-wrap gap-2">
+        {/* Organized Operational Tabs */}
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-violet-300/20 bg-[#160634]/90 p-1.5">
           {[
-            { id: 'users', label: 'Users', Icon: Users },
-            { id: 'reports', label: 'Reports', Icon: Flag },
+            { id: 'users', label: `Users (${overview?.users.length ?? 0})`, Icon: Users },
+            {
+              id: 'reports',
+              label: `Reports (${overview?.metrics.openReportsCount ?? 0})`,
+              Icon: Flag,
+            },
             { id: 'tournaments', label: 'Tournaments', Icon: Trophy },
             { id: 'settings', label: 'Reward Settings', Icon: Settings },
-            { id: 'rooms', label: 'Active Rooms', Icon: Activity },
+            {
+              id: 'rooms',
+              label: `Active Rooms (${overview?.activeRooms.length ?? 0})`,
+              Icon: Activity,
+            },
             { id: 'audit', label: 'Audit Logs', Icon: ClipboardList },
           ].map(({ id, label, Icon }) => (
             <Button
               key={id}
               size="sm"
-              variant={tab === id ? 'primary' : 'secondary'}
+              className="rounded-xl"
+              variant={tab === id ? 'primary' : 'ghost'}
               onClick={() => setTab(id as AdminTab)}
               leftIcon={<Icon className="h-4 w-4" aria-hidden="true" />}
             >
@@ -200,21 +317,58 @@ export default function AdminPage() {
           ))}
         </div>
 
+        {/* Users Control Tab */}
         {tab === 'users' && (
           <Card variant="glass" className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-white">User Management</h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-white">User Management</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-300"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Filter user or LA-ID..."
+                    aria-label="Filter users"
+                    className="min-h-[40px] rounded-xl bg-[#160738]/90 border border-violet-400/35 pl-9 pr-3 text-xs text-white placeholder:text-violet-300/60"
+                  />
+                </div>
+                <div className="flex rounded-xl border border-violet-300/25 bg-[#160738]/90 p-1">
+                  {(['all', 'active', 'banned'] as const).map((statusKey) => (
+                    <button
+                      key={statusKey}
+                      type="button"
+                      onClick={() => setUserStatusFilter(statusKey)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize cursor-pointer ${
+                        userStatusFilter === statusKey
+                          ? 'gradient-arena-btn text-white'
+                          : 'text-violet-300 hover:text-white'
+                      }`}
+                    >
+                      {statusKey}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-2.5">
-              {(overview?.users ?? []).map((u) => (
+              {filteredUsers.map((u) => (
                 <div
                   key={u.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3 text-xs shadow-sm"
                 >
-                  <div>
-                    <p className="font-bold text-white">
-                      {u.displayName} (@{u.username}) &bull; {u.role}
+                  <div className="min-w-0">
+                    <p className="font-bold text-white truncate">
+                      {u.displayName} (@{u.username}) &bull;{' '}
+                      <span className="capitalize text-amber-300">{u.role}</span>
                     </p>
                     <p className="text-violet-300 font-medium">
-                      {u.playerCode} &bull; Lv.{u.level} &bull; {u.coins} coins
+                      {u.playerCode} &bull; Lv.{u.level} &bull; {formatCoins(u.coins)} coins
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -241,27 +395,56 @@ export default function AdminPage() {
                   </div>
                 </div>
               ))}
-              {(overview?.users ?? []).length === 0 && (
-                <p className="text-xs text-violet-200">No user records loaded.</p>
+              {filteredUsers.length === 0 && (
+                <p className="text-xs text-violet-200">
+                  {(overview?.users ?? []).length === 0
+                    ? 'No user records loaded.'
+                    : 'No users matched your active filter.'}
+                </p>
               )}
             </div>
           </Card>
         )}
 
+        {/* Reports Queue Tab */}
         {tab === 'reports' && (
           <Card variant="glass" className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-white">Moderation Queue</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-white">Moderation Queue</h2>
+              <div className="flex rounded-xl border border-violet-300/25 bg-[#160738]/90 p-1">
+                {(['open', 'all'] as const).map((rk) => (
+                  <button
+                    key={rk}
+                    type="button"
+                    onClick={() => setReportFilter(rk)}
+                    className={`rounded-lg px-3 py-1 text-[11px] font-bold capitalize cursor-pointer ${
+                      reportFilter === rk
+                        ? 'gradient-arena-btn text-white'
+                        : 'text-violet-300 hover:text-white'
+                    }`}
+                  >
+                    {rk === 'open' ? 'Open Queue' : 'All Reports'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-3">
-              {(overview?.reports ?? []).map((r) => (
+              {filteredReports.map((r) => (
                 <div
                   key={r.id}
                   className="rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 p-4 space-y-2 text-xs shadow-sm"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-white capitalize">
                       Reason: {r.reason.replace(/_/g, ' ')}
                     </span>
-                    <Badge tone={r.status === 'open' ? 'amber' : 'slate'}>{r.status}</Badge>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-violet-300">
+                        {new Date(r.createdAt).toLocaleDateString()}
+                      </span>
+                      <Badge tone={r.status === 'open' ? 'amber' : 'slate'}>{r.status}</Badge>
+                    </div>
                   </div>
                   <p className="text-violet-200">{r.details}</p>
                   {r.status === 'open' && (
@@ -291,105 +474,141 @@ export default function AdminPage() {
                   )}
                 </div>
               ))}
-              {(overview?.reports ?? []).length === 0 && (
-                <p className="text-xs text-violet-200">No player reports in queue.</p>
+              {filteredReports.length === 0 && (
+                <p className="text-xs text-violet-200">No player reports in this view.</p>
               )}
             </div>
           </Card>
         )}
 
+        {/* Tournaments Launch Tab */}
         {tab === 'tournaments' && (
-          <Card variant="glass" className="max-w-xl space-y-4">
-            <h2 className="font-display text-lg font-bold text-white">Launch Free Tournament</h2>
-            <form onSubmit={handleCreateTournament} className="space-y-4">
-              <div>
-                <label htmlFor="t-title" className="block text-xs font-bold text-violet-100 mb-1">
-                  Title
-                </label>
-                <input
-                  id="t-title"
-                  type="text"
-                  value={tTitle}
-                  onChange={(e) => setTTitle(e.target.value)}
-                  placeholder="Weekend Championship Cup"
-                  className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                />
-              </div>
-              <div>
-                <label htmlFor="t-desc" className="block text-xs font-bold text-violet-100 mb-1">
-                  Description
-                </label>
-                <textarea
-                  id="t-desc"
-                  rows={2}
-                  value={tDesc}
-                  onChange={(e) => setTDesc(e.target.value)}
-                  className="w-full rounded-xl bg-[#160738]/90 border border-violet-400/40 p-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-6 lg:grid-cols-12 items-start">
+            <Card variant="glass" className="lg:col-span-7 space-y-4">
+              <h2 className="font-display text-lg font-bold text-white">Launch Free Tournament</h2>
+              <form onSubmit={handleCreateTournament} className="space-y-4">
                 <div>
-                  <label htmlFor="t-cap" className="block text-xs font-bold text-violet-100 mb-1">
-                    Capacity
-                  </label>
-                  <select
-                    id="t-cap"
-                    value={tMaxPlayers}
-                    onChange={(e) => setTMaxPlayers(Number(e.target.value))}
-                    className="w-full min-h-[44px] rounded-xl bg-[#160738] border border-violet-400/40 px-2 text-xs text-white focus:border-violet-300 focus:outline-none"
-                  >
-                    <option value={4}>4 Players</option>
-                    <option value={8}>8 Players</option>
-                    <option value={16}>16 Players</option>
-                    <option value={32}>32 Players</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="t-prize" className="block text-xs font-bold text-violet-100 mb-1">
-                    Prize Pool
+                  <label htmlFor="t-title" className="block text-xs font-bold text-violet-100 mb-1">
+                    Title
                   </label>
                   <input
-                    id="t-prize"
-                    type="number"
-                    min={0}
-                    value={tPrize}
-                    onChange={(e) => setTPrize(Number(e.target.value))}
-                    className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-xs text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                    id="t-title"
+                    type="text"
+                    value={tTitle}
+                    onChange={(e) => setTTitle(e.target.value)}
+                    placeholder="Weekend Championship Cup"
+                    className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-sm text-white placeholder:text-violet-300/60 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
                   />
                 </div>
                 <div>
-                  <label htmlFor="t-preset" className="block text-xs font-bold text-violet-100 mb-1">
-                    Preset
+                  <label htmlFor="t-desc" className="block text-xs font-bold text-violet-100 mb-1">
+                    Description
                   </label>
-                  <select
-                    id="t-preset"
-                    value={tPreset}
-                    onChange={(e) => setTPreset(e.target.value as 'classic' | 'quick')}
-                    className="w-full min-h-[44px] rounded-xl bg-[#160738] border border-violet-400/40 px-2 text-xs text-white focus:border-violet-300 focus:outline-none"
-                  >
-                    <option value="classic">Classic</option>
-                    <option value="quick">Quick</option>
-                  </select>
+                  <textarea
+                    id="t-desc"
+                    rows={2}
+                    value={tDesc}
+                    onChange={(e) => setTDesc(e.target.value)}
+                    className="w-full rounded-xl bg-[#160738]/90 border border-violet-400/40 p-3 text-sm text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                  />
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="t-cap" className="block text-xs font-bold text-violet-100 mb-1">
+                      Capacity
+                    </label>
+                    <select
+                      id="t-cap"
+                      value={tMaxPlayers}
+                      onChange={(e) => setTMaxPlayers(Number(e.target.value))}
+                      className="w-full min-h-[44px] rounded-xl bg-[#160738] border border-violet-400/40 px-2 text-xs text-white focus:border-violet-300 focus:outline-none"
+                    >
+                      <option value={4}>4 Players</option>
+                      <option value={8}>8 Players</option>
+                      <option value={16}>16 Players</option>
+                      <option value={32}>32 Players</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="t-prize"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
+                      Prize Pool
+                    </label>
+                    <input
+                      id="t-prize"
+                      type="number"
+                      min={0}
+                      value={tPrize}
+                      onChange={(e) => setTPrize(Number(e.target.value))}
+                      className="w-full min-h-[44px] rounded-xl bg-[#160738]/90 border border-violet-400/40 px-3 text-xs text-white focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="t-preset"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
+                      Preset
+                    </label>
+                    <select
+                      id="t-preset"
+                      value={tPreset}
+                      onChange={(e) => setTPreset(e.target.value as 'classic' | 'quick')}
+                      className="w-full min-h-[44px] rounded-xl bg-[#160738] border border-violet-400/40 px-2 text-xs text-white focus:border-violet-300 focus:outline-none"
+                    >
+                      <option value="classic">Classic</option>
+                      <option value="quick">Quick</option>
+                    </select>
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  variant="gold"
+                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Publish Tournament
+                </Button>
+              </form>
+            </Card>
+
+            <Card variant="bezel" glow="amber" className="lg:col-span-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-5 w-5 text-amber-300" aria-hidden="true" />
+                <h3 className="font-display text-base font-bold text-white">
+                  Circuit Governance Rules
+                </h3>
               </div>
-              <Button
-                type="submit"
-                variant="primary"
-                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              <ul className="space-y-2 text-xs text-violet-200 leading-relaxed">
+                <li>&bull; All tournaments remain strictly 0-coin free entry.</li>
+                <li>&bull; Single-elimination brackets auto-assign round-1 byes cleanly.</li>
+                <li>&bull; After publishing, open the Tournaments hub to trigger bracket generation.</li>
+              </ul>
+              <Link
+                to="/tournaments"
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl gradient-arena-btn px-4 text-xs font-bold text-white"
               >
-                Publish Tournament
-              </Button>
-            </form>
-          </Card>
+                Manage Active Brackets &rarr;
+              </Link>
+            </Card>
+          </div>
         )}
 
+        {/* Economy & OTA Publisher Settings Tab */}
         {tab === 'settings' && (
           <div className="grid gap-6 lg:grid-cols-2">
             <Card variant="glass" className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-white">Reward Configuration</h2>
+              <div className="flex items-center gap-2">
+                <Coins className="h-5 w-5 text-amber-300" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-white">Reward Configuration</h2>
+              </div>
               <form onSubmit={handleSaveSettings} className="space-y-4">
                 <div>
-                  <label htmlFor="set-daily" className="block text-xs font-bold text-violet-100 mb-1">
+                  <label
+                    htmlFor="set-daily"
+                    className="block text-xs font-bold text-violet-100 mb-1"
+                  >
                     Daily Login Coins
                   </label>
                   <input
@@ -403,7 +622,10 @@ export default function AdminPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="set-win" className="block text-xs font-bold text-violet-100 mb-1">
+                  <label
+                    htmlFor="set-win"
+                    className="block text-xs font-bold text-violet-100 mb-1"
+                  >
                     Match Win Bonus Coins
                   </label>
                   <input
@@ -423,9 +645,12 @@ export default function AdminPage() {
             </Card>
 
             <Card variant="glass" className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-white">
-                Mobile &amp; Website App Update Publisher
-              </h2>
+              <div className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5 text-violet-300" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-white">
+                  Mobile &amp; Website App Update Publisher
+                </h2>
+              </div>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -454,7 +679,10 @@ export default function AdminPage() {
               >
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="upd-ver" className="block text-xs font-bold text-violet-100 mb-1">
+                    <label
+                      htmlFor="upd-ver"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
                       Web Version
                     </label>
                     <input
@@ -466,7 +694,10 @@ export default function AdminPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="upd-build" className="block text-xs font-bold text-violet-100 mb-1">
+                    <label
+                      htmlFor="upd-build"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
                       Build ID
                     </label>
                     <input
@@ -479,7 +710,10 @@ export default function AdminPage() {
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="upd-bundle" className="block text-xs font-bold text-violet-100 mb-1">
+                  <label
+                    htmlFor="upd-bundle"
+                    className="block text-xs font-bold text-violet-100 mb-1"
+                  >
                     OTA Bundle URL (Website Sync)
                   </label>
                   <input
@@ -492,7 +726,10 @@ export default function AdminPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="upd-apk" className="block text-xs font-bold text-violet-100 mb-1">
+                    <label
+                      htmlFor="upd-apk"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
                       Android APK URL (optional)
                     </label>
                     <input
@@ -505,7 +742,10 @@ export default function AdminPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="upd-code" className="block text-xs font-bold text-violet-100 mb-1">
+                    <label
+                      htmlFor="upd-code"
+                      className="block text-xs font-bold text-violet-100 mb-1"
+                    >
                       Min Native Code
                     </label>
                     <input
@@ -519,7 +759,10 @@ export default function AdminPage() {
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="upd-notes" className="block text-xs font-bold text-violet-100 mb-1">
+                  <label
+                    htmlFor="upd-notes"
+                    className="block text-xs font-bold text-violet-100 mb-1"
+                  >
                     Release Notes
                   </label>
                   <textarea
@@ -547,20 +790,27 @@ export default function AdminPage() {
           </div>
         )}
 
+        {/* Active Rooms Monitor Tab */}
         {tab === 'rooms' && (
           <Card variant="glass" className="space-y-3">
             <h2 className="font-display text-lg font-bold text-white">Active Rooms Monitor</h2>
             {(overview?.activeRooms ?? []).length === 0 ? (
               <p className="text-xs text-violet-200">No active online rooms right now.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {overview?.activeRooms.map((room) => (
                   <div
                     key={room.id}
-                    className="flex items-center justify-between rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-2.5 text-xs shadow-sm"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-3 text-xs shadow-sm"
                   >
-                    <span className="font-mono-code font-bold text-white">{room.roomCode}</span>
-                    <span className="text-violet-200 capitalize">{room.mode.replace(/_/g, ' ')}</span>
+                    <div>
+                      <span className="font-mono-code font-bold text-amber-300">
+                        {room.roomCode}
+                      </span>
+                      <p className="text-violet-200 capitalize mt-0.5">
+                        {room.mode.replace(/_/g, ' ')} &bull; {room.maxPlayers}P
+                      </p>
+                    </div>
                     <Badge tone="indigo">{room.status}</Badge>
                   </div>
                 ))}
@@ -569,6 +819,7 @@ export default function AdminPage() {
           </Card>
         )}
 
+        {/* Audit Logs Tab */}
         {tab === 'audit' && (
           <Card variant="glass" className="space-y-3">
             <h2 className="font-display text-lg font-bold text-white">Admin Audit Logs</h2>
@@ -579,7 +830,7 @@ export default function AdminPage() {
                 {overview?.auditLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-center justify-between rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-2.5 text-xs shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#1F0B4A]/90 border border-violet-400/30 px-4 py-2.5 text-xs shadow-sm"
                   >
                     <span className="font-bold text-white">{log.action}</span>
                     <span className="text-violet-300 font-medium">
