@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   FINISH_PROGRESS,
@@ -42,12 +42,40 @@ const CELL = 40; // 15 * 40 = 600px viewBox
 
 const COLOR_HEX: Record<
   PlayerColor,
-  { fill: string; bright: string; dark: string; light: string; glow: string }
+  { fill: string; mid: string; bright: string; dark: string; light: string; glow: string }
 > = {
-  red: { fill: '#EF4444', bright: '#FF6B6B', dark: '#B91C1C', light: '#FECACA', glow: 'rgba(239, 68, 68, 0.5)' },
-  green: { fill: '#22C55E', bright: '#4ADE80', dark: '#15803D', light: '#BBF7D0', glow: 'rgba(34, 197, 94, 0.5)' },
-  yellow: { fill: '#FBBF24', bright: '#FDE047', dark: '#B45309', light: '#FEF08A', glow: 'rgba(251, 191, 36, 0.55)' },
-  blue: { fill: '#3B82F6', bright: '#60A5FA', dark: '#1D4ED8', light: '#BFDBFE', glow: 'rgba(59, 130, 246, 0.5)' },
+  red: {
+    fill: '#E11D48',
+    mid: '#BE123C',
+    bright: '#FB7185',
+    dark: '#881337',
+    light: '#FFE4E6',
+    glow: 'rgba(244, 63, 94, 0.55)',
+  },
+  green: {
+    fill: '#10B981',
+    mid: '#059669',
+    bright: '#34D399',
+    dark: '#065F46',
+    light: '#D1FAE5',
+    glow: 'rgba(16, 185, 129, 0.55)',
+  },
+  yellow: {
+    fill: '#F59E0B',
+    mid: '#D97706',
+    bright: '#FDE047',
+    dark: '#92400E',
+    light: '#FEF9C3',
+    glow: 'rgba(251, 191, 36, 0.6)',
+  },
+  blue: {
+    fill: '#2563EB',
+    mid: '#1D4ED8',
+    bright: '#60A5FA',
+    dark: '#1E3A8A',
+    light: '#DBEAFE',
+    glow: 'rgba(59, 130, 246, 0.55)',
+  },
 };
 
 const BOARD_SURFACE_THEME: Record<
@@ -56,50 +84,62 @@ const BOARD_SURFACE_THEME: Record<
     bgStart: string;
     bgEnd: string;
     trackCell: string;
+    trackBevel: string;
     trackStroke: string;
     starCell: string;
     starBorder: string;
     starIcon: string;
+    starFacet: string;
     yardInner: string;
+    yardPlate: string;
     centerBg: string;
     centerCore: string;
   }
 > = {
   ivory: {
     bgStart: '#FFFFFF',
-    bgEnd: '#F5F2FF',
-    trackCell: '#FFFFFF',
-    trackStroke: '#DCD3FA',
+    bgEnd: '#EAE1FF',
+    trackCell: '#FDFBFF',
+    trackBevel: 'rgba(255, 255, 255, 0.92)',
+    trackStroke: '#CCC0F7',
     starCell: '#FEF3C7',
-    starBorder: '#F59E0B',
+    starBorder: '#D97706',
     starIcon: '#F59E0B',
-    yardInner: '#FAF8FF',
-    centerBg: '#FAF8FF',
-    centerCore: '#17073B',
+    starFacet: '#FEF08A',
+    yardInner: '#F9F6FF',
+    yardPlate: '#1D0846',
+    centerBg: '#F6F1FF',
+    centerCore: '#140533',
   },
   cosmos: {
-    bgStart: '#2B1063',
-    bgEnd: '#13052E',
-    trackCell: '#361578',
-    trackStroke: '#7C3AED',
+    bgStart: '#341373',
+    bgEnd: '#140533',
+    trackCell: '#2A0F62',
+    trackBevel: 'rgba(216, 180, 254, 0.22)',
+    trackStroke: '#6D28D9',
     starCell: '#4C1D95',
     starBorder: '#FBBF24',
-    starIcon: '#FDE047',
-    yardInner: '#1E0948',
-    centerBg: '#18053B',
-    centerCore: '#0E0228',
+    starIcon: '#FBBF24',
+    starFacet: '#FEF08A',
+    yardInner: '#19063D',
+    yardPlate: '#0D0224',
+    centerBg: '#17063A',
+    centerCore: '#0D0224',
   },
   emerald: {
-    bgStart: '#0E3A2E',
-    bgEnd: '#07221A',
-    trackCell: '#124534',
-    trackStroke: '#2F8F5A',
-    starCell: '#1A4736',
+    bgStart: '#124937',
+    bgEnd: '#072219',
+    trackCell: '#15513D',
+    trackBevel: 'rgba(167, 243, 208, 0.18)',
+    trackStroke: '#2E8B63',
+    starCell: '#1E5D47',
     starBorder: '#FBBF24',
-    starIcon: '#FDE047',
-    yardInner: '#0C2E23',
-    centerBg: '#0A281E',
-    centerCore: '#05160F',
+    starIcon: '#FBBF24',
+    starFacet: '#FEF08A',
+    yardInner: '#0C2F23',
+    yardPlate: '#051610',
+    centerBg: '#0B2A20',
+    centerCore: '#051610',
   },
 };
 
@@ -160,6 +200,7 @@ export function LudoBoardSVG({
   highlightedTokenIdx = null,
   onSelectToken,
 }: LudoBoardSVGProps) {
+  const boardId = useId().replace(/:/g, '');
   const [hoveredTokenIdx, setHoveredTokenIdx] = useState<number | null>(null);
   const [activeHop, setActiveHop] = useState<ActiveHopAnimation | null>(null);
   const [captureBurst, setCaptureBurst] = useState<CaptureBurstEffect | null>(null);
@@ -391,11 +432,11 @@ export function LudoBoardSVG({
             y={y - 1.5}
             width={size + 3}
             height={size + 3}
-            rx={21}
+            rx={22}
             fill="none"
             stroke="#FDE047"
             strokeWidth={5.5}
-            strokeOpacity={0.34}
+            strokeOpacity={0.38}
           />
         )}
         <rect
@@ -403,52 +444,102 @@ export function LudoBoardSVG({
           y={y + 1.5}
           width={size - 3}
           height={size - 3}
-          rx={18}
-          fill={`url(#yardGrad-${color})`}
-          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.68)'}
-          strokeWidth={isActiveTurn ? 3.6 : 1.5}
+          rx={19}
+          fill={`url(#${boardId}-yardGrad-${color})`}
+          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.72)'}
+          strokeWidth={isActiveTurn ? 3.4 : 1.6}
+        />
+        {/* Satin upper bevel trim inside corner */}
+        <rect
+          x={x + 5.5}
+          y={y + 5.5}
+          width={size - 11}
+          height={size - 11}
+          rx={16}
+          fill="none"
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth={1.1}
+        />
+
+        {/* Recessed Velvet Courtyard */}
+        <rect
+          x={x + 25}
+          y={y + 22}
+          width={size - 50}
+          height={size - 52}
+          rx={22}
+          fill={surface.yardInner}
+          stroke={palette.dark}
+          strokeOpacity={0.32}
+          strokeWidth={2.4}
         />
         <rect
-          x={x + 27}
-          y={y + 23}
-          width={size - 54}
-          height={size - 54}
-          rx={21}
-          fill={surface.yardInner}
-          stroke={palette.fill}
-          strokeOpacity={0.38}
-          strokeWidth={2.2}
+          x={x + 28}
+          y={y + 25}
+          width={size - 56}
+          height={size - 58}
+          rx={19}
+          fill="none"
+          stroke={isActiveTurn ? '#FBBF24' : palette.fill}
+          strokeOpacity={isActiveTurn ? 0.65 : 0.35}
+          strokeWidth={1.2}
         />
+
+        {/* 4 Precision Milled Concave Peg Sockets */}
         {padSlots.map((slot, idx) => (
           <g key={`${color}-slot-${idx}`}>
             <circle
               cx={slot.cx}
-              cy={slot.cy}
-              r={22}
-              fill={theme === 'ivory' ? palette.light : surface.trackCell}
-              stroke={palette.fill}
-              strokeWidth={1.8}
-              strokeOpacity={theme === 'ivory' ? 0.52 : 0.78}
+              cy={slot.cy + 1.2}
+              r={23}
+              fill="rgba(16, 4, 40, 0.16)"
             />
             <circle
               cx={slot.cx}
               cy={slot.cy}
-              r={15}
-              fill={theme === 'ivory' ? '#FFFFFF' : surface.centerCore}
-              fillOpacity={0.92}
-              stroke="rgba(255,255,255,0.6)"
-              strokeWidth={1}
+              r={22.2}
+              fill={theme === 'ivory' ? palette.light : surface.trackCell}
+              stroke={palette.fill}
+              strokeWidth={1.8}
+              strokeOpacity={theme === 'ivory' ? 0.62 : 0.8}
+            />
+            <circle
+              cx={slot.cx}
+              cy={slot.cy}
+              r={16}
+              fill={`url(#${boardId}-socketGrad-${color})`}
+              stroke="rgba(255,255,255,0.72)"
+              strokeWidth={1.1}
+            />
+            <circle
+              cx={slot.cx}
+              cy={slot.cy}
+              r={4.2}
+              fill={palette.fill}
+              fillOpacity={0.22}
             />
           </g>
         ))}
+
+        {/* Nameplate Crest Pill */}
+        <rect
+          x={x + size / 2 - 48}
+          y={y + size - 21}
+          width={96}
+          height={18}
+          rx={9}
+          fill={surface.yardPlate}
+          stroke={isActiveTurn ? '#FDE047' : 'rgba(255,255,255,0.55)'}
+          strokeWidth={isActiveTurn ? 1.5 : 1}
+        />
         <text
           x={x + size / 2}
           y={y + size - 8.5}
           textAnchor="middle"
           fill={isActiveTurn ? '#FEF08A' : '#FFFFFF'}
-          fontSize="11.5"
+          fontSize="10"
           fontWeight="900"
-          letterSpacing="2.4"
+          letterSpacing="2"
           fontFamily="Plus Jakarta Sans, sans-serif"
         >
           {isActiveTurn ? `★ ${color.toUpperCase()} ★` : color.toUpperCase()}
@@ -469,29 +560,52 @@ export function LudoBoardSVG({
         aria-label="LUDO ARENA Interactive 15 by 15 Game Board"
       >
         <defs>
-          <radialGradient id="boardSurface" cx="50%" cy="50%" r="72%">
+          <radialGradient id={`${boardId}-boardSurface`} cx="50%" cy="50%" r="72%">
             <stop offset="0%" stopColor={surface.bgStart} />
             <stop offset="100%" stopColor={surface.bgEnd} />
           </radialGradient>
 
+          <linearGradient id={`${boardId}-goldBevel`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FEF9C3" />
+            <stop offset="45%" stopColor="#FBBF24" />
+            <stop offset="100%" stopColor="#B45309" />
+          </linearGradient>
+
           {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
-            <linearGradient key={`yg-${c}`} id={`yardGrad-${c}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient key={`yg-${c}`} id={`${boardId}-yardGrad-${c}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor={COLOR_HEX[c].bright} />
-              <stop offset="100%" stopColor={COLOR_HEX[c].fill} />
+              <stop offset="52%" stopColor={COLOR_HEX[c].fill} />
+              <stop offset="100%" stopColor={COLOR_HEX[c].mid} />
             </linearGradient>
           ))}
 
           {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
-            <radialGradient key={`pg-${c}`} id={`pawnGrad-${c}`} cx="34%" cy="28%" r="72%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
-              <stop offset="32%" stopColor={COLOR_HEX[c].bright} />
-              <stop offset="82%" stopColor={COLOR_HEX[c].fill} />
+            <linearGradient key={`lg-${c}`} id={`${boardId}-laneGrad-${c}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={COLOR_HEX[c].bright} />
+              <stop offset="65%" stopColor={COLOR_HEX[c].fill} />
+              <stop offset="100%" stopColor={COLOR_HEX[c].dark} />
+            </linearGradient>
+          ))}
+
+          {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
+            <linearGradient key={`sg-${c}`} id={`${boardId}-socketGrad-${c}`} x1="15%" y1="15%" x2="88%" y2="88%">
+              <stop offset="0%" stopColor={theme === 'ivory' ? '#D6CEF2' : surface.centerCore} />
+              <stop offset="55%" stopColor={theme === 'ivory' ? '#F8F6FF' : surface.trackCell} />
+              <stop offset="100%" stopColor={theme === 'ivory' ? '#FFFFFF' : COLOR_HEX[c].dark} stopOpacity={theme === 'ivory' ? 1 : 0.45} />
+            </linearGradient>
+          ))}
+
+          {(Object.keys(COLOR_HEX) as PlayerColor[]).map((c) => (
+            <radialGradient key={`pg-${c}`} id={`${boardId}-pawnGrad-${c}`} cx="32%" cy="26%" r="74%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+              <stop offset="28%" stopColor={COLOR_HEX[c].bright} />
+              <stop offset="72%" stopColor={COLOR_HEX[c].fill} />
               <stop offset="100%" stopColor={COLOR_HEX[c].dark} />
             </radialGradient>
           ))}
         </defs>
 
-        <rect x={0} y={0} width={600} height={600} rx={20} fill="url(#boardSurface)" />
+        <rect x={0} y={0} width={600} height={600} rx={20} fill={`url(#${boardId}-boardSurface)`} />
 
         {/* 52 Outer Track Cells */}
         {OUTER_TRACK_COORDS.map((coord, trackIdx) => {
@@ -504,7 +618,7 @@ export function LudoBoardSVG({
           const y = coord.row * CELL;
 
           let fill = surface.trackCell;
-          if (startColor) fill = COLOR_HEX[startColor].fill;
+          if (startColor) fill = `url(#${boardId}-laneGrad-${startColor})`;
           else if (isStar) fill = surface.starCell;
 
           return (
@@ -514,28 +628,54 @@ export function LudoBoardSVG({
                 y={y + 1}
                 width={CELL - 2}
                 height={CELL - 2}
-                rx={5}
+                rx={6}
                 fill={fill}
                 stroke={isStar ? surface.starBorder : startColor ? '#FFFFFF' : surface.trackStroke}
-                strokeWidth={isStar ? 1.5 : 1}
+                strokeWidth={isStar ? 1.6 : 1.05}
+              />
+              {/* Tactile top specular rim inside track tiles */}
+              <path
+                d={`M ${x + 5} ${y + 3} H ${x + CELL - 5}`}
+                stroke={startColor ? 'rgba(255,255,255,0.52)' : surface.trackBevel}
+                strokeWidth={1.2}
+                strokeLinecap="round"
               />
               {isStart && startColor && (
                 <g transform={`translate(${x + 20}, ${y + 20}) rotate(${START_ARROW_ROTATION[startColor]})`}>
+                  <circle r={12.5} fill="rgba(255,255,255,0.2)" />
                   <path
-                    d="M-7 0 H7 M3 -4.5 L8.5 0 L3 4.5"
+                    d="M-6.5 0 H6.5 M2 -5 L7.5 0 L2 5"
                     fill="none"
                     stroke="#FFFFFF"
-                    strokeWidth={2.4}
+                    strokeWidth={2.6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </g>
               )}
               {isStar && (
-                <path
-                  d={`M ${x + 20} ${y + 8.5} L ${x + 23.3} ${y + 16} L ${x + 31.2} ${y + 16.7} L ${x + 25.2} ${y + 22} L ${x + 27} ${y + 29.8} L ${x + 20} ${y + 25.5} L ${x + 13} ${y + 29.8} L ${x + 14.8} ${y + 22} L ${x + 8.8} ${y + 16.7} L ${x + 16.7} ${y + 16} Z`}
-                  fill={surface.starIcon}
-                />
+                <g>
+                  <circle
+                    cx={x + 20}
+                    cy={y + 20}
+                    r={13.5}
+                    fill="none"
+                    stroke={surface.starBorder}
+                    strokeOpacity={0.35}
+                    strokeWidth={1.1}
+                  />
+                  <path
+                    d={`M ${x + 20} ${y + 8} L ${x + 23.4} ${y + 15.8} L ${x + 31.6} ${y + 16.5} L ${x + 25.4} ${y + 22.1} L ${x + 27.3} ${y + 30.2} L ${x + 20} ${y + 25.8} L ${x + 12.7} ${y + 30.2} L ${x + 14.6} ${y + 22.1} L ${x + 8.4} ${y + 16.5} L ${x + 16.6} ${y + 15.8} Z`}
+                    fill={surface.starIcon}
+                    stroke={surface.starBorder}
+                    strokeWidth={0.9}
+                  />
+                  <path
+                    d={`M ${x + 20} ${y + 8} L ${x + 20} ${y + 25.8} L ${x + 12.7} ${y + 30.2} L ${x + 14.6} ${y + 22.1} L ${x + 8.4} ${y + 16.5} L ${x + 16.6} ${y + 15.8} Z`}
+                    fill={surface.starFacet}
+                    fillOpacity={0.62}
+                  />
+                </g>
               )}
             </g>
           );
@@ -543,19 +683,42 @@ export function LudoBoardSVG({
 
         {/* 4x5 Home Columns */}
         {(Object.keys(HOME_COLUMN_COORDS) as PlayerColor[]).map((color) =>
-          HOME_COLUMN_COORDS[color].map((coord, idx) => (
-            <rect
-              key={`homecol-${color}-${idx}`}
-              x={coord.col * CELL + 1}
-              y={coord.row * CELL + 1}
-              width={CELL - 2}
-              height={CELL - 2}
-              rx={5}
-              fill={COLOR_HEX[color].fill}
-              stroke="#FFFFFF"
-              strokeWidth={1.2}
-            />
-          ))
+          HOME_COLUMN_COORDS[color].map((coord, idx) => {
+            const cx = coord.col * CELL + 20;
+            const cy = coord.row * CELL + 20;
+            return (
+              <g key={`homecol-${color}-${idx}`}>
+                <rect
+                  x={coord.col * CELL + 1}
+                  y={coord.row * CELL + 1}
+                  width={CELL - 2}
+                  height={CELL - 2}
+                  rx={6}
+                  fill={`url(#${boardId}-laneGrad-${color})`}
+                  stroke="#FFFFFF"
+                  strokeOpacity={0.85}
+                  strokeWidth={1.2}
+                />
+                <path
+                  d={`M ${coord.col * CELL + 5} ${coord.row * CELL + 3} H ${coord.col * CELL + CELL - 5}`}
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth={1.1}
+                  strokeLinecap="round"
+                />
+                {/* Subtle inlaid chevron leading to crown arena */}
+                <g transform={`translate(${cx}, ${cy}) rotate(${START_ARROW_ROTATION[color]})`}>
+                  <path
+                    d="M-2.5 -4.5 L2.5 0 L-2.5 4.5"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.42)"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              </g>
+            );
+          })
         )}
 
         {/* 4 Home Yards */}
@@ -567,41 +730,74 @@ export function LudoBoardSVG({
         {/* Central Finishing Arena */}
         <g>
           <rect x={240} y={240} width={120} height={120} fill={surface.centerBg} stroke={surface.trackStroke} strokeWidth={1.5} />
-          <polygon points="240,240 300,300 240,360" fill={COLOR_HEX.red.fill} stroke="#FFFFFF" strokeWidth={1.6} />
-          <polygon points="240,240 360,240 300,300" fill={COLOR_HEX.green.fill} stroke="#FFFFFF" strokeWidth={1.6} />
-          <polygon points="360,240 360,360 300,300" fill={COLOR_HEX.yellow.fill} stroke="#FFFFFF" strokeWidth={1.6} />
-          <polygon points="240,360 360,360 300,300" fill={COLOR_HEX.blue.fill} stroke="#FFFFFF" strokeWidth={1.6} />
-          <circle cx={300} cy={300} r={26} fill={surface.centerCore} stroke="#FBBF24" strokeWidth={3.2} />
-          <circle cx={300} cy={300} r={21} fill="none" stroke="#FDE047" strokeOpacity={0.45} strokeWidth={1} />
-          <path d="M288 308 L291.5 292 L300 298.5 L308.5 292 L312 308 Z" fill="#FBBF24" />
-          <circle cx={291.5} cy={291} r={2.2} fill="#FEF08A" />
-          <circle cx={300} cy={297} r={2.4} fill="#FEF08A" />
-          <circle cx={308.5} cy={291} r={2.2} fill="#FEF08A" />
+          <polygon points="240,240 300,300 240,360" fill={`url(#${boardId}-laneGrad-red)`} stroke="#FFFFFF" strokeWidth={1.8} />
+          <polygon points="240,240 360,240 300,300" fill={`url(#${boardId}-laneGrad-green)`} stroke="#FFFFFF" strokeWidth={1.8} />
+          <polygon points="360,240 360,360 300,300" fill={`url(#${boardId}-laneGrad-yellow)`} stroke="#FFFFFF" strokeWidth={1.8} />
+          <polygon points="240,360 360,360 300,300" fill={`url(#${boardId}-laneGrad-blue)`} stroke="#FFFFFF" strokeWidth={1.8} />
+
+          {/* Diagonal golden trim ribs */}
+          <line x1={242} y1={242} x2={358} y2={358} stroke="#FEF08A" strokeOpacity={0.45} strokeWidth={1.2} />
+          <line x1={358} y1={242} x2={242} y2={358} stroke="#FEF08A" strokeOpacity={0.45} strokeWidth={1.2} />
+
+          {/* Championship Crown Center Medallion */}
+          <circle cx={300} cy={300} r={30} fill="rgba(10, 2, 27, 0.35)" />
+          <circle cx={300} cy={300} r={28} fill={surface.centerCore} stroke={`url(#${boardId}-goldBevel)`} strokeWidth={3.8} />
+          <circle cx={300} cy={300} r={22.5} fill="none" stroke="#FEF08A" strokeOpacity={0.55} strokeWidth={1} strokeDasharray="3 3" />
+          <path
+            d="M287.5 309 L290.8 292 L300 299.5 L309.2 292 L312.5 309 Z"
+            fill={`url(#${boardId}-goldBevel)`}
+            stroke="#FEF9C3"
+            strokeWidth={0.8}
+          />
+          <rect x={287.5} y={309.5} width={25} height={3} rx={1.5} fill="#D97706" />
+          <circle cx={290.8} cy={290.5} r={2.3} fill="#FEF08A" />
+          <circle cx={300} cy={296.5} r={2.7} fill="#FB7185" stroke="#FEF08A" strokeWidth={0.8} />
+          <circle cx={309.2} cy={290.5} r={2.3} fill="#FEF08A" />
         </g>
 
         {/* Trajectory Connector & Target Reticle on Hover / Focus / Single Move */}
         {previewDest && previewMove && (
           <g pointerEvents="none">
             {previewStart && (
-              <line
-                x1={previewStart.x}
-                y1={previewStart.y}
-                x2={previewDest.x}
-                y2={previewDest.y}
-                stroke={previewMove.capturedTokens.length > 0 ? '#F59E0B' : '#A78BFA'}
-                strokeWidth={2.5}
-                strokeDasharray="6 4"
-                strokeOpacity={0.78}
-              />
+              <>
+                <line
+                  x1={previewStart.x}
+                  y1={previewStart.y}
+                  x2={previewDest.x}
+                  y2={previewDest.y}
+                  stroke="#FFFFFF"
+                  strokeWidth={4.2}
+                  strokeDasharray="6 5"
+                  strokeOpacity={0.5}
+                />
+                <line
+                  x1={previewStart.x}
+                  y1={previewStart.y}
+                  x2={previewDest.x}
+                  y2={previewDest.y}
+                  stroke={previewMove.capturedTokens.length > 0 ? '#F43F5E' : previewMove.willFinish ? '#F59E0B' : '#8B5CF6'}
+                  strokeWidth={2.5}
+                  strokeDasharray="6 5"
+                  strokeOpacity={0.95}
+                />
+              </>
             )}
             <circle
               cx={previewDest.x}
               cy={previewDest.y}
-              r={19}
-              fill={previewMove.capturedTokens.length > 0 ? 'rgba(239,68,68,0.24)' : 'rgba(139,92,246,0.26)'}
-              stroke={previewMove.capturedTokens.length > 0 ? '#EF4444' : previewMove.willFinish ? '#FBBF24' : '#7C3AED'}
-              strokeWidth={2.8}
+              r={19.5}
+              fill={previewMove.capturedTokens.length > 0 ? 'rgba(244,63,94,0.22)' : 'rgba(139,92,246,0.24)'}
+              stroke={previewMove.capturedTokens.length > 0 ? '#F43F5E' : previewMove.willFinish ? '#FBBF24' : '#7C3AED'}
+              strokeWidth={3}
               strokeDasharray="4 3"
+            />
+            <circle
+              cx={previewDest.x}
+              cy={previewDest.y}
+              r={5}
+              fill={previewMove.capturedTokens.length > 0 ? '#F43F5E' : '#FBBF24'}
+              stroke="#FFFFFF"
+              strokeWidth={1.5}
             />
           </g>
         )}
@@ -709,46 +905,73 @@ export function LudoBoardSVG({
                 </>
               )}
 
+              {/* Grounded tabletop shadow */}
               <ellipse
-                cx={0}
-                cy={4.5 * scale}
-                rx={radius * 0.98}
-                ry={radius * 0.78}
-                fill="#050214"
-                fillOpacity={0.42}
+                cx={1.2 * scale}
+                cy={5.4 * scale}
+                rx={radius * 1.02}
+                ry={radius * 0.72}
+                fill="#070116"
+                fillOpacity={0.45}
               />
 
+              {/* Sculpted 3D lower pedestal base collar (creates coin-edge depth) */}
               <circle
                 cx={0}
-                cy={-1 * scale}
-                r={radius}
-                fill={`url(#pawnGrad-${token.color})`}
-                stroke="#FFFFFF"
-                strokeWidth={isInteractive ? 3 : 2.2}
-                strokeOpacity={0.95}
-                style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))' }}
+                cy={1.6 * scale}
+                r={radius + 0.6}
+                fill={palette.dark}
+                stroke="rgba(10, 2, 27, 0.55)"
+                strokeWidth={0.9}
               />
 
-              {/* Inner gem core */}
-              <circle cx={0} cy={-1 * scale} r={radius * 0.62} fill={palette.dark} fillOpacity={0.88} />
-
-              {/* Gem crown facet */}
-              <path
-                d={`M${-5.6 * scale} ${3.2 * scale} L${-3.8 * scale} ${-3.4 * scale} L0 ${0.2 * scale} L${3.8 * scale} ${-3.4 * scale} L${5.6 * scale} ${3.2 * scale} Z`}
-                fill="#FFFFFF"
-                fillOpacity={0.92}
-              />
-
-              {/* Top rim highlight */}
-              <ellipse
+              {/* Main 3D glassy jewel dome */}
+              <circle
                 cx={0}
-                cy={-1.5 * scale}
-                rx={radius * 0.78}
-                ry={radius * 0.45}
+                cy={-1.4 * scale}
+                r={radius}
+                fill={`url(#${boardId}-pawnGrad-${token.color})`}
+                stroke="#FFFFFF"
+                strokeWidth={isInteractive ? 2.8 : 2.1}
+                strokeOpacity={0.96}
+              />
+
+              {/* Brushed champagne gold collar bevel */}
+              <circle
+                cx={0}
+                cy={-1.4 * scale}
+                r={radius * 0.68}
                 fill="none"
-                stroke="rgba(255,255,255,0.6)"
-                strokeWidth={1}
-                strokeOpacity={0.8}
+                stroke={`url(#${boardId}-goldBevel)`}
+                strokeWidth={1.6}
+              />
+
+              {/* Deep inner faceted jewel socket */}
+              <circle
+                cx={0}
+                cy={-1.4 * scale}
+                r={radius * 0.58}
+                fill={palette.dark}
+                fillOpacity={0.9}
+              />
+
+              {/* 3D Royal Gold Crown Crest inside pawn */}
+              <path
+                d={`M${-5.4 * scale} ${2.5 * scale} L${-4.1 * scale} ${-3.6 * scale} L0 ${-0.2 * scale} L${4.1 * scale} ${-3.6 * scale} L${5.4 * scale} ${2.5 * scale} Z`}
+                fill={`url(#${boardId}-goldBevel)`}
+                stroke="#FEF9C3"
+                strokeWidth={0.7}
+                strokeLinejoin="round"
+              />
+              <circle cx={0} cy={-3.9 * scale} r={1.3 * scale} fill="#FEF9C3" />
+
+              {/* Curved top wet-glass catchlight highlight */}
+              <path
+                d={`M${-radius * 0.52} ${-radius * 0.35} A ${radius * 0.75} ${radius * 0.75} 0 0 1 ${radius * 0.52} ${-radius * 0.35}`}
+                fill="none"
+                stroke="rgba(255,255,255,0.78)"
+                strokeWidth={1.6}
+                strokeLinecap="round"
               />
 
               {/* Outer glow ring for interactive tokens */}

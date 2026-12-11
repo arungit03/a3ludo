@@ -92,17 +92,17 @@ class SoundEngine {
     this.playTone(540, 0.06, 'triangle', 0, 0.14);
   }
 
-  /** Multi-bounce rattle synced with the 2.5s physical dice toss & gravity bounces. */
+  /** Multi-bounce rattle synced with the 1s physical dice toss & gravity bounces. */
   playDiceTumble(animated = true) {
     if (!animated) return;
     // Cup shake -> high arc rattle -> bounce #1 (~42%) -> bounce #2 (~74%) -> micro skitter (~86%)
     this.playWoodyImpact(0.02, 1650, 0.16);
-    this.playWoodyImpact(0.16, 1950, 0.14);
-    this.playWoodyImpact(0.32, 1750, 0.13);
-    this.playWoodyImpact(1.04, 1080, 0.28);
-    this.playWoodyImpact(1.16, 1480, 0.17);
-    this.playWoodyImpact(1.84, 1220, 0.2);
-    this.playWoodyImpact(2.14, 1520, 0.14);
+    this.playWoodyImpact(0.08, 1950, 0.14);
+    this.playWoodyImpact(0.16, 1750, 0.13);
+    this.playWoodyImpact(0.42, 1080, 0.28);
+    this.playWoodyImpact(0.48, 1480, 0.17);
+    this.playWoodyImpact(0.74, 1220, 0.2);
+    this.playWoodyImpact(0.86, 1520, 0.14);
   }
 
   /** Crisp solid ivory settle thud when landed (with subtle sparkle on a 6). */

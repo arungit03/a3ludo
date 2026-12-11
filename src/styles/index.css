@@ -594,7 +594,7 @@
 
 .ludo-dice-camera.is-rolling {
   transition: none;
-  animation: ludoDiceThrowCamera 2.5s linear 1 forwards;
+  animation: ludoDiceThrowCamera 1s linear 1 forwards;
 }
 
 .ludo-dice-camera.is-landing {
@@ -612,7 +612,7 @@
 
 .ludo-dice-cube.is-rolling {
   transition: none;
-  animation: ludoDiceTumble3D 2.5s cubic-bezier(0.2, 0.78, 0.3, 1) 1 forwards;
+  animation: ludoDiceTumble3D 1s cubic-bezier(0.2, 0.78, 0.3, 1) 1 forwards;
 }
 
 /* Inscribed circular core planes stay strictly inside cube faces at every angle */
@@ -665,7 +665,7 @@
 }
 
 .ludo-dice-shadow.is-rolling {
-  animation: ludoDiceShadowBounce 2.5s linear 1 forwards;
+  animation: ludoDiceShadowBounce 1s linear 1 forwards;
 }
 
 @keyframes ludoDiceIdleFloat {
@@ -688,7 +688,7 @@
   }
 }
 
-/* Single continuous 2.5s gravity parabola with squash/stretch and diminishing bounces */
+/* Single continuous 1s gravity parabola with squash/stretch and diminishing bounces */
 @keyframes ludoDiceThrowCamera {
   0% {
     transform: translate3d(0px, 4px, 0px) scale(1.1, 0.88) rotateX(-14deg) rotateY(18deg);
@@ -789,11 +789,11 @@
 }
 
 .ludo-dice-bounce-ring[data-bounce="1"] {
-  animation: ludoDiceBouncePulse1 2.5s ease-out 1 forwards;
+  animation: ludoDiceBouncePulse1 1s ease-out 1 forwards;
 }
 
 .ludo-dice-bounce-ring[data-bounce="2"] {
-  animation: ludoDiceBouncePulse2 2.5s ease-out 1 forwards;
+  animation: ludoDiceBouncePulse2 1s ease-out 1 forwards;
 }
 
 @keyframes ludoDiceShadowBounce {

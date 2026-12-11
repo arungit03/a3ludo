@@ -221,32 +221,49 @@ export default function LandingPage() {
                     </radialGradient>
                   </defs>
 
-                  <rect width="150" height="150" rx="8" fill="#FFFFFF" stroke="#D8CCFA" strokeWidth="1" />
+                  <rect width="150" height="150" rx="8" fill="#FDFBFF" stroke="#CEC2F7" strokeWidth="1" />
                   <path
                     d="M60 0V150 M70 0V150 M80 0V150 M90 0V150 M0 60H150 M0 70H150 M0 80H150 M0 90H150"
                     stroke="#DCD3FA"
                     strokeWidth="0.8"
                   />
-                  <rect x="4" y="4" width="56" height="56" rx="9" fill="#EF4444" />
-                  <rect x="90" y="4" width="56" height="56" rx="9" fill="#22C55E" />
+                  {/* Safe star cells */}
+                  <rect x="20" y="80" width="10" height="10" fill="#FEF3C7" />
+                  <rect x="60" y="20" width="10" height="10" fill="#FEF3C7" />
+                  <rect x="120" y="60" width="10" height="10" fill="#FEF3C7" />
+                  <rect x="80" y="120" width="10" height="10" fill="#FEF3C7" />
+
+                  <rect x="4" y="4" width="56" height="56" rx="9" fill="#E11D48" />
+                  <rect x="90" y="4" width="56" height="56" rx="9" fill="#10B981" />
                   <rect x="90" y="90" width="56" height="56" rx="9" fill="#F59E0B" />
-                  <rect x="4" y="90" width="56" height="56" rx="9" fill="#3B82F6" />
+                  <rect x="4" y="90" width="56" height="56" rx="9" fill="#2563EB" />
 
-                  <rect x="13" y="13" width="38" height="38" rx="7" fill="#FFFFFF" />
-                  <rect x="99" y="13" width="38" height="38" rx="7" fill="#FFFFFF" />
-                  <rect x="99" y="99" width="38" height="38" rx="7" fill="#FFFFFF" />
-                  <rect x="13" y="99" width="38" height="38" rx="7" fill="#FFFFFF" />
+                  <rect x="13" y="13" width="38" height="38" rx="7" fill="#FAF8FF" />
+                  <rect x="99" y="13" width="38" height="38" rx="7" fill="#FAF8FF" />
+                  <rect x="99" y="99" width="38" height="38" rx="7" fill="#FAF8FF" />
+                  <rect x="13" y="99" width="38" height="38" rx="7" fill="#FAF8FF" />
 
-                  <polygon points="60,60 75,75 60,90" fill="#EF4444" />
-                  <polygon points="60,60 90,60 75,75" fill="#22C55E" />
+                  {/* Recessed yard sockets */}
+                  {[
+                    [24, 24, '#FFE4E6'], [40, 24, '#FFE4E6'], [24, 40, '#FFE4E6'], [40, 40, '#FFE4E6'],
+                    [110, 24, '#D1FAE5'], [126, 24, '#D1FAE5'], [110, 40, '#D1FAE5'], [126, 40, '#D1FAE5'],
+                    [110, 110, '#FEF9C3'], [126, 110, '#FEF9C3'], [110, 126, '#FEF9C3'], [126, 126, '#FEF9C3'],
+                    [24, 110, '#DBEAFE'], [40, 110, '#DBEAFE'], [24, 126, '#DBEAFE'], [40, 126, '#DBEAFE'],
+                  ].map(([cx, cy, fill], i) => (
+                    <circle key={i} cx={cx as number} cy={cy as number} r="5.5" fill={fill as string} />
+                  ))}
+
+                  <polygon points="60,60 75,75 60,90" fill="#E11D48" />
+                  <polygon points="60,60 90,60 75,75" fill="#10B981" />
                   <polygon points="90,60 90,90 75,75" fill="#F59E0B" />
-                  <polygon points="60,90 90,90 75,75" fill="#3B82F6" />
-                  <circle cx="75" cy="75" r="9" fill="#140530" stroke="#FBBF24" strokeWidth="1.8" />
+                  <polygon points="60,90 90,90 75,75" fill="#2563EB" />
+                  <circle cx="75" cy="75" r="9.5" fill="#140533" stroke="#FBBF24" strokeWidth="1.8" />
+                  <path d="M71 78 L72.2 72.5 L75 75 L77.8 72.5 L79 78 Z" fill="#FBBF24" />
 
-                  <rect x="10" y="70" width="50" height="10" fill="#EF4444" />
-                  <rect x="70" y="10" width="10" height="50" fill="#22C55E" />
+                  <rect x="10" y="70" width="50" height="10" fill="#E11D48" />
+                  <rect x="70" y="10" width="10" height="50" fill="#10B981" />
                   <rect x="90" y="70" width="50" height="10" fill="#F59E0B" />
-                  <rect x="70" y="90" width="10" height="50" fill="#3B82F6" />
+                  <rect x="70" y="90" width="10" height="50" fill="#2563EB" />
 
                   <circle cx="24" cy="24" r="5" fill="url(#heroPawnRed)" stroke="#FFFFFF" strokeWidth="1.2" />
                   <circle cx="40" cy="24" r="5" fill="url(#heroPawnRed)" stroke="#FFFFFF" strokeWidth="1.2" />

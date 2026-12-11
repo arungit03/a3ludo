@@ -426,29 +426,11 @@ export function DiceRoller({
         </div>
         <p className="match-dice-hint text-xs font-medium text-violet-200/90 leading-snug">
           {isRolling
-            ? 'Rolling dice (2.5s)...'
+            ? 'Rolling dice...'
             : canRoll && !isHandoff
               ? 'Tap the die or press Space'
               : label}
         </p>
-        {(isRolling || isHandoff) && animationsEnabled && (
-          <div
-            aria-hidden="true"
-            className="mt-1.5 h-1.5 w-full max-w-[180px] lg:mx-auto overflow-hidden rounded-full bg-violet-950/90 border border-violet-300/25"
-          >
-            <motion.div
-              key={isRolling ? 'roll-sweep' : `handoff-${value}`}
-              initial={{ width: '0%' }}
-              animate={{ width: '100%' }}
-              transition={{ duration: isRolling ? 2.45 : 1.95, ease: 'linear' }}
-              className={`h-full rounded-full ${
-                isRolling
-                  ? 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-300'
-                  : 'bg-gradient-to-r from-amber-300 to-amber-500'
-              }`}
-            />
-          </div>
-        )}
       </div>
     </div>
   );

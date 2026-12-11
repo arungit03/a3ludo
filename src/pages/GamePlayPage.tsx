@@ -54,7 +54,7 @@ interface DisplayChatMsg {
   timestamp: string;
 }
 
-const DICE_ROLL_DURATION_MS = 2500;
+const DICE_ROLL_DURATION_MS = 1000;
 const DICE_RESULT_HOLD_MS = 2000;
 
 const QUICK_REACTIONS = [

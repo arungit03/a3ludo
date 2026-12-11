@@ -254,7 +254,7 @@ describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', 
     expect(screen.getByText('EXTRA TURN')).toBeInTheDocument();
   });
 
-  it('enforces 2.5s dice rolling animation followed by 2.0s result display before passing turn to opponent', () => {
+  it('enforces 1s dice rolling animation followed by 2.0s result display before passing turn to opponent', () => {
     vi.useFakeTimers();
     const cryptoSpy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
       (arr as Uint32Array)[0] = 1; // Forces roll value = (1 % 6) + 1 = 2 (no legal moves from yard)
@@ -284,13 +284,13 @@ describe('Phase 7 — Gameplay Perfection Engine, AI Tiers, Replay & Tutorial', 
       fireEvent.click(screen.getByRole('button', { name: /roll dice/i }));
       expect(screen.getByText('ROLLING...')).toBeInTheDocument();
 
-      // At 2.0s, die must still be rolling
+      // At 0.5s, die must still be rolling
       act(() => {
-        vi.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(500);
       });
       expect(screen.getByText('ROLLING...')).toBeInTheDocument();
 
-      // At 2.5s total, die settles onto Rolled 2 and begins 2.0s result hold before Bob's turn
+      // At 1.0s total, die settles onto Rolled 2 and begins 2.0s result hold before Bob's turn
       act(() => {
         vi.advanceTimersByTime(500);
       });
