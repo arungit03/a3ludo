@@ -4,11 +4,14 @@ import {
   AlertCircle,
   ArrowRight,
   Bot,
+  Check,
   Eye,
   EyeOff,
   KeyRound,
+  Lock,
   Mail,
   ShieldCheck,
+  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
@@ -26,6 +29,43 @@ import {
 } from '@/utils/validation';
 
 type AuthTab = 'login' | 'register' | 'reset';
+
+function evaluatePasswordStrength(pw: string) {
+  const hasMinLen = pw.length >= 8;
+  const hasUpper = /[A-Z]/.test(pw);
+  const hasNumber = /[0-9]/.test(pw);
+  const hasBonus = /[^A-Za-z0-9]/.test(pw) || pw.length >= 12;
+
+  const score = [hasMinLen, hasUpper, hasNumber, hasBonus].filter(Boolean).length;
+  const label =
+    pw.length === 0
+      ? 'Enter password'
+      : score <= 1
+        ? 'Weak'
+        : score === 2
+          ? 'Fair'
+          : score === 3
+            ? 'Strong'
+            : 'Champion';
+
+  const barColor =
+    score <= 1
+      ? 'bg-rose-400'
+      : score === 2
+        ? 'bg-amber-400'
+        : score === 3
+          ? 'bg-emerald-400'
+          : 'bg-gradient-to-r from-emerald-400 to-amber-300';
+
+  return { hasMinLen, hasUpper, hasNumber, score, label, barColor };
+}
+
+const CAPABILITY_ROWS = [
+  { feature: 'Local Pass & Play (2P–4P)', guest: true, account: true },
+  { feature: 'Computer AI Bots (Offline)', guest: true, account: true },
+  { feature: 'Online Rooms & Matchmaking', guest: false, account: true },
+  { feature: 'Coins, Season XP & Tournaments', guest: false, account: true },
+];
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
@@ -223,11 +263,13 @@ export default function AuthPage() {
     navigate('/dashboard');
   };
 
+  const passwordStrength = evaluatePasswordStrength(password);
+
   if (profile && needsProfileSetup) {
     return (
       <AppShell hideMobileNav>
         <div className="mx-auto max-w-lg px-4 py-6 sm:py-10">
-          <Card variant="glass" padding="lg" className="space-y-5">
+          <Card variant="bezel" padding="lg" className="space-y-5">
             <div>
               <Badge tone="indigo">Step 2 of 2</Badge>
               <h1 className="mt-3 font-display text-2xl font-extrabold text-white">
@@ -295,7 +337,7 @@ export default function AuthPage() {
                       onClick={() => setAvatarPreset(id)}
                       className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs transition-all cursor-pointer min-h-[46px] ${
                         avatarPreset === id
-                          ? 'border-violet-300 bg-violet-500/30 text-white shadow-md'
+                          ? 'border-amber-300 bg-violet-500/30 text-white shadow-md'
                           : 'border-violet-400/30 bg-[#1B0A42]/80 text-violet-200 hover:border-violet-300/60'
                       }`}
                     >
@@ -345,25 +387,31 @@ export default function AuthPage() {
     <AppShell hideMobileNav>
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 grid gap-6 lg:grid-cols-12 items-start">
         {/* Left Auth Card */}
-        <Card variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
-          <div className="flex items-center gap-3">
-            <img
-              src="/icons/logo-crest.png"
-              alt=""
-              aria-hidden="true"
-              className="h-12 w-12 rounded-2xl object-cover border border-amber-300/45 shadow-[0_6px_18px_rgba(251,191,36,0.24)] shrink-0"
-            />
-            <div>
-              <h1 className="font-display text-2xl font-extrabold text-white">
-                {tab === 'login'
-                  ? 'Sign In to LUDO ARENA'
-                  : tab === 'register'
-                    ? 'Create Arena Account'
-                    : 'Reset Your Password'}
-              </h1>
-              <p className="mt-1 text-sm text-violet-200/90">
-                Sync progress, coins, ranks, and rooms across Web &amp; Android.
-              </p>
+        <Card variant="bezel" padding="lg" className="lg:col-span-7 space-y-5 min-w-0">
+          <div className="flex items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/icons/logo-crest.png"
+                alt=""
+                aria-hidden="true"
+                className="h-12 w-12 rounded-2xl object-cover border border-amber-300/50 shadow-[0_6px_18px_rgba(251,191,36,0.28)] shrink-0"
+              />
+              <div className="min-w-0">
+                <Badge tone="amber" className="mb-1 text-[10px]">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  <span>Cloud Account Sync</span>
+                </Badge>
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                  {tab === 'login'
+                    ? 'Sign In to LUDO ARENA'
+                    : tab === 'register'
+                      ? 'Create Arena Account'
+                      : 'Reset Your Password'}
+                </h1>
+                <p className="mt-0.5 text-xs sm:text-sm text-violet-200/90">
+                  Sync coins, ranks, friends, and rooms across Web &amp; Android.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -384,7 +432,7 @@ export default function AuthPage() {
                 type="button"
                 aria-selected={tab === item.id}
                 onClick={() => switchTab(item.id as AuthTab)}
-                className={`min-h-[40px] rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`min-h-[42px] rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   tab === item.id
                     ? 'gradient-arena-btn text-white shadow-md'
                     : 'text-violet-200/85 hover:text-white'
@@ -468,6 +516,7 @@ export default function AuthPage() {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -497,6 +546,7 @@ export default function AuthPage() {
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -511,7 +561,7 @@ export default function AuthPage() {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-violet-300 hover:text-white cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
                 {fieldErrors.password && (
@@ -543,6 +593,7 @@ export default function AuthPage() {
                     id="reg-username"
                     type="text"
                     autoComplete="username"
+                    aria-invalid={Boolean(fieldErrors.username)}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="grandmaster_01"
@@ -560,6 +611,7 @@ export default function AuthPage() {
                   <input
                     id="reg-display"
                     type="text"
+                    aria-invalid={Boolean(fieldErrors.displayName)}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Grandmaster"
@@ -580,6 +632,7 @@ export default function AuthPage() {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="player@ludoarena.app"
@@ -588,8 +641,8 @@ export default function AuthPage() {
                 {fieldErrors.email && <p className="mt-1 text-xs font-medium text-rose-300">{fieldErrors.email}</p>}
               </div>
 
-              <div>
-                <label htmlFor="reg-password" className="block text-xs font-bold text-violet-100 mb-1.5">
+              <div className="space-y-2.5">
+                <label htmlFor="reg-password" className="block text-xs font-bold text-violet-100">
                   Password (8+ chars, uppercase &amp; number)
                 </label>
                 <div className="relative">
@@ -597,6 +650,7 @@ export default function AuthPage() {
                     id="reg-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="StrongPass123"
@@ -608,9 +662,59 @@ export default function AuthPage() {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-violet-300 hover:text-white cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
+
+                {/* Inline Password Strength Meter */}
+                <div className="rounded-xl border border-violet-300/25 bg-[#150635]/90 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-violet-200">Password Strength</span>
+                    <span
+                      className={
+                        passwordStrength.score >= 3
+                          ? 'text-emerald-300'
+                          : passwordStrength.score === 2
+                            ? 'text-amber-300'
+                            : 'text-violet-300'
+                      }
+                    >
+                      {passwordStrength.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                    {[1, 2, 3, 4].map((seg) => (
+                      <span
+                        key={seg}
+                        className={`h-1.5 rounded-full transition-colors ${
+                          password.length > 0 && passwordStrength.score >= seg
+                            ? passwordStrength.barColor
+                            : 'bg-violet-950/90 border border-violet-400/20'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {[
+                      { ok: passwordStrength.hasMinLen, text: '8+ chars' },
+                      { ok: passwordStrength.hasUpper, text: 'Uppercase A–Z' },
+                      { ok: passwordStrength.hasNumber, text: 'Number 0–9' },
+                    ].map((req) => (
+                      <span
+                        key={req.text}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                          req.ok
+                            ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                            : 'border-violet-300/20 bg-[#1B0740] text-violet-300'
+                        }`}
+                      >
+                        <Check className={`h-3 w-3 ${req.ok ? 'opacity-100' : 'opacity-35'}`} aria-hidden="true" />
+                        <span>{req.text}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
                 {fieldErrors.password && (
                   <p className="mt-1 text-xs font-medium text-rose-300">{fieldErrors.password}</p>
                 )}
@@ -639,6 +743,7 @@ export default function AuthPage() {
                   id="reset-email"
                   type="email"
                   inputMode="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="player@ludoarena.app"
@@ -669,7 +774,7 @@ export default function AuthPage() {
               <div className="w-full border-t border-violet-300/25" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-[#230B52] border border-violet-300/30 px-3 py-0.5 font-semibold text-violet-100 rounded-full">Or continue with</span>
+              <span className="bg-[#1B0740] border border-violet-300/30 px-3 py-0.5 font-semibold text-violet-100 rounded-full">Or continue with</span>
             </div>
           </div>
 
@@ -703,28 +808,63 @@ export default function AuthPage() {
           </Button>
         </Card>
 
-        {/* Right Guest & Security Card */}
-        <div className="lg:col-span-5 space-y-5">
-          <Card variant="glass" padding="lg" className="space-y-4 border-violet-400/35">
-            <Badge tone="amber">Instant Local Access</Badge>
+        {/* Right Guest Capability Matrix & Security Card */}
+        <div className="lg:col-span-5 space-y-5 min-w-0">
+          <Card variant="glass" padding="lg" className="space-y-4 border-amber-300/35">
+            <div className="flex items-center justify-between gap-2">
+              <Badge tone="amber">Instant Local Access</Badge>
+              <span className="text-[11px] font-bold text-violet-200">Zero signup required</span>
+            </div>
             <h2 className="font-display text-xl font-bold text-white">
               Play Immediately as Guest
             </h2>
             <p className="text-sm text-violet-200 leading-relaxed">
               Test the complete deterministic Ludo engine right away in Pass &amp; Play or Computer Bot matches without creating an account.
             </p>
-            <ul className="space-y-2 text-xs text-violet-200">
-              <li className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-                <span>Included: Local Pass &amp; Play + Computer Bots</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
-                <span>Restricted: Online Multiplayer, Coins, Friends &amp; Tournaments</span>
-              </li>
-            </ul>
+
+            {/* Guest Mode Capability Matrix */}
+            <div className="rounded-xl border border-violet-300/30 bg-[#150635]/90 overflow-hidden">
+              <div className="grid grid-cols-12 border-b border-violet-300/20 bg-[#1F0A4A] px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-violet-200">
+                <span className="col-span-6">Arena Feature</span>
+                <span className="col-span-3 text-center">Guest</span>
+                <span className="col-span-3 text-center text-amber-300">Account</span>
+              </div>
+              <div className="divide-y divide-violet-300/15">
+                {CAPABILITY_ROWS.map((row) => (
+                  <div key={row.feature} className="grid grid-cols-12 items-center px-3 py-2.5 text-xs">
+                    <span className="col-span-6 text-violet-100 font-medium pr-2">{row.feature}</span>
+                    <span className="col-span-3 flex justify-center">
+                      {row.guest ? (
+                        <span
+                          aria-label="Included in Guest Mode"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                        >
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        <span
+                          aria-label="Requires Account"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/35"
+                        >
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="col-span-3 flex justify-center">
+                      <span
+                        aria-label="Included with Account"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                      >
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <Button
-              variant="secondary"
+              variant="gold"
               size="lg"
               fullWidth
               onClick={handleGuestPlay}
@@ -736,7 +876,7 @@ export default function AuthPage() {
 
           <Card variant="elevated" padding="md" className="space-y-2">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <ShieldCheck className="h-4 w-4 text-violet-300 shrink-0" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-emerald-300 shrink-0" aria-hidden="true" />
               <span>Security &amp; Session Integrity</span>
             </div>
             <p className="text-xs text-violet-200 leading-relaxed">
